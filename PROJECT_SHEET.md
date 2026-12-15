@@ -1,332 +1,257 @@
-# Project sheet — Tauri Vue UI Template
+# Project sheet — Cuneva (local-only, Windows · Linux · Android)
 
-Status: in development. Phases 0–2 (foundation and UI showcase) are implemented; native integration, packaging and release automation are planned (Phases 3–6). Agent and contributor rules: [AGENTS.md](AGENTS.md).
+Status: **approved 2026-12-15; Phase 0 in progress.** Phases are in
+[DEVELOPMENT_PHASES.md](DEVELOPMENT_PHASES.md). Agent rules: `AGENTS.md` (inherited from the
+starter) plus the global baseline <https://github.com/vanam-san/agents.md/blob/main/AGENTS.md>.
 
 | Field | Requirement |
 |---|---|
-| Product | Universal reusable application template and interactive UI showcase |
-| Initial version | 1.0.0 |
-| Platforms | Windows, macOS, Linux, Android |
-| Runtime / package manager | Bun |
-| Frontend | Vue 3, TypeScript, Vite |
-| UI | shadcn-vue, Tailwind CSS 4, Lucide |
-| Backend | Tauri 2, Rust, Cargo |
-| Storage | SQLite, offline-first |
-| CI | GitHub Actions |
-| Lockfiles | bun.lock and Cargo.lock |
-
-## Scope and boundaries
-
-One shared frontend; adaptive desktop/mobile layouts; real native operations with least privilege. Authentication and chat are local demonstrations, not production services. Basic map demo requires no paid key; external tiles may require connectivity. No remote backend required for core features. Licensed under MIT (see [LICENSE](LICENSE)). The application identifier `dev.uitemplate.tauri` is a template placeholder; change it before distributing your own app.
-
-## 5. Application Navigation and Pages
-
-Build the following complete sections.
-
-### A. Dashboard
-
-Create a visually rich dashboard featuring:
-
-- Revenue statistics.
-- User statistics.
-- Activity statistics.
-- Performance cards.
-- Line charts.
-- Bar charts.
-- Area charts.
-- Donut charts.
-- Recent transactions.
-- Recent activities.
-- Progress indicators.
-- Date range filters.
-- Quick actions.
-
-Use realistic generated demo data.
-
-### B. Charts and Visualizations
-
-Build individual demonstration pages for:
-
-- Line chart.
-- Area chart.
-- Stacked area chart.
-- Bar chart.
-- Grouped bar chart.
-- Stacked bar chart.
-- Horizontal bar chart.
-- Pie chart.
-- Donut chart.
-- Radar chart.
-- Scatter chart.
-- Bubble chart.
-- Heatmap.
-- Treemap.
-- Funnel chart.
-- Gauge chart.
-- Candlestick chart.
-- Calendar heatmap.
-- Geographic visualization where supported.
-
-Each page should demonstrate:
-
-- Different datasets.
-- Custom colors.
-- Tooltips.
-- Legends.
-- Responsive resizing.
-- Interactive filters.
-- Export functionality where appropriate.
-
-### C. UI Components Showcase
-
-Build a comprehensive component library with working examples.
-
-#### Buttons
-
-- Default.
-- Primary.
-- Secondary.
-- Destructive.
-- Outline.
-- Ghost.
-- Link.
-- Icon.
-- Loading.
-- Disabled.
-- Different sizes.
-
-#### Forms
-
-- Text input.
-- Password input.
-- Number input.
-- Search input.
-- Textarea.
-- Select.
-- Multi-select.
-- Combobox.
-- Date picker.
-- Date range picker.
-- Checkbox.
-- Radio group.
-- Switch.
-- Slider.
-- File upload.
-- Form validation.
-- Multi-step forms.
-
-#### Display components
-
-- Cards.
-- Badges.
-- Avatars.
-- Progress bars.
-- Skeleton loaders.
-- Separators.
-- Alerts.
-- Empty states.
-- Tooltips.
-- Popovers.
-- Accordions.
-- Collapsible panels.
-- Tabs.
-- Tables.
-
-#### Overlay components
-
-- Dialogs.
-- Alert dialogs.
-- Drawers.
-- Dropdown menus.
-- Context menus.
-- Command palette.
-- Toast notifications.
-- Confirmation dialogs.
-
-Every component should have a dedicated demonstration with multiple variants.
-
-Provide interactive examples and visible controls to change component properties where practical.
-
-### D. Data Tables
-
-Implement:
-
-- Basic table.
-- Sortable table.
-- Filterable table.
-- Searchable table.
-- Paginated table.
-- Selectable rows.
-- Column visibility.
-- Column resizing.
-- Row actions.
-- Bulk actions.
-- Editable cells.
-- Export to CSV.
-
-Use realistic sample datasets.
-
-### E. Forms Playground
-
-Implement:
-
-- Login form.
-- Registration form.
-- Profile form.
-- Settings form.
-- Contact form.
-- Multi-step form.
-- Complex validation form.
-- Dynamic field arrays.
-
-Show validation errors, success states, loading states, and disabled states.
-
-### F. Calendar
-
-Implement:
-
-- Monthly view.
-- Weekly view.
-- Daily view.
-- Event creation.
-- Event editing.
-- Event deletion.
-- Event filtering.
-
-### G. Kanban Board
-
-Implement:
-
-- Multiple columns.
-- Drag and drop.
-- Task creation.
-- Task editing.
-- Task deletion.
-- Priority labels.
-- Due dates.
-- Assignees.
-- Persistence.
-
-### H. Chat Interface
-
-Create a functional local demonstration featuring:
-
-- Conversation list.
-- Chat messages.
-- Message composer.
-- Search.
-- Attachments UI.
-- Empty state.
-- Responsive layout.
-
-No external messaging service is required.
-
-### I. File Manager
-
-Demonstrate:
-
-- Folder navigation.
-- File listing.
-- File details.
-- File previews where supported.
-- Upload and download.
-- Search.
-- Sorting.
-- Context menus.
-
-Include both demo mode and actual native file-system integration.
-
-### J. Media Gallery
-
-Implement:
-
-- Image gallery.
-- Grid and list layouts.
-- Image preview dialog.
-- Image lightbox.
-- Video preview.
-- Filtering.
-- Search.
-
-### K. Editors
-
-Implement:
-
-- Rich text editor.
-- Markdown editor.
-- Code editor or syntax-highlighted editor.
-- Live preview.
-- Copy functionality.
-
-### L. Maps
-
-Implement an interactive map demonstration using an appropriate mapping library.
-
-Use sample locations and markers. Do not require a paid API key for the basic demo.
-
-### M. Authentication Showcase
-
-Implement demo-only:
-
-- Login.
-- Registration.
-- Forgot password.
-- Password reset.
-- Profile page.
-- Session state.
-
-Clearly identify these as demonstration authentication, not production identity management.
-
-### N. Settings
-
-Create complete settings pages:
-
-- General.
-- Appearance.
-- Notifications.
-- Language.
-- Database.
-- Storage.
-- Application information.
-- About.
-- Developer settings.
-
-### O. Native Tauri Playground
-
-This is a major part of the template.
-
-Demonstrate actual Tauri functionality through working examples:
-
-- Application information.
-- Operating system detection.
-- File open dialog.
-- File save dialog.
-- Directory picker.
-- File read/write.
-- Clipboard.
-- System notifications.
-- Window minimize.
-- Window maximize.
-- Window close.
-- Window resizing.
-- Window positioning.
-- System tray on supported desktop platforms.
-- Global keyboard shortcuts.
-- SQLite database operations.
-- Logging.
-- Application version.
-- Platform detection.
-- Network connectivity where supported.
-
-Use Rust commands for native operations where appropriate.
-
-Implement proper permission capabilities and restrict access to only what the application needs.
-
-Clearly distinguish desktop-only and mobile-supported features.
-
-Never make desktop-only controls crash on Android.
-
-
-## Success criteria
-
-All listed demos are functional, responsive and accessible. Persistence survives restart. Native controls are gated by platform support. Releases contain verified versioned artifacts and checksums. See ACCEPTANCE_CHECKLIST.md for verification gates.
+| Product | **Cuneva**: personal expense tracker and budget, local-only, no server, no account, no telemetry |
+| Identifiers | App ID `dev.vanam.cuneva`, crate `cuneva`, data file `cuneva.db`, backup extension `.cunevabak`, release prefix `Cuneva_` |
+| Base template | <https://github.com/vanam-san/tauri-vue-starter> (Tauri 2, Rust, Vue 3, TS, Tailwind 4, shadcn-vue, Bun) |
+| Platforms | Windows (x64), Linux (x64: AppImage, deb, rpm), Android (arm64-v8a; x86_64 debug for the emulator). macOS is out of scope. |
+| Storage | One SQLite file (rusqlite, `bundled`, so every platform runs the same SQLite version) |
+| Portability | A backup made on any platform restores on every other platform |
+| Access | One local **admin** password (Argon2id), app lock and auto-lock |
+| Inspiration | Actual Budget (envelope budget, schedules, rules, local-first), Sure (accounts, merchants, tags, CSV mapping, net worth), [fintrack](https://github.com/AshishKapoor/fintrack) (ledger integrity, day/week/month views, keyboard-first register, quick-add with autocomplete, budget and bill alerts, OFX/QIF import, XLSX/JSON export). Ideas only; no code is copied. |
+| Initial version | 0.1.0 (pre-release) → 1.0.0 at Phase 9 |
+| Lockfiles | `bun.lock`, `src-tauri/Cargo.lock` |
+
+## 1. Non-negotiables
+
+1. **Local only.** No network calls at runtime. CSP `connect-src` allows only IPC. The OSM map tiles
+   and all remote demo content from the starter are removed. Exchange rates are entered by hand.
+   Android Auto Backup (`allowBackup`) is off, so the OS does not copy the data to the cloud.
+2. **One portable file format.** A `.cunevabak` file made on Windows, Linux or Android opens on all
+   three. A desktop file loads on Android and an Android file loads on desktop.
+3. **Password reset by restore.** A fresh install can restore an old backup and set a **new** admin
+   password. The old password is never needed and is never inside the file.
+4. Money is stored as integer minor units (paise or cents), never as floats.
+5. All SQL uses migrations and parameterized queries. No IPC command accepts arbitrary SQL.
+
+## 2. Architecture
+
+```
+Vue 3 UI (shared; DesktopLayout / MobileLayout)
+   │  invoke()  (typed wrappers in src/services/*)
+Rust commands (src-tauri/src/commands/*)  ── gated by the AccessState (locked / unlocked)
+   │
+services/ (budget math, rules engine, schedules, CSV, backup)  ── pure, unit-tested
+   │
+database/ (migrations, repos)  ──►  app_data_dir/cuneva.db   ← portable data
+access/   (admin verifier)     ──►  app_data_dir/access.json           ← device-local, never exported
+backups/  (auto-backups, desktop) ► app_data_dir/backups/*.cunevabak
+```
+
+- **Data and access are separate.** The SQLite file holds only financial data and preferences.
+  The admin password verifier (Argon2id hash, salt, parameters, failed-attempt counter) lives in
+  `access.json` next to it. A backup copies only the data, so a restore never brings in an old
+  password.
+- The starter's showcase (charts gallery, kanban, chat, maps, editors, media, demo auth, native
+  playground) is removed. The shell, themes, settings, error boundary, a11y tooling, version
+  scripts and release pipeline stay.
+
+## 3. Data model (migration 0001)
+
+IDs are UUIDv7 text, so rows keep their identity across devices. Dates are `YYYY-MM-DD` text.
+Timestamps are ISO-8601 UTC.
+
+| Table | Purpose |
+|---|---|
+| `meta` | `db_id` (UUID made when the file is created), `schema_version`, `created_at`, `created_on_platform` |
+| `settings` | Base currency, first day of the week or month, theme, auto-lock minutes, backup schedule |
+| `accounts` | name, type (cash, checking, savings, credit_card, loan, investment, asset, other), currency, on_budget, opening balance, archived |
+| `category_groups`, `categories` | Expense and income groups (Actual style), hidden flag, sort order |
+| `payees` | Merchant or payee, default category |
+| `tags`, `transaction_tags` | Free tags (Sure style) |
+| `transactions` | account, date, amount (signed minor units, in the account's currency), payee, category, notes, cleared or reconciled state, `transfer_id` (linked pair), `parent_id` (split children), `schedule_id`, `import_batch_id`. Foreign-currency entry adds `original_amount`, `original_currency` and `fx_rate`. |
+| `currencies` | ISO 4217 code, symbol, decimal places, enabled flag. INR is the base currency; others are switched on in Settings. |
+| `budget_months` | month, category, assigned amount, rollover flag (envelope budget) |
+| `rules` | Ordered conditions and actions as JSON: payee, notes or amount match → set category, payee or tags |
+| `schedules` | Recurring transaction template, RRULE-like frequency, next date, auto-post flag |
+| `exchange_rates` | Manual rates from a currency to the base currency, by date |
+| `import_batches` | CSV import history, used for undo |
+| `audit_log` | Notable actions: restore, import, bulk edit, password change |
+
+**Integrity enforced by the database** (inspired by fintrack's ledger checks). SQLite triggers
+refuse to save:
+- split children whose sum differs from the parent;
+- a transfer pair whose two sides do not match (in amount, or through the rate for transfers
+  between currencies);
+- a category on a transfer between on-budget accounts.
+
+This covers a malformed restored file as well as bugs.
+
+## 4. Features (v1.0 scope)
+
+| Area | Requirement |
+|---|---|
+| First run | Choose **Create new** or **Restore from backup**, then set the admin password. Restore also sets a new password. |
+| Lock | Unlock screen; manual lock; auto-lock after N minutes idle; on Android, lock when the app goes to the background (optional); slower retries after repeated failures. |
+| Accounts | CRUD, archive, balances per account and in total, net worth (assets minus liabilities), off-budget accounts |
+| Transactions | CRUD, transfers between accounts, splits, cleared and reconciled state, search, filters (date, account, category, payee, tag, amount), bulk edit and delete. **Day, week and month views.** |
+| Fast entry | Desktop: keyboard-first inline register (Tab and Enter, no mouse needed) and command palette (Ctrl+K: "add expense", "go to budget"). Android: a floating **quick-add** button with a large amount pad. **Choosing a payee fills in its usual category.** |
+| Alerts (local) | Local OS notifications, never email or webhooks: a category reaching 80% or 100% of its budget, a bill due in N days, an overdue scheduled item. Each can be switched off. |
+| Categories, payees, tags | CRUD, merge payees, hide categories |
+| Budget | Monthly envelope budget: assigned, activity, available, "To budget". Rollover on or off per category. Copy last month. Overspending warnings. |
+| Rules | Auto-categorize new or imported transactions; preview matches; apply to past transactions |
+| Schedules | Bills and income that recur; upcoming list; post now or skip; auto-post on app open |
+| Reports | Spending by category, income vs. expense, cash flow, net worth over time, trends; date-range filter; export to PNG or CSV |
+| Dashboard | This month's spending vs. budget, balances, upcoming schedules, recent transactions |
+| Import and export | Import **CSV** (column mapping saved per account), **OFX/QFX** and **QIF**: date and amount formats, preview, duplicate detection, rules applied, undo by batch. Export transactions as **CSV, XLSX and JSON**. Exchange rates can be imported from a CSV file, for example a downloaded RBI or ECB reference-rate file. The file is loaded by hand; nothing is fetched. |
+| Currency | **INR is the default base currency**, formatted in Indian style (₹1,23,456.78). Other currencies (USD, EUR, GBP, AED, SGD and so on, from the ISO 4217 list) can be switched on in Settings. |
+| Foreign-currency entry | **Per transaction:** pick a currency, enter the amount and the exchange rate. The app shows the converted INR (or account-currency) amount and saves both. Example: $50 at 83.20 = ₹4,160.00. The rate defaults to the latest one saved for that currency and can be edited. |
+| Foreign-currency accounts | An account can hold another currency, such as a USD wallet. Transfers between currencies ask for the rate or for both amounts. |
+| Exchange rates | Rates are entered by hand in Settings → Currencies, with a date history. Reports and net worth convert to INR with the rate in effect on each date. No online rate lookup, because the app is local-only. |
+| Backup and restore | Manual export to a chosen location (desktop and Android). Automatic rotating backups on desktop (daily, keep 30). Safety backup before every restore and migration. |
+| Settings | General, appearance, currency, security (change admin password, auto-lock), data (backup, restore, wipe), about |
+
+**Out of scope for v1.0:**
+- syncing or merging two devices (a restore replaces the data)
+- bank connections (fintrack's GoCardless and SimpleFIN would break local-only)
+- shared workspaces, extra roles and invitations
+- REST API, email or webhook notifications
+- online exchange rates
+- importing Actual Budget, YNAB or Firefly III files
+- receipt photos, investment price feeds
+- iOS, macOS
+- encrypted backups (see the open decisions)
+- languages other than English
+
+## 5. Portable backup format (`.cunevabak`)
+
+A ZIP file with two entries:
+
+```
+manifest.json   { "format": "cuneva-backup", "format_version": 1,
+                  "app_version": "0.1.0", "schema_version": 1, "db_id": "…",
+                  "created_at": "…", "platform": "android|windows|linux",
+                  "sha256": "<hash of data.sqlite>" }
+data.sqlite     a consistent snapshot made with VACUUM INTO (rollback-journal mode, no -wal file)
+```
+
+Why it is portable: the SQLite file format is the same on every OS and CPU architecture, and every
+build bundles the same SQLite version. Paths, line endings and locale never enter the file.
+
+**Export:** `VACUUM INTO` a temporary file, then `PRAGMA integrity_check` on the copy, the hash, the
+manifest and the ZIP. On desktop the file goes to a native save dialog. On Android it goes through
+the Storage Access Framework save dialog (a `content://` URI).
+
+**Restore:**
+
+1. Read the file (desktop path or Android `content://` URI) into a staging folder.
+2. Validate: format name, `format_version`, SHA-256, `integrity_check`, the required tables, and
+   `schema_version` ≤ the app's schema. A newer backup is refused with "Update the app first".
+3. Make a safety backup of the current data, if there is any.
+4. Close the connection, replace the file atomically (rename), reopen and run any pending
+   migrations. If anything fails, put the safety backup back.
+5. **Password:**
+   - **Fresh install (no `access.json`):** the setup wizard requires a new admin password before
+     the restored data opens. This is the "reset admin password on installation with an old
+     restore file" flow.
+   - **Existing install:** the current admin password is required to restore, and it stays
+     unchanged.
+
+## 6. Security and privacy notes
+
+- The admin password is an **app lock, not encryption**. Anyone who has the `.cunevabak` file or
+  the raw `.db` file can read the data. This is the trade-off that lets a restore reset the
+  password. The UI says so when it creates a backup.
+- Argon2id runs with parameters tuned to finish in about 0.5 s on a mid-range Android phone.
+  The verifier never leaves the device.
+- Sensitive IPC commands return `Locked` until the app is unlocked. The frontend clears its stores
+  when the app locks.
+- Tauri capabilities follow least privilege: the dialog, fs (app data plus files the user picks),
+  os and log plugins. No shell, no HTTP, and no clipboard or notifications unless a feature needs them.
+
+## 7. Platforms and build
+
+**Docker only.** No toolchain is installed on the host: no Bun, Node, Rust, JDK, Android SDK or
+Visual Studio. Every check and build runs through `scripts/docker.ps1`.
+
+| Target | Docker service | Artifacts |
+|---|---|---|
+| Linux x64 | `dev` (starter image) | `Cuneva_<v>_amd64.AppImage`, `.deb`, `x86_64.rpm` |
+| Android arm64 | `android` (starter image) | `Cuneva_<v>_arm64-v8a.apk` and `.aab` (signed when a keystore is supplied) |
+| Android x86_64 debug | `android` and `android-emulator` | Emulator APK for testing restores across devices |
+| Windows x64 | **new `windows-cross` service**: dev image plus `nsis`, `lld`, `llvm`, `clang`, `cargo-xwin` and the `x86_64-pc-windows-msvc` Rust target | `Cuneva_<v>_x64-setup.exe` (NSIS, per-user install). **No MSI**: WiX does not run on Linux. |
+
+- Windows build command (inside Docker):
+  `bun run tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis`.
+- `cargo-xwin` downloads Microsoft's MSVC CRT and Windows SDK headers into a Docker volume. That
+  download is under Microsoft's license, which you accept by building (see D6). Fallback: the
+  `x86_64-pc-windows-gnu` target with MinGW, if the MSVC path fails or you decline the license.
+- Docker on this PC runs Linux containers, so **the Windows app is built in Docker but must be run
+  on Windows itself**. The test is to install the produced `setup.exe` (per-user, no admin rights)
+  on this PC, or in Windows Sandbox. That installs only the app under test, not a toolchain, and
+  happens only with your OK.
+- GitHub Actions jobs (Linux, Android, and Windows on `windows-latest` for MSI and a native
+  check) are optional later. They need a GitHub repo and your OK to push.
+
+## 8. Definition of done (v1.0)
+
+- Every check in AGENTS.md passes: lint, typecheck, Vitest, build, `cargo fmt`, `cargo clippy -D warnings`, `cargo test`.
+- Round-trip tests across platforms pass:
+  - A backup made on Android (emulator) restores on Linux and Windows.
+  - A backup made on Linux and Windows restores on Android.
+  - Balances, transaction counts and budget totals are identical after each restore.
+- Fresh-install restore with a new admin password works on all three platforms, and the old
+  password is rejected.
+- No outbound network requests while running. Checked with CSP, a capability review and a
+  network log.
+- `doc/` (architecture, technical log, tech stack, releases) is refreshed. README and CHANGELOG
+  are updated.
+
+## 9. Open decisions for the owner
+
+| # | Decision | Proposed default |
+|---|---|---|
+| D1 | Product name and app identifier | **Decided: Cuneva** (from "cuneiform", the earliest record-keeping), `dev.vanam.cuneva`. Name check in §10. Registry and Play Store checks are due before the first public release (Phase 9). |
+| D2 | Base currency | **Decided:** INR by default; other currencies with manually entered exchange rates, per transaction and per account |
+| D3 | Budget model | Envelope budget (Actual) with per-category rollover; no separate "simple limits" mode |
+| D4 | Users | One admin; no extra user profiles in v1.0 |
+| D5 | Backup encryption | Plain ZIP with a clear warning in v1.0; optional passphrase encryption (separate from the admin password) after v1.0 |
+| D6 | Toolchain | **Decided:** Docker only, no host installs. Windows NSIS is cross-compiled in Docker (Microsoft SDK license via `cargo-xwin`, MinGW fallback). Testing the Windows build means installing the app on this PC or in Windows Sandbox, with your OK each time. |
+| D7 | Repository | `git init` in `D:\GitHub Projects\expense-tracker`, starter history not kept (fresh first commit) |
+
+
+## 10. Name check: "Cuneva" (checked 2026-12-15, web search only; not legal advice)
+
+The MIT license covers copyright in the code and says nothing about the name. Whether a name is
+safe to use is a trademark question.
+
+| Name | Finding | Result |
+|---|---|---|
+| **Cuneva** | Only a surname and a stream in Venezuela ([Mapcarta](https://mapcarta.com/19635104)). The nearest mark is CUNOVA, a German metals company ([Trademark Elite](https://www.trademarkelite.com/trademark/trademark-detail/79375272/CUNOVA)). No apps, software or finance brands found. | **Chosen** |
+| Moneta | Several budget apps with that name on the App Store and Google Play; US filings MONETA and MONETACLOUD for expense-management SaaS; many finance brands | Rejected: crowded |
+| Koshara | Indian trademark application No. 8102860 (filed 2026-11-03, class 35: accounting and bookkeeping) ([registerkaro](https://www.registerkaro.in/trademark-search/koshara-8102860)) | Rejected: clash in India |
+| Pecunio | "Pecunio – Expense Tracker" on the [App Store](https://apps.apple.com/app/id6745524688) | Rejected: same kind of product |
+| Arthiva | "Arthiva Money", an Indian personal-finance app on [GitHub](https://github.com/RashikaPadmanaban/Arthiva); [arthiva.ai](https://arthiva.ai/) | Rejected: same field and market |
+| Lekhora | A documentation-hosting software product ([DEV](https://dev.to/lekhora/what-gitbook-mintlify-and-readme-actually-cost-a-5-person-team-in-2026-3ahl)) | Runner-up; software overlap |
+
+**Still to check before the first public release (Phase 9):**
+- an exact-spelling search on [IP India](https://tmrsearch.ipindia.gov.in/) (classes 9, 36, 42) and the [USPTO](https://tmsearch.uspto.gov/);
+- a Google Play search;
+- whether the domain is available.
+
+A store listing should read "Cuneva — Expense Tracker", so people can tell what the app does from
+the name.
+
+## 11. README: "About the name" (written in Phase 0)
+
+The project README gets this section under the title, and the About screen in Settings shows a
+one-line version of it.
+
+> ### About the name
+>
+> **Cuneva** (pronounced *kyoo-NEE-vuh*) is a made-up name that comes from **cuneiform**, the
+> wedge-shaped script of ancient Mesopotamia. The word comes from the Latin *cuneus*, "wedge",
+> after the marks a reed stylus pressed into wet clay.
+>
+> Some of the oldest cuneiform tablets, from the city of Uruk in about 3300–3000 BCE, are
+> bookkeeping records. They count grain, livestock, rations and debts. Writing itself grew in
+> part out of keeping track of who owed what.
+>
+> Cuneva keeps that idea, a careful record of where your money goes, and keeps it the way clay
+> tablets did: locally, in your own hands. Your records stay on your device, in a file you own,
+> and you can carry it to another device.
