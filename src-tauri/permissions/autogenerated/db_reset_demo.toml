@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-db-reset-demo"
+description = "Enables the db_reset_demo command without any pre-configured scope."
+commands.allow = ["db_reset_demo"]
+
+[[permission]]
+identifier = "deny-db-reset-demo"
+description = "Denies the db_reset_demo command without any pre-configured scope."
+commands.deny = ["db_reset_demo"]

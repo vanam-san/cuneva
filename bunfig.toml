@@ -1,0 +1,7 @@
+# Force `bun run` to execute package binaries (vite, vue-tsc, eslint, vitest, tauri)
+# with Bun even when their shebang requests Node.
+[run]
+bun = true
+
+[install]
+exact = false

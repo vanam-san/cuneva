@@ -1,0 +1,80 @@
+/*
+ * Accent palettes. The appearance store sets `data-accent` on <html>;
+ * each palette overrides only the primary/ring/sidebar-primary tokens.
+ * Every pair is chosen for WCAG AA (4.5:1): button text on the accent, accent text on
+ * the page and on 10–15 % accent tints, in light and dark mode. Dark mode uses dark text
+ * on the accent (set in main.css). Check new palettes with `bun run a11y:check`.
+ * Keep this list in sync with ACCENTS in src/config/appearance.ts.
+ */
+:root[data-accent='indigo'] {
+  --primary: oklch(0.51 0.23 277);
+  --ring: oklch(0.51 0.23 277);
+}
+:root[data-accent='blue'] {
+  --primary: oklch(0.51 0.21 255);
+  --ring: oklch(0.51 0.21 255);
+}
+:root[data-accent='violet'] {
+  --primary: oklch(0.54 0.25 293);
+  --ring: oklch(0.54 0.25 293);
+}
+:root[data-accent='rose'] {
+  --primary: oklch(0.51 0.22 12);
+  --ring: oklch(0.51 0.22 12);
+}
+:root[data-accent='orange'] {
+  --primary: oklch(0.52 0.19 45);
+  --ring: oklch(0.52 0.19 45);
+}
+:root[data-accent='green'] {
+  --primary: oklch(0.49 0.15 150);
+  --ring: oklch(0.49 0.15 150);
+}
+:root[data-accent='teal'] {
+  --primary: oklch(0.48 0.11 190);
+  --ring: oklch(0.48 0.11 190);
+}
+:root[data-accent='zinc'] {
+  --primary: oklch(0.27 0.006 286);
+  --ring: oklch(0.55 0.01 286);
+}
+
+.dark:root[data-accent='indigo'] {
+  --primary: oklch(0.65 0.2 277);
+  --ring: oklch(0.65 0.2 277);
+}
+.dark:root[data-accent='blue'] {
+  --primary: oklch(0.64 0.18 255);
+  --ring: oklch(0.64 0.18 255);
+}
+.dark:root[data-accent='violet'] {
+  --primary: oklch(0.66 0.22 293);
+  --ring: oklch(0.66 0.22 293);
+}
+.dark:root[data-accent='rose'] {
+  --primary: oklch(0.66 0.2 12);
+  --ring: oklch(0.66 0.2 12);
+}
+.dark:root[data-accent='orange'] {
+  --primary: oklch(0.7 0.18 45);
+  --ring: oklch(0.7 0.18 45);
+}
+.dark:root[data-accent='green'] {
+  --primary: oklch(0.65 0.15 150);
+  --ring: oklch(0.65 0.15 150);
+}
+.dark:root[data-accent='teal'] {
+  --primary: oklch(0.65 0.11 190);
+  --ring: oklch(0.65 0.11 190);
+}
+.dark:root[data-accent='zinc'] {
+  --primary: oklch(0.92 0.004 286);
+  --primary-foreground: oklch(0.21 0.006 286);
+  --ring: oklch(0.7 0.01 286);
+}
+
+:root[data-accent] {
+  --sidebar-primary: var(--primary);
+  --sidebar-ring: var(--ring);
+  --chart-1: var(--primary);
+}

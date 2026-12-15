@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-db-info"
+description = "Enables the db_info command without any pre-configured scope."
+commands.allow = ["db_info"]
+
+[[permission]]
+identifier = "deny-db-info"
+description = "Denies the db_info command without any pre-configured scope."
+commands.deny = ["db_info"]

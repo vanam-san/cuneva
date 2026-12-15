@@ -1,0 +1,31 @@
+<script setup lang="ts">
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import { buttonVariants } from '@/components/ui/button'
+import { confirmState, settleConfirm } from '@/composables/useConfirm'
+</script>
+
+<template>
+  <AlertDialog :open="confirmState.open" @update:open="(o) => !o && settleConfirm(false)">
+    <AlertDialogContent>
+      <AlertDialogHeader>
+        <AlertDialogTitle>{{ confirmState.title }}</AlertDialogTitle>
+        <AlertDialogDescription v-if="confirmState.description">{{ confirmState.description }}</AlertDialogDescription>
+      </AlertDialogHeader>
+      <AlertDialogFooter>
+        <AlertDialogCancel @click="settleConfirm(false)">{{ confirmState.cancelLabel }}</AlertDialogCancel>
+        <AlertDialogAction :class="confirmState.destructive ? buttonVariants({ variant: 'destructive' }) : ''" @click="settleConfirm(true)">
+          {{ confirmState.confirmLabel }}
+        </AlertDialogAction>
+      </AlertDialogFooter>
+    </AlertDialogContent>
+  </AlertDialog>
+</template>

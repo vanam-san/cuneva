@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-activity-add"
+description = "Enables the activity_add command without any pre-configured scope."
+commands.allow = ["activity_add"]
+
+[[permission]]
+identifier = "deny-activity-add"
+description = "Denies the activity_add command without any pre-configured scope."
+commands.deny = ["activity_add"]

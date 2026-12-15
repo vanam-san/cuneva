@@ -1,0 +1,44 @@
+# Normalise line endings: text files are stored and checked out with LF,
+# regardless of core.autocrlf, so Docker/Linux builds and Windows hosts agree.
+* text=auto eol=lf
+
+# Windows-only scripts keep CRLF
+*.ps1  text eol=crlf
+*.psm1 text eol=crlf
+*.bat  text eol=crlf
+*.cmd  text eol=crlf
+gradlew.bat text eol=crlf
+
+# Unix scripts and container files must stay LF
+*.sh        text eol=lf
+gradlew     text eol=lf
+Dockerfile  text eol=lf
+*.Dockerfile text eol=lf
+
+# Binary assets
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.gif   binary
+*.webp  binary
+*.avif  binary
+*.ico   binary
+*.icns  binary
+*.woff  binary
+*.woff2 binary
+*.ttf   binary
+*.otf   binary
+*.mp4   binary
+*.webm  binary
+*.pdf   binary
+*.zip   binary
+*.jar   binary
+*.apk   binary
+*.aab   binary
+*.keystore binary
+*.jks   binary
+
+# Lockfiles and generated code: hide from diffs and language statistics
+bun.lock               linguist-generated=true -diff
+src-tauri/Cargo.lock   linguist-generated=true -diff
+src-tauri/gen/**       linguist-generated=true

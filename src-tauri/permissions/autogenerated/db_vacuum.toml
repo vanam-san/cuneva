@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-db-vacuum"
+description = "Enables the db_vacuum command without any pre-configured scope."
+commands.allow = ["db_vacuum"]
+
+[[permission]]
+identifier = "deny-db-vacuum"
+description = "Denies the db_vacuum command without any pre-configured scope."
+commands.deny = ["db_vacuum"]

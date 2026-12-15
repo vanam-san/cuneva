@@ -1,0 +1,64 @@
+name: tauri-vue-ui-template
+
+services:
+  dev:
+    build:
+      context: ./docker
+      dockerfile: toolchain.Dockerfile
+    image: tauri-vue-ui-template-toolchain:local
+    working_dir: /app
+    environment:
+      # Bind mounts from Windows do not deliver inotify events; Vite polls instead.
+      VITE_USE_POLLING: "1"
+    volumes:
+      - .:/app
+      # Linux-native packages and build output stay inside Docker volumes so they
+      # never mix with host binaries and avoid slow cross-OS file I/O.
+      - node_modules:/app/node_modules
+      - cargo-registry:/usr/local/cargo/registry
+      - cargo-git:/usr/local/cargo/git
+      - cargo-target:/app/src-tauri/target
+    ports:
+      - "1420:1420"
+
+  # Android toolchain (JDK, Android SDK/NDK, Rust Android targets). Built on top of
+  # the dev image, so build `dev` first. Opt-in: `docker compose --profile android …`.
+  android:
+    profiles: ["android"]
+    build:
+      context: ./docker
+      dockerfile: android.Dockerfile
+      target: android
+    image: tauri-vue-ui-template-android:local
+    working_dir: /app
+    volumes:
+      - .:/app
+      - node_modules:/app/node_modules
+      - cargo-registry:/usr/local/cargo/registry
+      - cargo-git:/usr/local/cargo/git
+      - cargo-target:/app/src-tauri/target
+      - gradle-cache:/root/.gradle
+      # Keeps the generated debug keystore, so debug APKs can be reinstalled over each other.
+      - android-home:/root/.android
+
+  # Headless Android 17 emulator for UI checks; needs /dev/kvm from the Docker host.
+  android-emulator:
+    profiles: ["android"]
+    build:
+      context: ./docker
+      dockerfile: android.Dockerfile
+      target: android-emulator
+    image: tauri-vue-ui-template-android-emulator:local
+    working_dir: /app
+    devices:
+      - /dev/kvm
+    volumes:
+      - .:/app
+
+volumes:
+  gradle-cache:
+  android-home:
+  node_modules:
+  cargo-registry:
+  cargo-git:
+  cargo-target:

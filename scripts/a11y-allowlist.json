@@ -1,0 +1,23 @@
+{
+  "$comment": "Known accessibility findings that cannot be fixed in this project (third-party widget internals). Every entry needs a reason. Used by scripts/a11y-check.ts; keep this list short.",
+  "entries": [
+    {
+      "rule": "role-img-alt",
+      "target": ".fc-icon",
+      "route": "/calendar",
+      "reason": "FullCalendar renders its toolbar chevrons as <span role=\"img\"> without a name. The surrounding buttons have accessible names from FullCalendar's title/aria attributes (\"Previous month\", \"Next month\"), so screen readers announce the control correctly."
+    },
+    {
+      "rule": "label-content-name-mismatch",
+      "target": ".fc-day",
+      "route": "/calendar",
+      "reason": "FullCalendar labels the month-grid cell for today (selector .fc-day-today) with the full date (\"December 1, 2026\") while the visible text is the day number plus event titles. The label is more descriptive than the visible text; changing it requires patching FullCalendar's day-cell rendering."
+    },
+    {
+      "rule": "label-content-name-mismatch",
+      "target": "td[aria-labelledby=\"fc-dom-",
+      "route": "/calendar",
+      "reason": "Same FullCalendar day-cell labelling as above for every other day of the month grid (axe selects these cells by their aria-labelledby id)."
+    }
+  ]
+}

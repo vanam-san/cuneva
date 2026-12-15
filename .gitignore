@@ -1,0 +1,109 @@
+# ---------------------------------------------------------------------------
+# Dependencies and frontend build output
+# ---------------------------------------------------------------------------
+node_modules/
+dist/
+dist-ssr/
+*.local
+*.tsbuildinfo
+vite.config.*.timestamp-*
+
+# Competing JavaScript lockfiles (Bun only: bun.lock is the single JS lockfile)
+package-lock.json
+npm-shrinkwrap.json
+pnpm-lock.yaml
+yarn.lock
+
+# ---------------------------------------------------------------------------
+# Tool caches
+# ---------------------------------------------------------------------------
+.bun/
+.cache/
+.vite/
+.eslintcache
+
+# ---------------------------------------------------------------------------
+# Tests
+# ---------------------------------------------------------------------------
+coverage/
+test-results/
+playwright-report/
+junit.xml
+
+# ---------------------------------------------------------------------------
+# Tauri / Rust (src-tauri/.gitignore also covers target/ and gen/schemas)
+# ---------------------------------------------------------------------------
+src-tauri/target/
+
+# Bundles copied out of the Docker volume and collected release artifacts
+bundle-out/
+dist-artifacts/
+
+# Local SQLite databases created during development
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# ---------------------------------------------------------------------------
+# Android (src-tauri/gen/android stays committed; only build output is ignored)
+# ---------------------------------------------------------------------------
+src-tauri/gen/android/**/build/
+.gradle/
+.cxx/
+.externalNativeBuild/
+local.properties
+*.apk
+*.aab
+*.idsig
+
+# ---------------------------------------------------------------------------
+# Signing material and secrets (never commit)
+# ---------------------------------------------------------------------------
+*.keystore
+*.jks
+keystore.properties
+*.p12
+*.pfx
+*.pem
+*.key
+*.cer
+*.mobileprovision
+.env
+.env.*
+!.env.example
+
+# ---------------------------------------------------------------------------
+# Local AI agent documents (AGENTS.md and PROJECT_SHEET.md are published)
+# ---------------------------------------------------------------------------
+/MASTER_PROMPT.md
+/IMPLEMENTATION_PLAN.md
+/ACCEPTANCE_CHECKLIST.md
+/RELEASE_SPEC.md
+/PROJECT_STATUS.md
+.claude/*
+!.claude/settings.json
+!.claude/commands/
+
+# ---------------------------------------------------------------------------
+# Editors and OS files
+# ---------------------------------------------------------------------------
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.fleet/
+.zed/
+*.swp
+*~
+.DS_Store
+Thumbs.db
+ehthumbs.db
+desktop.ini
+$RECYCLE.BIN/
+
+# ---------------------------------------------------------------------------
+# Logs
+# ---------------------------------------------------------------------------
+*.log

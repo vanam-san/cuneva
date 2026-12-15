@@ -1,0 +1,206 @@
+# Android arm64 build, shared by ci.yml and release.yml so both build Android the same way.
+#
+# - CI calls it with `debug: true`: an installable debug APK (app ID suffix `.debug`),
+#   uploaded as a short-lived workflow artifact.
+# - Release calls it with `debug: false`: the release APK and AAB, signed when the
+#   ANDROID_KEYSTORE_* secrets exist and otherwise named `…_unsigned`. With
+#   `require-signing: true` (real releases) a missing keystore fails the build instead:
+#   Android cannot install an unsigned APK.
+#
+# Gradle's downloads are cached (gradle/actions/setup-gradle, GitHub cache only); runs on
+# the default branch save the cache and all others only read it. Gradle also retries
+# rate-limited (HTTP 429) and timed-out (408) downloads with a longer back-off.
+# Third-party actions are pinned to full commit SHAs (version in the trailing comment).
+name: Android build
+
+on:
+  workflow_call:
+    inputs:
+      debug:
+        description: Build the debug APK instead of the release APK and AAB.
+        type: boolean
+        required: true
+      artifact-name:
+        description: Name of the workflow artifact that receives dist-artifacts/*.
+        type: string
+        required: true
+      retention-days:
+        type: number
+        default: 14
+      require-signing:
+        description: Fail the release build when the ANDROID_KEYSTORE_* secrets are missing.
+        type: boolean
+        default: false
+    secrets:
+      ANDROID_KEYSTORE_BASE64:
+        required: false
+      ANDROID_KEYSTORE_PASSWORD:
+        required: false
+      ANDROID_KEY_ALIAS:
+        required: false
+      ANDROID_KEY_PASSWORD:
+        required: false
+      ANDROID_DEBUG_KEYSTORE_BASE64:
+        required: false
+
+permissions:
+  contents: read
+
+env:
+  # Keep in step with docker/toolchain.Dockerfile and docker/android.Dockerfile.
+  RUST_TOOLCHAIN: 1.100.1
+  JAVA_VERSION: '25' # LTS; same major as docker/android.Dockerfile
+  ANDROID_PLATFORM: platforms;android-37.0
+  ANDROID_BUILD_TOOLS: 37.0.0
+  ANDROID_NDK: 30.0.16248370
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: ${{ inputs.debug && 'debug APK' || 'release APK and AAB' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    env:
+      HAS_ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+      HAS_DEBUG_KEYSTORE: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 != '' }}
+    steps:
+      - name: Require a release keystore
+        if: ${{ !inputs.debug && inputs.require-signing && env.HAS_ANDROID_KEYSTORE != 'true' }}
+        # Checked first so a release without signing secrets fails in seconds, not after
+        # the build. Android refuses to install an unsigned APK.
+        run: |
+          echo "::error::No ANDROID_KEYSTORE_BASE64 secret. A release APK must be signed; add the Android secrets (doc/development.md, Releases)."
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          # GitHub Actions cache only; the default ('enhanced') uses a commercial library.
+          cache-provider: basic
+      - name: Retry rate-limited Gradle downloads
+        # Gradle 9 retries HTTP 408 and 429 three times, starting 1 s apart; give rate limits
+        # more time. These are Gradle's internal system properties: if a later Gradle drops
+        # them, it falls back to its defaults and the build still works.
+        run: |
+          mkdir -p "$HOME/.gradle"
+          {
+            echo "systemProp.org.gradle.internal.repository.max.tentatives=8"
+            echo "systemProp.org.gradle.internal.repository.initial.backoff=2000"
+          } >> "$HOME/.gradle/gradle.properties"
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-12-10
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri
+          key: ${{ inputs.debug && 'debug' || 'release' }}-aarch64-linux-android
+      - name: Install Android SDK platform, build-tools and NDK
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          # Steps run with `bash -e -o pipefail`: when sdkmanager stops reading, `yes`
+          # fails with "Broken pipe". Ignore only that; a failing sdkmanager still fails.
+          { yes || true; } | "$sdkmanager" --licenses > /dev/null
+          "$sdkmanager" --install "$ANDROID_PLATFORM" "build-tools;$ANDROID_BUILD_TOOLS" "ndk;$ANDROID_NDK"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/$ANDROID_NDK" >> "$GITHUB_ENV"
+      - run: bun install --frozen-lockfile
+
+      - name: Android release signing
+        if: ${{ !inputs.debug && env.HAS_ANDROID_KEYSTORE == 'true' }}
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        # Read by src-tauri/gen/android/app/build.gradle.kts.
+        run: |
+          keystore="$RUNNER_TEMP/release.keystore"
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          {
+            echo "ANDROID_KEYSTORE_PATH=$keystore"
+            echo "ANDROID_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD"
+            echo "ANDROID_KEY_ALIAS=$ANDROID_KEY_ALIAS"
+            echo "ANDROID_KEY_PASSWORD=$ANDROID_KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+
+      - name: Android debug signing
+        if: ${{ inputs.debug }}
+        env:
+          ANDROID_DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
+        # The Android Gradle plugin signs debug builds with ~/.android/debug.keystore and
+        # creates a new one when it is missing, so without this secret every run has a
+        # different key and a new CI APK cannot be installed over the previous one.
+        run: |
+          if [ "$HAS_DEBUG_KEYSTORE" = "true" ]; then
+            mkdir -p "$HOME/.android"
+            echo "$ANDROID_DEBUG_KEYSTORE_BASE64" | base64 --decode > "$HOME/.android/debug.keystore"
+          else
+            echo "::notice::No ANDROID_DEBUG_KEYSTORE_BASE64 secret; this debug APK has a new signing key and may need the previous CI build uninstalled first."
+          fi
+
+      - name: Build debug APK (arm64)
+        if: ${{ inputs.debug }}
+        env:
+          # Leave out Rust debug info: it is most of a debug APK's size and is not needed to
+          # run it. Only this step sees these; Cargo.toml and local builds are unchanged.
+          CARGO_PROFILE_DEV_DEBUG: '0'
+          CARGO_PROFILE_DEV_STRIP: debuginfo
+        run: bun run tauri android build --ci --debug --apk --target aarch64
+      - name: Build release APK and AAB (arm64)
+        if: ${{ !inputs.debug }}
+        run: bun run tauri android build --ci --apk --aab --target aarch64
+
+      - name: Collect versioned packages
+        run: |
+          bun run bundles:collect
+          if [ "$DEBUG_BUILD" = "true" ]; then
+            bun run release:manifest --check --require "apk:arm64-v8a"
+          else
+            if [ "$HAS_ANDROID_KEYSTORE" != "true" ]; then
+              echo "::warning::No Android keystore; the APK and AAB are unsigned and marked _unsigned."
+            fi
+            bun run release:manifest --check --release --require "apk:arm64-v8a,aab:arm64-v8a"
+          fi
+          ls -l dist-artifacts
+        env:
+          DEBUG_BUILD: ${{ inputs.debug }}
+
+      - name: Check the APK's own version
+        run: |
+          aapt2="$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS/aapt2"
+          expected_name="$(bun scripts/version.ts show)"
+          expected_code="$(bun scripts/version.ts android-code)"
+          for apk in dist-artifacts/*.apk; do
+            # sed reads all of aapt2's output; `head` would close the pipe early and
+            # pipefail would fail the step on aapt2's broken pipe.
+            badging="$("$aapt2" dump badging "$apk" | sed -n 1p)"
+            echo "$apk: $badging"
+            grep -q "versionCode='$expected_code'" <<< "$badging" || { echo "::error::$apk versionCode is not $expected_code"; exit 1; }
+            grep -q "versionName='$expected_name'" <<< "$badging" || { echo "::error::$apk versionName is not $expected_name"; exit 1; }
+          done
+
+      - name: Verify APK signatures
+        # A wrong keystore, alias or password must fail here rather than ship an APK that
+        # will not install. Files marked `_unsigned` have no signature to check.
+        run: |
+          apksigner="$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS/apksigner"
+          for apk in dist-artifacts/*.apk; do
+            case "$apk" in *_unsigned*) echo "$apk: unsigned, skipped"; continue ;; esac
+            "$apksigner" verify --verbose "$apk" || { echo "::error::$apk signature does not verify"; exit 1; }
+          done
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.artifact-name }}
+          path: dist-artifacts/*
+          if-no-files-found: error
+          retention-days: ${{ inputs.retention-days }}

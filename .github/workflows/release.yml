@@ -1,0 +1,306 @@
+# Release pipeline.
+#
+# Merging a release PR runs release-tag.yml, which tags VERSION and calls this workflow
+# with that tag; pushing a tag vX.Y.Z by hand also starts it. Either way it builds every platform, collect the outputs
+# under versioned names, compute SHA256 checksums and the JSON manifest from the
+# real files, and create a DRAFT GitHub release. A maintainer reviews and publishes
+# the draft. Any failed target fails the run; nothing partial is released.
+#
+# Run it by hand (workflow_dispatch) for a dry run: the same builds and checks, with
+# the packages uploaded as workflow artifacts and no release created.
+#
+# Signing is taken only from repository secrets (see README → Releases). Desktop signing
+# is optional: packages built without credentials are named `…_unsigned`. Android signing
+# is required for a real release (an unsigned APK cannot be installed), not for a dry run.
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      tag:
+        description: The vX.Y.Z tag to release (already pushed by the caller)
+        required: true
+        type: string
+    secrets:
+      WINDOWS_CERTIFICATE:
+        required: false
+      WINDOWS_CERTIFICATE_PASSWORD:
+        required: false
+      APPLE_CERTIFICATE:
+        required: false
+      APPLE_CERTIFICATE_PASSWORD:
+        required: false
+      APPLE_SIGNING_IDENTITY:
+        required: false
+      APPLE_ID:
+        required: false
+      APPLE_PASSWORD:
+        required: false
+      APPLE_TEAM_ID:
+        required: false
+      ANDROID_KEYSTORE_BASE64:
+        required: false
+      ANDROID_KEYSTORE_PASSWORD:
+        required: false
+      ANDROID_KEY_ALIAS:
+        required: false
+      ANDROID_KEY_PASSWORD:
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # Keep in step with docker/toolchain.Dockerfile. The Android versions (JDK, SDK, NDK)
+  # are in android-build.yml.
+  RUST_TOOLCHAIN: 1.100.1
+  CARGO_TERM_COLOR: always
+  # The tag being released: the caller's input (release-tag.yml), the pushed tag, or empty
+  # for a dry run. In a called workflow github.ref is the caller's branch, not the tag.
+  RELEASE_TAG: ${{ inputs.tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
+
+jobs:
+  validate:
+    name: Validate version and tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      publish: ${{ steps.mode.outputs.publish }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # all tags, so the version can be compared with earlier releases
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - id: mode
+        name: Check versions, tag and changelog
+        run: |
+          if [ -n "$RELEASE_TAG" ]; then
+            bun run release:check --release --tag "$RELEASE_TAG" --notes release-notes.md
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            bun run release:check
+            echo "Dry run from $GITHUB_REF_NAME: no release will be created." > release-notes.md
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Refuse to replace an existing release
+        if: steps.mode.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::A release for $RELEASE_TAG already exists; it will not be overwritten."
+            exit 1
+          fi
+      - run: bun run lint
+      - run: bun run typecheck
+      - run: bun run test
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-notes
+          path: release-notes.md
+          if-no-files-found: error
+
+  desktop:
+    name: Build ${{ matrix.name }}
+    needs: validate
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - name: windows-x64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            bundles: nsis,msi
+            require: nsis:x64,msi:x64
+          - name: macos-aarch64
+            os: macos-latest
+            target: aarch64-apple-darwin
+            bundles: app,dmg
+            require: dmg:aarch64
+          - name: macos-x64
+            os: macos-latest # Apple Silicon runner, cross-compiling for Intel
+            target: x86_64-apple-darwin
+            bundles: app,dmg
+            require: dmg:x64
+          - name: linux-amd64
+            os: ubuntu-22.04 # older glibc, so the AppImage runs on more distributions
+            target: x86_64-unknown-linux-gnu
+            bundles: appimage,deb,rpm
+            require: appimage:amd64,deb:amd64,rpm:x86_64
+    defaults:
+      run:
+        shell: bash
+    env:
+      HAS_WINDOWS_CERT: ${{ secrets.WINDOWS_CERTIFICATE != '' }}
+      HAS_APPLE_CERT: ${{ secrets.APPLE_CERTIFICATE != '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Linux prerequisites
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential file pkg-config xdg-utils libssl-dev libwebkit2gtk-4.1-dev libgtk-3-dev \
+            librsvg2-dev libayatana-appindicator3-dev libxdo-dev rpm
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-12-10
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri
+          key: release-${{ matrix.target }}
+      - run: bun install --frozen-lockfile
+
+      - name: Windows code signing (Authenticode)
+        if: runner.os == 'Windows' && env.HAS_WINDOWS_CERT == 'true'
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP 'signing.pfx'
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
+          $password = ConvertTo-SecureString $env:WINDOWS_CERTIFICATE_PASSWORD -AsPlainText -Force
+          $cert = Import-PfxCertificate -FilePath $pfx -CertStoreLocation Cert:\CurrentUser\My -Password $password
+          Remove-Item $pfx
+          $config = Join-Path $env:RUNNER_TEMP 'tauri.signing.json'
+          @{ bundle = @{ windows = @{ certificateThumbprint = $cert.Thumbprint; timestampUrl = 'http://timestamp.digicert.com' } } } |
+            ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 $config
+          "SIGNING_CONFIG=$config" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          "PACKAGES_SIGNED=true" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+
+      - name: macOS code signing and notarization
+        if: runner.os == 'macOS' && env.HAS_APPLE_CERT == 'true'
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        # The Tauri bundler imports the certificate and notarizes when these are set.
+        run: |
+          for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+            if [ -n "${!name}" ]; then
+              delimiter="EOF_$(openssl rand -hex 8)"
+              printf '%s<<%s\n%s\n%s\n' "$name" "$delimiter" "${!name}" "$delimiter" >> "$GITHUB_ENV"
+            fi
+          done
+          echo "KEYCHAIN_PASSWORD=$(openssl rand -hex 16)" >> "$GITHUB_ENV"
+          echo "PACKAGES_SIGNED=true" >> "$GITHUB_ENV"
+
+      - name: Build ${{ matrix.bundles }}
+        run: |
+          args=(--target "${{ matrix.target }}" --bundles "${{ matrix.bundles }}")
+          if [ -n "${SIGNING_CONFIG:-}" ]; then args+=(--config "$SIGNING_CONFIG"); fi
+          bun run tauri build "${args[@]}"
+
+      - name: Collect versioned packages
+        run: |
+          if [ "${PACKAGES_SIGNED:-false}" = "true" ]; then
+            bun run bundles:collect
+          else
+            echo "::warning::No signing credentials for ${{ matrix.name }}; packages are marked _unsigned."
+            bun run bundles:collect --unsigned
+          fi
+          bun run release:manifest --check --release --require "${{ matrix.require }}"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ matrix.name }}
+          path: dist-artifacts/*
+          if-no-files-found: error
+          retention-days: 14
+
+  # Shared with ci.yml; see android-build.yml. Only the release signing secrets are passed.
+  android:
+    name: Build android-arm64
+    needs: validate
+    uses: ./.github/workflows/android-build.yml
+    with:
+      debug: false
+      artifact-name: release-android-arm64
+      retention-days: 14
+      # A real release (tag) must ship a signed APK; a manual dry run may build unsigned.
+      # Same test as RELEASE_TAG above (env is not available in `with`).
+      require-signing: ${{ inputs.tag != '' || github.ref_type == 'tag' }}
+    secrets:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+
+  publish:
+    name: Checksums, manifest and draft release
+    needs: [validate, desktop, android]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write # create the draft release (release runs only)
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # all tags, so the notes can link to the diff since the previous release
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      # Package artifacts are named release-<platform>-<arch>; the pattern leaves out
+      # release-notes and release-checksums.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-*-*
+          path: dist-artifacts
+          merge-multiple: true
+      - name: Name gate, checksums and manifest
+        run: |
+          args=(--release --require "nsis:x64,msi:x64,dmg:aarch64,dmg:x64,appimage:amd64,deb:amd64,rpm:x86_64,apk:arm64-v8a,aab:arm64-v8a")
+          if [ -n "$RELEASE_TAG" ]; then args+=(--tag "$RELEASE_TAG"); fi
+          bun run release:manifest "${args[@]}"
+          (cd dist-artifacts && sha256sum --check --strict SHA256SUMS.txt)
+          ls -l dist-artifacts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-checksums
+          path: |
+            dist-artifacts/SHA256SUMS.txt
+            dist-artifacts/release-manifest.json
+          if-no-files-found: error
+      - name: Release notes
+        # What changed (CHANGELOG), a Downloads table from the manifest and a link to the
+        # diff since the previous release. A dry run only prints them.
+        run: |
+          if [ -n "$RELEASE_TAG" ]; then
+            bun run release:notes --tag "$RELEASE_TAG" --out release-notes.md
+          else
+            bun run release:notes || echo "::warning::Release notes could not be built; a real release would fail here."
+          fi
+      - name: Create draft GitHub release
+        if: needs.validate.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$RELEASE_TAG" dist-artifacts/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --draft --verify-tag \
+            --title "Tauri Vue UI Template $RELEASE_TAG" \
+            --notes-file release-notes.md
+          echo "Draft release $RELEASE_TAG created. Review it on GitHub and publish it manually."

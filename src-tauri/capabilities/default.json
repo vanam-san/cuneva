@@ -1,0 +1,57 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Least-privilege permissions for the main window on every platform. Desktop-only APIs are granted in desktop.json.",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "log:default",
+
+    "allow-app-info",
+    "allow-kv-load",
+    "allow-kv-set",
+    "allow-kv-remove",
+    "allow-notes-list",
+    "allow-note-create",
+    "allow-note-update",
+    "allow-note-delete",
+    "allow-activity-list",
+    "allow-activity-add",
+    "allow-db-info",
+    "allow-db-vacuum",
+    "allow-db-reset-demo",
+    "allow-storage-info",
+    "allow-read-recent-logs",
+    "allow-ipc-ping",
+    "allow-tray-available",
+
+    "os:allow-platform",
+    "os:allow-version",
+    "os:allow-os-type",
+    "os:allow-family",
+    "os:allow-arch",
+    "os:allow-locale",
+
+    "dialog:allow-open",
+    "dialog:allow-save",
+
+    "clipboard-manager:allow-read-text",
+    "clipboard-manager:allow-write-text",
+
+    "notification:allow-is-permission-granted",
+    "notification:allow-request-permission",
+    "notification:allow-notify",
+
+    "fs:allow-read-dir",
+    "fs:allow-read-file",
+    "fs:allow-read-text-file",
+    "fs:allow-write-file",
+    "fs:allow-write-text-file",
+    "fs:allow-stat",
+    "fs:allow-exists",
+    {
+      "identifier": "fs:scope",
+      "allow": [{ "path": "$APPDATA/sandbox" }, { "path": "$APPDATA/sandbox/**" }]
+    }
+  ]
+}

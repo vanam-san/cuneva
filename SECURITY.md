@@ -1,0 +1,49 @@
+# Security Policy
+
+## Supported versions
+
+Tauri Vue UI Template is a starter template. Security fixes are made on the `master` branch and
+shipped in the next release. Only the latest release receives fixes.
+
+| Version | Supported |
+|---|---|
+| Latest release / `master` | ✅ |
+| Older releases | ❌ |
+
+## Reporting a vulnerability
+
+**Please do not report security vulnerabilities through public issues, discussions or pull
+requests.**
+
+Report them privately through GitHub's private vulnerability reporting:
+
+1. Open the repository's **Security** tab.
+2. Select **Report a vulnerability**.
+3. Describe the issue, the affected version and platform (Windows, macOS, Linux or Android), the
+   steps to reproduce it and the impact you expect.
+
+Direct link: <https://github.com/vanam-san/tauri-vue-starter/security/advisories/new>
+
+What to expect:
+
+- An acknowledgement within 7 days.
+- An assessment and, where the report is confirmed, a fix plan or mitigation.
+- Credit in the advisory and changelog, unless you prefer to stay anonymous.
+
+Please give us reasonable time to release a fix before disclosing the issue publicly.
+
+## Security model
+
+When you build on this template, keep these properties in mind:
+
+- **Tauri capabilities follow least privilege.** Commands and plugins are only callable from
+  windows whose capability files in `src-tauri/capabilities/` grant them. Review those files when
+  you add commands or plugins.
+- **File-system access is scoped.** Do not widen the scopes beyond what your app needs.
+- **SQLite uses parameterized queries.** Never build SQL from user input by string concatenation.
+- **User-supplied Markdown and HTML are sanitised** before rendering. Keep it that way if you
+  change the editors.
+- **The authentication pages are demonstrations only.** Nothing is verified or stored securely.
+  Do not use them as a production identity system.
+- **No secrets belong in the repository.** Signing keys and credentials must come from CI secrets
+  or local files that `.gitignore` excludes.

@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "mobile",
+  "description": "Android/iOS only: lets the back-button handler leave the app at the start of the history.",
+  "windows": ["main"],
+  "platforms": ["android", "iOS"],
+  "permissions": ["core:app:allow-exit"]
+}
