@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-budget-month"
+description = "Enables the budget_month command without any pre-configured scope."
+commands.allow = ["budget_month"]
+
+[[permission]]
+identifier = "deny-budget-month"
+description = "Denies the budget_month command without any pre-configured scope."
+commands.deny = ["budget_month"]

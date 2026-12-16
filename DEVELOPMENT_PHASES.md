@@ -1,6 +1,6 @@
 # Development phases — Cuneva
 
-Status: **approved 2026-12-15; Phase 0 accepted, Phase 1 complete (2026-12-16), awaiting owner review.** Use with
+Status: **approved 2026-12-15; Phases 0–1 accepted, Phase 2 complete (2026-12-16), awaiting owner review.** Use with
 [PROJECT_SHEET.md](PROJECT_SHEET.md) and `AGENTS.md`. Each phase ends at a gate with a completion
 report: what changed, the commands run and their real results, what is untested, and the risks.
 Work stops at every gate for the owner's go-ahead. Every phase refreshes `doc/` when it changes
@@ -96,6 +96,28 @@ works.
 
 **Gate:** CRUD, constraint, transfer and split integrity, balance and migration tests pass in
 `cargo test`. Data survives a reopen.
+
+### Phase 2 result (2026-12-16)
+
+| Item | Result | Evidence |
+|---|---|---|
+| Migration 0001 | Rewritten | The sheet §3 tables, plus `ledger_edits`, the `ledger_violations` view and 7 triggers. 155 ISO 4217 currencies, INR as the enabled base. Starter tables removed. Tests: tables, view, trigger count, `integrity_check`, `foreign_key_check`, idempotent re-run, newer schema refused. |
+| Money and rates | Done | `Money` is i64 minor units capped at ±(2^53−1), with checked arithmetic. `Rate` is exact decimal text. Conversion is half-even across 0, 2 and 3 decimal places. Tests: $50 × 83.20 = ₹4,160.00; ¥ and KD cases; ties; overflow. Mirrored in `src/lib/money.ts` with BigInt (Vitest). |
+| IDs | UUIDv7 | `uuid` crate (feature `v7`), already in the lock, so no new package; time-ordered (test). |
+| Repositories and commands | 48 commands | Accounts, categories, payees, tags, transactions (with transfers and splits), budgets, rules, schedules, exchange rates, currencies, `meta`, balances. Each is declared in `build.rs` and granted once (existing capability test). No command accepts SQL. |
+| Ledger integrity | **Enforced by SQLite** | Raw SQL is refused for an unopened group, an unbalanced split, a one-sided or uneven transfer, a categorized transfer between on-budget accounts, and edits to a closed group (test `database_itself_refuses_unbalanced_ledgers`). The repository rejects the same cases first with readable messages. |
+| Balances | Match fixture | Hand-computed fixture: per-account balance, cleared balance, as-of date, splits counted once, per-currency assets, liabilities and net, and both sides of a transfer between currencies. |
+| First run | Seeded once | `meta` (`db_id`, platform) and 11 groups of default categories; a second open does not reseed. A Phase 1 development file is moved aside as `cuneva.db.phase1-<time>` with its data intact (test). |
+| Reopen | Pass | Settings, an account, a transaction and `db_id` survive closing and reopening a file on disk (test `data_survives_reopen`). |
+| TS service layer | Done | `LedgerBackend` interface; `tauriLedger` (IPC) and `previewLedger` (localStorage, labelled preview data). A test checks every wrapper names a registered command. |
+| Checks in Docker | **All pass** | lint, typecheck, Vitest 8 files / 243 tests, build, `cargo fmt --check`, clippy `-D warnings`, `cargo test` 48 tests (0.37 s) |
+
+**Not run in Phase 2:**
+- `bun run smoke:native` (now covers a ledger round trip and restart) and `bun run a11y:check`.
+  Both need a full Tauri debug build, which was skipped to keep the load on this PC light.
+- No Android or Windows build was made. The data layer is plain Rust and bundled SQLite, so it
+  has no platform-specific code, but it has not run on those targets yet.
+- No UI uses the ledger yet (Phase 5 onward); the browser preview looks the same as after Phase 1.
 
 ## Phase 3 — Admin access and first-run setup
 **Work:**

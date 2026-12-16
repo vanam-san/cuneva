@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-payee-delete"
+description = "Enables the payee_delete command without any pre-configured scope."
+commands.allow = ["payee_delete"]
+
+[[permission]]
+identifier = "deny-payee-delete"
+description = "Denies the payee_delete command without any pre-configured scope."
+commands.deny = ["payee_delete"]

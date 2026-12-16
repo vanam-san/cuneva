@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-transaction-delete"
+description = "Enables the transaction_delete command without any pre-configured scope."
+commands.allow = ["transaction_delete"]
+
+[[permission]]
+identifier = "deny-transaction-delete"
+description = "Denies the transaction_delete command without any pre-configured scope."
+commands.deny = ["transaction_delete"]

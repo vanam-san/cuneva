@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-transaction-get"
+description = "Enables the transaction_get command without any pre-configured scope."
+commands.allow = ["transaction_get"]
+
+[[permission]]
+identifier = "deny-transaction-get"
+description = "Denies the transaction_get command without any pre-configured scope."
+commands.deny = ["transaction_get"]

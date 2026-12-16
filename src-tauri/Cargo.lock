@@ -641,6 +641,7 @@ dependencies = [
  "tauri-plugin-os",
  "tauri-plugin-persisted-scope",
  "tempfile",
+ "uuid",
 ]
 
 [[package]]

@@ -1,11 +1,91 @@
-//! Queries. Every value is bound as a parameter; table names come only from
-//! the fixed `Namespace` enum, never from caller-provided strings.
+//! Queries. Every value is bound as a parameter; table names and SQL fragments come only
+//! from fixed strings in this module tree, never from caller-provided text.
+//!
+//! Each entity has its own module. Writes that touch more than one row run in one
+//! transaction, so a failure leaves nothing half-written.
 
-use rusqlite::{Connection, params};
+pub mod accounts;
+pub mod balances;
+pub mod budget;
+pub mod categories;
+pub mod currencies;
+pub mod meta;
+pub mod payees;
+pub mod rules;
+pub mod schedules;
+pub mod tags;
+pub mod transactions;
+
+use rusqlite::{Connection, OptionalExtension, Transaction, params};
 use serde::Deserialize;
 
 use crate::error::{AppError, AppResult};
 use crate::models::KvEntry;
+
+/// SQL expression for "now" as an ISO-8601 UTC timestamp, matching the column defaults.
+pub(crate) const NOW: &str = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
+
+/// Run `f` in a transaction; commit on success, roll back on any error.
+pub(crate) fn in_tx<T>(
+    conn: &mut Connection,
+    f: impl FnOnce(&Transaction<'_>) -> AppResult<T>,
+) -> AppResult<T> {
+    let tx = conn.transaction()?;
+    let out = f(&tx)?;
+    tx.commit()?;
+    Ok(out)
+}
+
+/// Trim a user-entered name and check its length (in characters).
+pub(crate) fn clean_name(raw: &str, what: &str, max: usize) -> AppResult<String> {
+    let name = raw.trim();
+    let len = name.chars().count();
+    if len == 0 || len > max {
+        return Err(AppError::Invalid(format!(
+            "{what} must be 1–{max} characters"
+        )));
+    }
+    Ok(name.to_string())
+}
+
+/// Check free-text notes.
+pub(crate) fn check_notes(notes: &str) -> AppResult<()> {
+    if notes.chars().count() > 2000 {
+        return Err(AppError::Invalid(
+            "notes must be at most 2000 characters".into(),
+        ));
+    }
+    Ok(())
+}
+
+/// Turn "no row changed" into a `NotFound` error.
+pub(crate) fn expect_changed(changed: usize, what: &str, id: &str) -> AppResult<()> {
+    if changed == 0 {
+        return Err(AppError::NotFound(format!("{what} {id}")));
+    }
+    Ok(())
+}
+
+/// Count rows of a fixed query with one bound parameter.
+pub(crate) fn count(conn: &Connection, sql: &str, param: &str) -> AppResult<i64> {
+    Ok(conn.query_row(sql, [param], |r| r.get(0))?)
+}
+
+/// Fetch one optional row, mapping "no rows" to `None`.
+pub(crate) fn optional<T>(result: rusqlite::Result<T>) -> AppResult<Option<T>> {
+    Ok(result.optional()?)
+}
+
+/// Map a stored enum text to its Rust value inside a row mapper.
+pub(crate) fn decode<T>(value: Option<T>, column: usize, raw: &str) -> rusqlite::Result<T> {
+    value.ok_or_else(|| {
+        rusqlite::Error::FromSqlConversionFailure(
+            column,
+            rusqlite::types::Type::Text,
+            format!("unexpected value “{raw}”").into(),
+        )
+    })
+}
 
 /// Key/value stores exposed to the frontend storage adapter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -66,12 +146,9 @@ pub fn kv_remove(conn: &Connection, ns: Namespace, key: &str) -> AppResult<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::database::migrations;
 
     fn db() -> Connection {
-        let mut conn = Connection::open_in_memory().unwrap();
-        migrations::migrate(&mut conn).unwrap();
-        conn
+        crate::database::test_conn()
     }
 
     #[test]

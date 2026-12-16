@@ -1,6 +1,6 @@
 # Project sheet — Cuneva (local-only, Windows · Linux · Android)
 
-Status: **approved 2026-12-15; Phase 0 accepted, Phase 1 complete (2026-12-16), awaiting owner review.** Phases are in
+Status: **approved 2026-12-15; Phases 0–1 accepted, Phase 2 complete (2026-12-16), awaiting owner review.** Phases are in
 [DEVELOPMENT_PHASES.md](DEVELOPMENT_PHASES.md). Agent rules: `AGENTS.md` (inherited from the
 starter) plus the global baseline <https://github.com/vanam-san/agents.md/blob/main/AGENTS.md>.
 

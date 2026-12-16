@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-payee-list"
+description = "Enables the payee_list command without any pre-configured scope."
+commands.allow = ["payee_list"]
+
+[[permission]]
+identifier = "deny-payee-list"
+description = "Denies the payee_list command without any pre-configured scope."
+commands.deny = ["payee_list"]

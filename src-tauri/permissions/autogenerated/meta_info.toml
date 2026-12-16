@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-meta-info"
+description = "Enables the meta_info command without any pre-configured scope."
+commands.allow = ["meta_info"]
+
+[[permission]]
+identifier = "deny-meta-info"
+description = "Denies the meta_info command without any pre-configured scope."
+commands.deny = ["meta_info"]

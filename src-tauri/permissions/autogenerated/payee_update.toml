@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-payee-update"
+description = "Enables the payee_update command without any pre-configured scope."
+commands.allow = ["payee_update"]
+
+[[permission]]
+identifier = "deny-payee-update"
+description = "Denies the payee_update command without any pre-configured scope."
+commands.deny = ["payee_update"]

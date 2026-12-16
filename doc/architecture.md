@@ -1,7 +1,7 @@
 # Architecture
 
-Generated from the repository structure at commit `4303e22` plus the uncommitted Phase 1 change
-(showcase removed, app shell built). Refresh when components or their relationships change.
+Generated from the repository structure at commit `57cd1f2` (Phase 1) plus the uncommitted Phase 2
+change (data core). Refresh when components or their relationships change.
 
 ```mermaid
 flowchart TB
@@ -25,6 +25,8 @@ flowchart TB
     subgraph Services["services/"]
       storage["storage.ts<br/>appStorage: in-memory cache, ordered write-back,<br/>one-time localStorage import of settings"]
       dbsvc["db.ts<br/>typed invoke() wrappers: kv_* (settings), tray_*"]
+      ledgersvc["ledger/<br/>LedgerBackend interface (types.ts)<br/>tauri.ts: 48 typed invoke() wrappers<br/>preview.ts: localStorage stand-in, labelled preview data"]
+      money["lib/money.ts<br/>minor units ↔ text, exact rates,<br/>BigInt half-even conversion"]
       native["native.ts<br/>dialog · fs (picked files) · os · log wrappers + platform gating"]
       errors["errors.ts<br/>global error handlers → log + toast<br/>chunk-load reload once per version"]
     end
@@ -32,9 +34,11 @@ flowchart TB
 
   subgraph Backend["Tauri 2 / Rust backend (src-tauri/)"]
     rlib["lib.rs<br/>Builder: plugins, invoke handler, setup<br/>(open DB, tray on desktop)"]
-    cmds["commands/<br/>app.rs: app_info<br/>db.rs: kv_load · kv_set · kv_remove (namespace: settings)<br/>system.rs: tray_available · tray_menu_action (debug only)"]
-    dbmod["database/<br/>Database (Mutex&lt;Connection&gt;, WAL)<br/>migrations.rs (PRAGMA user_version) · repo.rs"]
-    migr["migrations/0001_init.sql<br/>starter schema; only settings is used<br/>(replaced by the Cuneva schema in Phase 2)"]
+    cmds["commands/<br/>app.rs: app_info<br/>db.rs: kv_load · kv_set · kv_remove (namespace: settings)<br/>ledger.rs: meta · currency · rate · account · category · payee · tag<br/>· transaction · transfer · balance (37 commands)<br/>planning.rs: budget · rule · schedule (11 commands)<br/>system.rs: tray_available · tray_menu_action (debug only)"]
+    dbmod["database/<br/>Database (Mutex&lt;Connection&gt;, WAL, foreign keys)<br/>open: move a pre-release file aside → migrate → first-run seed → ledger check<br/>migrations.rs (PRAGMA user_version)"]
+    repo["database/repo/<br/>one module per entity; bound parameters only<br/>transactions.rs: in_group() opens, writes and closes<br/>a split or transfer as one checked group"]
+    core["money.rs: Money (i64 minor units, ±2^53−1, checked)<br/>Rate (exact decimal) · convert (half-even)<br/>ids.rs: UUIDv7 · date and month checks<br/>models/ledger.rs: typed DTOs (camelCase)"]
+    migr["migrations/0001_init.sql<br/>Cuneva schema (PROJECT_SHEET §3) · ISO 4217 seed (INR base)<br/>ledger_edits + ledger_violations view + 7 integrity triggers"]
     tray["tray.rs (cfg desktop)<br/>Show / Hide / Quit"]
     plugins["plugins: log · os · dialog · fs · persisted-scope<br/>notification (registered, no permission until Phase 6)"]
     caps["capabilities/<br/>default.json (all platforms: app commands, os, dialog open/save,<br/>fs read/write/stat on picked files, no fs scope)<br/>desktop.json (windows, macOS, linux: debug tray action)<br/>mobile.json (android, iOS: app exit for the back button)"]
@@ -62,6 +66,11 @@ flowchart TB
   stores -- "appearance" --> ls
   lib --> native
   dbsvc -- "invoke (IPC)" --> rlib --> cmds --> dbmod --> sqlite
+  ledgersvc -- "invoke (IPC), Tauri" --> rlib
+  ledgersvc -- "browser preview" --> ls
+  ledgersvc --> money
+  cmds --> repo --> dbmod
+  repo --> core
   migr --> dbmod
   native -- "plugin IPC" --> plugins --> fsys
   rlib --> tray & plugins
@@ -146,11 +155,33 @@ flowchart TB
 - **Database** (`src-tauri/src/database`). One connection runs behind a mutex, with WAL,
   foreign keys and a busy timeout.
   - **Migrations:** numbered `.sql` files are compiled in and tracked by `PRAGMA user_version`.
-    Each runs in its own transaction, and a schema newer than the build is refused. The starter's
-    `0001_init.sql` is still the schema; Phase 2 replaces it with the Cuneva data model and
-    nothing seeds demo rows any more.
-  - **Repository functions:** every value is bound as a parameter. Table names come only from a
-    fixed enum (only `settings` now), and keys and values are length-checked.
+    Each runs in its own transaction, and a schema newer than the build is refused.
+    `0001_init.sql` is the Cuneva data model (PROJECT_SHEET §3) and seeds the ISO 4217
+    currencies with INR as the enabled base currency.
+  - **Opening a file:** a pre-release (Phase 1) development file is renamed to
+    `cuneva.db.phase1-<time>` and a new one is created. A new file gets its `meta` row (`db_id`,
+    platform) and the default categories in one transaction. Every open logs any ledger
+    violation found.
+  - **Repository functions** (`database/repo/*`): every value is bound as a parameter; SQL text
+    comes only from fixed strings. Multi-row writes run in one transaction. Names are trimmed and
+    length-checked; constraint failures become `AppError::Conflict` with a plain message.
+  - **Ledger integrity, enforced by SQLite.** Splits and transfers are written as a *group*: the
+    group id goes into `ledger_edits` (open), the rows are written, and deleting the id (close)
+    fires a trigger that refuses an unbalanced group. The `ledger_violations` view names each
+    problem: split parts that do not sum to the parent, fewer than two parts, parts on another
+    account or date, a transfer that is not exactly two sides in two accounts, sides that do not
+    match (same-currency amounts, direction, date), or a category on a transfer between two
+    on-budget accounts. Rows of a closed group cannot be changed. Rust checks the same rules
+    first for readable messages and checks the rate on transfers between currencies.
+  - **Money:** amounts are `Money` (integer minor units, ±(2^53−1), checked arithmetic), so they
+    are exact as JSON numbers. Rates are exact decimal strings; conversion rounds half-even.
+    `src/lib/money.ts` mirrors this in the frontend with BigInt.
+  - **Balances** count a split once (its parent row): balance and cleared balance per account,
+    and assets, liabilities and net per currency. Conversion to INR arrives in Phase 7.
+- **Ledger service** (`src/services/ledger`). `ledgerBackend()` returns `tauriLedger` (IPC) in the
+  app and `previewLedger` (localStorage, key `cuneva:preview-ledger:v1`) in a plain browser. The
+  preview keeps the same shapes and main rules but is labelled preview data and is never the
+  source of truth.
 - **Commands** are `async` where they touch the database (they run off the main thread) and
   return `AppError`, which is serialised as a plain message.
 - **Native APIs** (`services/native.ts`) wrap the dialog, fs, os and log plugins. Every call either

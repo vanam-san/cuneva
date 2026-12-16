@@ -1,0 +1,643 @@
+import { convertMinor, isMinor, normalizeRate } from '@/lib/money'
+import type {
+  Account,
+  AccountBalance,
+  AccountInput,
+  BudgetEntry,
+  Category,
+  CategoryGroup,
+  Currency,
+  CurrencyTotal,
+  ExchangeRate,
+  LedgerBackend,
+  MetaInfo,
+  Payee,
+  Rule,
+  RuleInput,
+  Schedule,
+  ScheduleInput,
+  Split,
+  Tag,
+  Transaction,
+  TransactionFilter,
+  TransactionInput,
+  TransferInput,
+} from './types'
+import { LIABILITY_TYPES } from './types'
+
+/**
+ * **Preview data only.** A localStorage stand-in for the Rust ledger, so the UI can be built
+ * and demonstrated in a plain browser (`vite dev`, tests). It keeps the same shapes and the main
+ * rules (unique names, splits that add up, matching transfer sides), but it is not the source
+ * of truth: the real app always uses SQLite through `tauriLedger`.
+ */
+
+export const PREVIEW_STORAGE_KEY = 'cuneva:preview-ledger:v1'
+
+interface Store {
+  meta: MetaInfo
+  currencies: Currency[]
+  rates: ExchangeRate[]
+  accounts: Account[]
+  groups: Omit<CategoryGroup, 'categories'>[]
+  categories: Category[]
+  payees: Payee[]
+  tags: Tag[]
+  /** Top-level rows; split parts live inside `splits`. */
+  transactions: Transaction[]
+  budget: BudgetEntry[]
+  rules: Rule[]
+  schedules: Schedule[]
+}
+
+const CURRENCIES: [string, string, string, number][] = [
+  ['INR', 'Indian Rupee', '₹', 2],
+  ['USD', 'US Dollar', '$', 2],
+  ['EUR', 'Euro', '€', 2],
+  ['GBP', 'Pound Sterling', '£', 2],
+  ['AED', 'UAE Dirham', 'د.إ', 2],
+  ['SGD', 'Singapore Dollar', 'S$', 2],
+  ['JPY', 'Yen', '¥', 0],
+  ['KWD', 'Kuwaiti Dinar', 'KD', 3],
+]
+
+const DEFAULT_CATEGORIES: [string, 'expense' | 'income', string[]][] = [
+  ['Income', 'income', ['Salary', 'Business income', 'Interest and dividends', 'Other income']],
+  ['Housing', 'expense', ['Rent', 'Home maintenance', 'Electricity', 'Water', 'Cooking gas']],
+  ['Food', 'expense', ['Groceries', 'Dining out', 'Food delivery']],
+  ['Transport', 'expense', ['Fuel', 'Public transport', 'Cabs and autos', 'Vehicle maintenance']],
+  ['Bills', 'expense', ['Mobile and internet', 'Subscriptions', 'Insurance', 'Bank charges']],
+  ['Health', 'expense', ['Doctor and hospital', 'Medicines', 'Fitness']],
+  ['Shopping', 'expense', ['Clothing', 'Electronics', 'Household items']],
+  ['Lifestyle', 'expense', ['Entertainment', 'Travel', 'Hobbies']],
+  ['Education', 'expense', ['School and college fees', 'Books and courses']],
+  ['Personal', 'expense', ['Personal care', 'Gifts and donations']],
+  ['Taxes', 'expense', ['Income tax', 'Other taxes']],
+]
+
+function newId(): string {
+  return crypto.randomUUID()
+}
+
+function fail(message: string): never {
+  throw new Error(message)
+}
+
+function seed(): Store {
+  const groups: Store['groups'] = []
+  const categories: Category[] = []
+  DEFAULT_CATEGORIES.forEach(([name, kind, names], groupOrder) => {
+    const groupId = newId()
+    groups.push({ id: groupId, name, kind, hidden: false, sortOrder: groupOrder })
+    names.forEach((n, order) => categories.push({ id: newId(), groupId, name: n, hidden: false, sortOrder: order }))
+  })
+  return {
+    meta: { dbId: newId(), schemaVersion: 1, createdAt: new Date().toISOString(), createdOnPlatform: 'web' },
+    currencies: CURRENCIES.map(([code, name, symbol, decimals]) => ({ code, name, symbol, decimals, enabled: code === 'INR', isBase: code === 'INR' })),
+    rates: [],
+    accounts: [],
+    groups,
+    categories,
+    payees: [],
+    tags: [],
+    transactions: [],
+    budget: [],
+    rules: [],
+    schedules: [],
+  }
+}
+
+function load(): Store {
+  const raw = localStorage.getItem(PREVIEW_STORAGE_KEY)
+  if (raw) {
+    try {
+      return JSON.parse(raw) as Store
+    } catch {
+      // fall through to a fresh seed
+    }
+  }
+  const store = seed()
+  save(store)
+  return store
+}
+
+function save(store: Store): void {
+  localStorage.setItem(PREVIEW_STORAGE_KEY, JSON.stringify(store))
+}
+
+/** Run a change on a copy and save it only if nothing threw (all or nothing, like a transaction). */
+async function mutate<T>(fn: (store: Store) => T): Promise<T> {
+  const store = load()
+  const result = fn(store)
+  save(store)
+  return structuredClone(result)
+}
+
+async function read<T>(fn: (store: Store) => T): Promise<T> {
+  return structuredClone(fn(load()))
+}
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/
+
+function checkDate(date: string, what: string): void {
+  const d = new Date(`${date}T00:00:00Z`)
+  if (!DATE.test(date) || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== date) fail(`${what} “${date}” is not a valid date (YYYY-MM-DD)`)
+}
+
+function checkMinor(value: number, what: string): void {
+  if (!isMinor(value)) fail(`${what} must be a whole number of minor units`)
+}
+
+function cleanName(raw: string, what: string, max: number): string {
+  const name = raw.trim()
+  if (!name || [...name].length > max) fail(`${what} must be 1–${max} characters`)
+  return name
+}
+
+function unique<T extends { id: string; name: string }>(items: T[], name: string, exceptId?: string): void {
+  if (items.some((i) => i.id !== exceptId && i.name.toLowerCase() === name.toLowerCase())) fail('an item with that name already exists')
+}
+
+function find<T extends { id: string }>(items: T[], id: string, what: string): T {
+  return items.find((i) => i.id === id) ?? fail(`not found: ${what} ${id}`)
+}
+
+function currency(store: Store, code: string): Currency {
+  return store.currencies.find((c) => c.code === code) ?? fail(`not found: currency ${code}`)
+}
+
+
+function buildTransaction(store: Store, input: TransactionInput, id: string): Transaction {
+  const account = find(store.accounts, input.accountId, 'account')
+  checkDate(input.date, 'date')
+  checkMinor(input.amount, 'amount')
+  if (input.categoryId) find(store.categories, input.categoryId, 'category')
+  if (input.payeeId) find(store.payees, input.payeeId, 'payee')
+  for (const tagId of input.tagIds ?? []) find(store.tags, tagId, 'tag')
+  const decimals = currency(store, account.currency).decimals
+  if (input.foreign) {
+    const foreign = currency(store, input.foreign.currency)
+    if (foreign.code === account.currency) fail("a foreign amount must be in a currency other than the account's")
+    if (convertMinor(input.foreign.amount, foreign.decimals, decimals, input.foreign.rate) !== input.amount) fail('the amount does not match the foreign amount at that rate')
+  }
+  const parts = input.splits ?? []
+  let splits: Split[] = []
+  if (parts.length) {
+    if (parts.length < 2) fail('a split needs 2–100 parts')
+    if (input.categoryId) fail('a split transaction has no category of its own; set it on each part')
+    parts.forEach((p) => checkMinor(p.amount, 'amount'))
+    if (parts.reduce((sum, p) => sum + p.amount, 0) !== input.amount) fail('the parts of the split do not add up to its amount')
+    splits = parts.map((p) => ({ id: newId(), amount: p.amount, categoryId: p.categoryId ?? null, payeeId: p.payeeId ?? input.payeeId ?? null, notes: p.notes ?? '' }))
+  }
+  return {
+    id,
+    accountId: input.accountId,
+    date: input.date,
+    amount: input.amount,
+    payeeId: input.payeeId ?? null,
+    categoryId: input.categoryId ?? null,
+    notes: input.notes ?? '',
+    cleared: input.cleared ?? 'uncleared',
+    transferId: null,
+    transferAccountId: null,
+    scheduleId: input.scheduleId ?? null,
+    importBatchId: null,
+    foreign: input.foreign ? { ...input.foreign, rate: normalizeRate(input.foreign.rate) } : null,
+    tagIds: [...new Set(input.tagIds ?? [])].sort(),
+    splits,
+  }
+}
+
+function buildTransfer(store: Store, input: TransferInput, ids: [string, string], transferId: string): [Transaction, Transaction] {
+  if (input.fromAccountId === input.toAccountId) fail('a transfer needs two different accounts')
+  const from = find(store.accounts, input.fromAccountId, 'account')
+  const to = find(store.accounts, input.toAccountId, 'account')
+  checkDate(input.date, 'date')
+  checkMinor(input.amount, 'amount')
+  if (input.amount <= 0) fail('the transfer amount must be greater than zero')
+  let toAmount = input.amount
+  let foreign: Transaction['foreign'] = null
+  if (from.currency !== to.currency) {
+    const fromDecimals = currency(store, from.currency).decimals
+    const toDecimals = currency(store, to.currency).decimals
+    const computed = input.rate ? convertMinor(input.amount, fromDecimals, toDecimals, input.rate) : null
+    if (input.toAmount != null && computed != null && input.toAmount !== computed) fail('the amount received does not match the rate')
+    toAmount = input.toAmount ?? computed ?? fail('a transfer between currencies needs the rate or the amount received')
+    if (toAmount <= 0) fail('the amount received must be greater than zero')
+    if (input.rate) foreign = { amount: input.amount, currency: from.currency, rate: normalizeRate(input.rate) }
+  } else if ((input.toAmount != null && input.toAmount !== input.amount) || input.rate) {
+    fail('both accounts use the same currency, so the amounts must be equal and need no rate')
+  }
+  const category = input.categoryId ?? null
+  if (category && from.onBudget === to.onBudget) fail('a transfer between two budget (or two off-budget) accounts has no category')
+  const side = (id: string, accountId: string, other: string, amount: number, categoryId: string | null, f: Transaction['foreign']): Transaction => ({
+    id,
+    accountId,
+    date: input.date,
+    amount,
+    payeeId: input.payeeId ?? null,
+    categoryId,
+    notes: input.notes ?? '',
+    cleared: input.cleared ?? 'uncleared',
+    transferId,
+    transferAccountId: other,
+    scheduleId: null,
+    importBatchId: null,
+    foreign: f,
+    tagIds: [...new Set(input.tagIds ?? [])].sort(),
+    splits: [],
+  })
+  return [
+    side(ids[0], from.id, to.id, -input.amount, category && from.onBudget ? category : null, null),
+    side(ids[1], to.id, from.id, toAmount, category && to.onBudget ? category : null, foreign),
+  ]
+}
+
+function balances(store: Store, asOf?: string): (AccountBalance & { type: Account['type'] })[] {
+  return store.accounts.map((a) => {
+    const rows = store.transactions.filter((t) => t.accountId === a.id && (!asOf || t.date <= asOf))
+    const sum = (list: Transaction[]) => list.reduce((s, t) => s + t.amount, 0)
+    return {
+      accountId: a.id,
+      currency: a.currency,
+      type: a.type,
+      balance: a.openingBalance + sum(rows),
+      clearedBalance: a.openingBalance + sum(rows.filter((t) => t.cleared !== 'uncleared')),
+      transactionCount: rows.length,
+    }
+  })
+}
+
+function checkRule(store: Store, input: RuleInput): void {
+  cleanName(input.name, 'rule name', 100)
+  if (!input.conditions.length || input.conditions.length > 20) fail('a rule needs 1–20 conditions')
+  if (!input.actions.length || input.actions.length > 10) fail('a rule needs 1–10 actions')
+  for (const a of input.actions) {
+    if (a.action === 'setCategory') find(store.categories, a.categoryId, 'category')
+    if (a.action === 'setPayee') find(store.payees, a.payeeId, 'payee')
+    if (a.action === 'addTags') a.tagIds.forEach((t) => find(store.tags, t, 'tag'))
+  }
+}
+
+function toSchedule(input: ScheduleInput, id: string): Schedule {
+  cleanName(input.name, 'schedule name', 100)
+  checkDate(input.startDate, 'start date')
+  if (input.endDate) checkDate(input.endDate, 'end date')
+  if (input.frequency.interval < 1 || input.frequency.interval > 999) fail('repeat every 1–999 periods')
+  return {
+    id,
+    name: input.name.trim(),
+    accountId: input.accountId,
+    transferAccountId: input.transferAccountId ?? null,
+    amount: input.amount,
+    payeeId: input.payeeId ?? null,
+    categoryId: input.categoryId ?? null,
+    notes: input.notes ?? '',
+    frequency: input.frequency,
+    startDate: input.startDate,
+    endDate: input.endDate ?? null,
+    nextDate: input.nextDate ?? input.startDate,
+    autoPost: input.autoPost ?? false,
+    active: input.active ?? true,
+  }
+}
+
+function sortTransactions(list: Transaction[]): Transaction[] {
+  return list.sort((a, b) => (a.date === b.date ? b.id.localeCompare(a.id) : b.date.localeCompare(a.date)))
+}
+
+export const previewLedger: LedgerBackend = {
+  kind: 'preview',
+
+  metaInfo: () => read((s) => s.meta),
+
+  currencyList: () => read((s) => [...s.currencies].sort((a, b) => Number(b.isBase) - Number(a.isBase) || Number(b.enabled) - Number(a.enabled) || a.code.localeCompare(b.code))),
+  currencySetEnabled: (code, enabled) =>
+    mutate((s) => {
+      const c = currency(s, code)
+      if (!enabled && c.isBase) fail('the base currency cannot be disabled')
+      c.enabled = enabled
+      return c
+    }),
+  currencySetBase: (code) =>
+    mutate((s) => {
+      const c = currency(s, code)
+      s.currencies.forEach((x) => (x.isBase = false))
+      Object.assign(c, { isBase: true, enabled: true })
+      return c
+    }),
+  rateList: (fromCurrency) => read((s) => s.rates.filter((r) => !fromCurrency || r.fromCurrency === fromCurrency).sort((a, b) => b.date.localeCompare(a.date))),
+  rateSet: (input) =>
+    mutate((s) => {
+      checkDate(input.date, 'rate date')
+      const from = currency(s, input.fromCurrency)
+      const to = input.toCurrency ? currency(s, input.toCurrency) : (s.currencies.find((c) => c.isBase) ?? fail('no base currency'))
+      if (from.code === to.code) fail('a rate needs two different currencies')
+      const rate = normalizeRate(input.rate)
+      const existing = s.rates.find((r) => r.fromCurrency === from.code && r.toCurrency === to.code && r.date === input.date)
+      if (existing) {
+        existing.rate = rate
+        return existing
+      }
+      const created = { id: newId(), fromCurrency: from.code, toCurrency: to.code, date: input.date, rate }
+      s.rates.push(created)
+      return created
+    }),
+  rateDelete: (id) =>
+    mutate((s) => {
+      find(s.rates, id, 'rate')
+      s.rates = s.rates.filter((r) => r.id !== id)
+    }),
+  rateFind: (fromCurrency, toCurrency, date) =>
+    read((s) => s.rates.filter((r) => r.fromCurrency === fromCurrency && r.toCurrency === toCurrency && r.date <= date).sort((a, b) => b.date.localeCompare(a.date))[0] ?? null),
+
+  accountList: (includeArchived = false) => read((s) => s.accounts.filter((a) => includeArchived || !a.archived)),
+  accountCreate: (input) =>
+    mutate((s) => {
+      const account = toAccount(s, input, newId())
+      s.accounts.push(account)
+      return account
+    }),
+  accountUpdate: (id, input) =>
+    mutate((s) => {
+      const old = find(s.accounts, id, 'account')
+      const next = { ...toAccount(s, input, id), archived: old.archived }
+      if (next.currency !== old.currency && s.transactions.some((t) => t.accountId === id)) fail('an account with transactions cannot change currency')
+      Object.assign(old, next)
+      return old
+    }),
+  accountSetArchived: (id, archived) =>
+    mutate((s) => {
+      const a = find(s.accounts, id, 'account')
+      a.archived = archived
+      return a
+    }),
+  accountDelete: (id) =>
+    mutate((s) => {
+      find(s.accounts, id, 'account')
+      if (s.transactions.some((t) => t.accountId === id)) fail('the account has transactions; archive it instead')
+      s.accounts = s.accounts.filter((a) => a.id !== id)
+    }),
+
+  categoryTree: () =>
+    read((s) =>
+      [...s.groups]
+        .sort((a, b) => b.kind.localeCompare(a.kind) || a.sortOrder - b.sortOrder)
+        .map((g) => ({ ...g, categories: s.categories.filter((c) => c.groupId === g.id).sort((a, b) => a.sortOrder - b.sortOrder) })),
+    ),
+  categoryGroupCreate: (input) =>
+    mutate((s) => {
+      const name = cleanName(input.name, 'group name', 100)
+      unique(s.groups, name)
+      const group = { id: newId(), name, kind: input.kind, hidden: input.hidden ?? false, sortOrder: input.sortOrder ?? 0 }
+      s.groups.push(group)
+      return { ...group, categories: [] }
+    }),
+  categoryGroupUpdate: (id, input) =>
+    mutate((s) => {
+      const group = find(s.groups, id, 'category group')
+      const name = cleanName(input.name, 'group name', 100)
+      unique(s.groups, name, id)
+      Object.assign(group, { name, kind: input.kind, hidden: input.hidden ?? false, sortOrder: input.sortOrder ?? 0 })
+      return { ...group, categories: s.categories.filter((c) => c.groupId === id) }
+    }),
+  categoryGroupDelete: (id) =>
+    mutate((s) => {
+      find(s.groups, id, 'category group')
+      if (s.categories.some((c) => c.groupId === id)) fail('the group still has categories; move or delete them first')
+      s.groups = s.groups.filter((g) => g.id !== id)
+    }),
+  categoryCreate: (input) =>
+    mutate((s) => {
+      find(s.groups, input.groupId, 'category group')
+      const name = cleanName(input.name, 'category name', 100)
+      unique(s.categories.filter((c) => c.groupId === input.groupId), name)
+      const category = { id: newId(), groupId: input.groupId, name, hidden: input.hidden ?? false, sortOrder: input.sortOrder ?? 0 }
+      s.categories.push(category)
+      return category
+    }),
+  categoryUpdate: (id, input) =>
+    mutate((s) => {
+      const category = find(s.categories, id, 'category')
+      find(s.groups, input.groupId, 'category group')
+      const name = cleanName(input.name, 'category name', 100)
+      unique(s.categories.filter((c) => c.groupId === input.groupId), name, id)
+      Object.assign(category, { groupId: input.groupId, name, hidden: input.hidden ?? false, sortOrder: input.sortOrder ?? 0 })
+      return category
+    }),
+  categoryDelete: (id) =>
+    mutate((s) => {
+      find(s.categories, id, 'category')
+      const used = s.transactions.some((t) => t.categoryId === id || t.splits.some((p) => p.categoryId === id))
+      if (used) fail('transactions use this category; recategorize them or hide the category instead')
+      s.categories = s.categories.filter((c) => c.id !== id)
+      s.budget = s.budget.filter((b) => b.categoryId !== id)
+      s.payees.forEach((p) => p.defaultCategoryId === id && (p.defaultCategoryId = null))
+    }),
+
+  payeeList: () => read((s) => [...s.payees].sort((a, b) => a.name.localeCompare(b.name))),
+  payeeCreate: (input) =>
+    mutate((s) => {
+      const name = cleanName(input.name, 'payee name', 200)
+      unique(s.payees, name)
+      if (input.defaultCategoryId) find(s.categories, input.defaultCategoryId, 'category')
+      const payee = { id: newId(), name, defaultCategoryId: input.defaultCategoryId ?? null }
+      s.payees.push(payee)
+      return payee
+    }),
+  payeeUpdate: (id, input) =>
+    mutate((s) => {
+      const payee = find(s.payees, id, 'payee')
+      const name = cleanName(input.name, 'payee name', 200)
+      unique(s.payees, name, id)
+      if (input.defaultCategoryId) find(s.categories, input.defaultCategoryId, 'category')
+      Object.assign(payee, { name, defaultCategoryId: input.defaultCategoryId ?? null })
+      return payee
+    }),
+  payeeDelete: (id) =>
+    mutate((s) => {
+      find(s.payees, id, 'payee')
+      s.payees = s.payees.filter((p) => p.id !== id)
+      s.transactions.forEach((t) => t.payeeId === id && (t.payeeId = null))
+    }),
+
+  tagList: () => read((s) => [...s.tags].sort((a, b) => a.name.localeCompare(b.name))),
+  tagCreate: (input) =>
+    mutate((s) => {
+      const name = cleanName(input.name, 'tag name', 60)
+      unique(s.tags, name)
+      const tag = { id: newId(), name, color: input.color?.toLowerCase() ?? null }
+      s.tags.push(tag)
+      return tag
+    }),
+  tagUpdate: (id, input) =>
+    mutate((s) => {
+      const tag = find(s.tags, id, 'tag')
+      const name = cleanName(input.name, 'tag name', 60)
+      unique(s.tags, name, id)
+      Object.assign(tag, { name, color: input.color?.toLowerCase() ?? null })
+      return tag
+    }),
+  tagDelete: (id) =>
+    mutate((s) => {
+      find(s.tags, id, 'tag')
+      s.tags = s.tags.filter((t) => t.id !== id)
+      s.transactions.forEach((t) => (t.tagIds = t.tagIds.filter((x) => x !== id)))
+    }),
+
+  transactionList: (filter: TransactionFilter = {}) =>
+    read((s) => {
+      const search = filter.search?.trim().toLowerCase()
+      const payeeName = (id: string | null) => (id ? (s.payees.find((p) => p.id === id)?.name.toLowerCase() ?? '') : '')
+      const rows = s.transactions.filter(
+        (t) =>
+          (!filter.accountId || t.accountId === filter.accountId) &&
+          (!filter.categoryId || t.categoryId === filter.categoryId || t.splits.some((p) => p.categoryId === filter.categoryId)) &&
+          (!filter.payeeId || t.payeeId === filter.payeeId) &&
+          (!filter.tagId || t.tagIds.includes(filter.tagId)) &&
+          (!filter.fromDate || t.date >= filter.fromDate) &&
+          (!filter.toDate || t.date <= filter.toDate) &&
+          (filter.minAmount == null || t.amount >= filter.minAmount) &&
+          (filter.maxAmount == null || t.amount <= filter.maxAmount) &&
+          (!search || t.notes.toLowerCase().includes(search) || payeeName(t.payeeId).includes(search)),
+      )
+      const offset = filter.offset ?? 0
+      return sortTransactions(rows).slice(offset, offset + Math.min(Math.max(filter.limit ?? 500, 1), 5000))
+    }),
+  transactionGet: (id) => read((s) => find(s.transactions, id, 'transaction')),
+  transactionCreate: (input) =>
+    mutate((s) => {
+      const t = buildTransaction(s, input, newId())
+      s.transactions.push(t)
+      return t
+    }),
+  transactionUpdate: (id, input) =>
+    mutate((s) => {
+      const old = find(s.transactions, id, 'transaction')
+      if (old.transferId) fail('this is a transfer; edit it as a transfer')
+      const t = buildTransaction(s, input, id)
+      s.transactions = s.transactions.map((x) => (x.id === id ? t : x))
+      return t
+    }),
+  transactionDelete: (id) =>
+    mutate((s) => {
+      const t = find(s.transactions, id, 'transaction')
+      s.transactions = s.transactions.filter((x) => x.id !== id && (!t.transferId || x.transferId !== t.transferId))
+    }),
+  transferCreate: (input) =>
+    mutate((s) => {
+      const pair = buildTransfer(s, input, [newId(), newId()], newId())
+      s.transactions.push(...pair)
+      return pair
+    }),
+  transferUpdate: (transferId, input) =>
+    mutate((s) => {
+      const sides = s.transactions.filter((t) => t.transferId === transferId).sort((a, b) => a.amount - b.amount)
+      if (sides.length !== 2) fail(`not found: transfer ${transferId}`)
+      const pair = buildTransfer(s, input, [sides[0]!.id, sides[1]!.id], transferId)
+      s.transactions = [...s.transactions.filter((t) => t.transferId !== transferId), ...pair]
+      return pair
+    }),
+
+  balanceAccounts: (asOf) => read((s) => balances(s, asOf).map(({ type: _type, ...b }) => b)),
+  balanceTotals: (asOf) =>
+    read((s) => {
+      const totals = new Map<string, CurrencyTotal>()
+      for (const b of balances(s, asOf)) {
+        const t = totals.get(b.currency) ?? { currency: b.currency, assets: 0, liabilities: 0, net: 0 }
+        if (LIABILITY_TYPES.includes(b.type)) t.liabilities += b.balance
+        else t.assets += b.balance
+        t.net = t.assets + t.liabilities
+        totals.set(b.currency, t)
+      }
+      return [...totals.values()].sort((a, b) => a.currency.localeCompare(b.currency))
+    }),
+
+  budgetMonth: (month) => read((s) => s.budget.filter((b) => b.month === month)),
+  budgetSet: (entry) =>
+    mutate((s) => {
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(entry.month)) fail(`month “${entry.month}” is not valid (YYYY-MM)`)
+      find(s.categories, entry.categoryId, 'category')
+      checkMinor(entry.assigned, 'assigned amount')
+      s.budget = [...s.budget.filter((b) => !(b.month === entry.month && b.categoryId === entry.categoryId)), { ...entry }]
+      return entry
+    }),
+
+  ruleList: () => read((s) => [...s.rules].sort((a, b) => a.position - b.position)),
+  ruleCreate: (input) =>
+    mutate((s) => {
+      checkRule(s, input)
+      const position = s.rules.reduce((max, r) => Math.max(max, r.position + 1), 0)
+      const rule: Rule = { id: newId(), name: input.name.trim(), position, enabled: input.enabled ?? true, matchMode: input.matchMode ?? 'all', conditions: input.conditions, actions: input.actions }
+      s.rules.push(rule)
+      return rule
+    }),
+  ruleUpdate: (id, input) =>
+    mutate((s) => {
+      const rule = find(s.rules, id, 'rule')
+      checkRule(s, input)
+      Object.assign(rule, { name: input.name.trim(), enabled: input.enabled ?? true, matchMode: input.matchMode ?? 'all', conditions: input.conditions, actions: input.actions })
+      return rule
+    }),
+  ruleDelete: (id) =>
+    mutate((s) => {
+      find(s.rules, id, 'rule')
+      s.rules = s.rules.filter((r) => r.id !== id)
+    }),
+  ruleReorder: (ids) =>
+    mutate((s) => {
+      const same = ids.length === s.rules.length && [...ids].sort().join() === s.rules.map((r) => r.id).sort().join()
+      if (!same) fail('the new order must list every rule exactly once')
+      ids.forEach((id, position) => (find(s.rules, id, 'rule').position = position))
+      return [...s.rules].sort((a, b) => a.position - b.position)
+    }),
+
+  scheduleList: () => read((s) => s.schedules),
+  scheduleCreate: (input) =>
+    mutate((s) => {
+      find(s.accounts, input.accountId, 'account')
+      const schedule = toSchedule(input, newId())
+      s.schedules.push(schedule)
+      return schedule
+    }),
+  scheduleUpdate: (id, input) =>
+    mutate((s) => {
+      find(s.schedules, id, 'schedule')
+      find(s.accounts, input.accountId, 'account')
+      const schedule = toSchedule(input, id)
+      s.schedules = s.schedules.map((x) => (x.id === id ? schedule : x))
+      return schedule
+    }),
+  scheduleDelete: (id) =>
+    mutate((s) => {
+      find(s.schedules, id, 'schedule')
+      s.schedules = s.schedules.filter((x) => x.id !== id)
+    }),
+}
+
+function toAccount(store: Store, input: AccountInput, id: string): Account {
+  const name = cleanName(input.name, 'account name', 100)
+  unique(store.accounts, name, id)
+  checkDate(input.openingDate, 'opening date')
+  checkMinor(input.openingBalance ?? 0, 'opening balance')
+  const c = currency(store, input.currency)
+  if (!c.enabled) fail(`switch on ${c.code} in Settings → Currencies first`)
+  return {
+    id,
+    name,
+    type: input.type,
+    currency: input.currency,
+    onBudget: input.onBudget,
+    openingBalance: input.openingBalance ?? 0,
+    openingDate: input.openingDate,
+    archived: false,
+    sortOrder: input.sortOrder ?? 0,
+    notes: input.notes ?? '',
+  }
+}
+
+/** Test hook: forget all preview data. */
+export function __resetPreviewLedger(): void {
+  localStorage.removeItem(PREVIEW_STORAGE_KEY)
+}
+

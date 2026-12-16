@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rule-delete"
+description = "Enables the rule_delete command without any pre-configured scope."
+commands.allow = ["rule_delete"]
+
+[[permission]]
+identifier = "deny-rule-delete"
+description = "Denies the rule_delete command without any pre-configured scope."
+commands.deny = ["rule_delete"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-balance-totals"
+description = "Enables the balance_totals command without any pre-configured scope."
+commands.allow = ["balance_totals"]
+
+[[permission]]
+identifier = "deny-balance-totals"
+description = "Denies the balance_totals command without any pre-configured scope."
+commands.deny = ["balance_totals"]

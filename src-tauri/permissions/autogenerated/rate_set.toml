@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rate-set"
+description = "Enables the rate_set command without any pre-configured scope."
+commands.allow = ["rate_set"]
+
+[[permission]]
+identifier = "deny-rate-set"
+description = "Denies the rate_set command without any pre-configured scope."
+commands.deny = ["rate_set"]

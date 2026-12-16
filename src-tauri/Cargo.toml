@@ -28,6 +28,7 @@ tauri-plugin-fs = "2.7.1"
 tauri-plugin-notification = "2.8.1"
 tauri-plugin-os = "2.4.0"
 tauri-plugin-persisted-scope = "2.4.3"
+uuid = { version = "1.29.3", features = ["v7"] }
 
 [dev-dependencies]
 tempfile = "3.27.0"

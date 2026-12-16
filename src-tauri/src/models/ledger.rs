@@ -1,0 +1,591 @@
+//! Ledger data exchanged with the frontend. Money is integer minor units ([`Money`]); rates are
+//! exact decimal strings ([`Rate`]); IDs are UUID strings; dates are `YYYY-MM-DD`.
+
+use serde::{Deserialize, Serialize};
+
+use crate::money::{Money, Rate};
+
+// ------------------------------------------------------------------------------- meta
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MetaInfo {
+    pub db_id: String,
+    pub schema_version: i64,
+    pub created_at: String,
+    pub created_on_platform: String,
+}
+
+// ------------------------------------------------------------------------- currencies
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Currency {
+    pub code: String,
+    pub name: String,
+    pub symbol: String,
+    pub decimals: u8,
+    pub enabled: bool,
+    pub is_base: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExchangeRate {
+    pub id: String,
+    pub from_currency: String,
+    pub to_currency: String,
+    pub date: String,
+    pub rate: Rate,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExchangeRateInput {
+    pub from_currency: String,
+    /// Defaults to the base currency.
+    #[serde(default)]
+    pub to_currency: Option<String>,
+    pub date: String,
+    pub rate: Rate,
+}
+
+// --------------------------------------------------------------------------- accounts
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AccountType {
+    Cash,
+    Checking,
+    Savings,
+    CreditCard,
+    Loan,
+    Investment,
+    Asset,
+    Other,
+}
+
+impl AccountType {
+    pub const ALL: [AccountType; 8] = [
+        Self::Cash,
+        Self::Checking,
+        Self::Savings,
+        Self::CreditCard,
+        Self::Loan,
+        Self::Investment,
+        Self::Asset,
+        Self::Other,
+    ];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Cash => "cash",
+            Self::Checking => "checking",
+            Self::Savings => "savings",
+            Self::CreditCard => "credit_card",
+            Self::Loan => "loan",
+            Self::Investment => "investment",
+            Self::Asset => "asset",
+            Self::Other => "other",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|t| t.as_str() == s)
+    }
+
+    /// Credit cards and loans are liabilities; everything else counts as an asset.
+    pub fn is_liability(self) -> bool {
+        matches!(self, Self::CreditCard | Self::Loan)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Account {
+    pub id: String,
+    pub name: String,
+    #[serde(rename = "type")]
+    pub account_type: AccountType,
+    pub currency: String,
+    pub on_budget: bool,
+    pub opening_balance: Money,
+    pub opening_date: String,
+    pub archived: bool,
+    pub sort_order: i64,
+    pub notes: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AccountInput {
+    pub name: String,
+    #[serde(rename = "type")]
+    pub account_type: AccountType,
+    pub currency: String,
+    pub on_budget: bool,
+    #[serde(default)]
+    pub opening_balance: Money,
+    pub opening_date: String,
+    #[serde(default)]
+    pub notes: String,
+    #[serde(default)]
+    pub sort_order: i64,
+}
+
+// ------------------------------------------------------------------------- categories
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CategoryKind {
+    Expense,
+    Income,
+}
+
+impl CategoryKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Expense => "expense",
+            Self::Income => "income",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "expense" => Some(Self::Expense),
+            "income" => Some(Self::Income),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CategoryGroup {
+    pub id: String,
+    pub name: String,
+    pub kind: CategoryKind,
+    pub hidden: bool,
+    pub sort_order: i64,
+    pub categories: Vec<Category>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Category {
+    pub id: String,
+    pub group_id: String,
+    pub name: String,
+    pub hidden: bool,
+    pub sort_order: i64,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CategoryGroupInput {
+    pub name: String,
+    pub kind: CategoryKind,
+    #[serde(default)]
+    pub hidden: bool,
+    #[serde(default)]
+    pub sort_order: i64,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CategoryInput {
+    pub group_id: String,
+    pub name: String,
+    #[serde(default)]
+    pub hidden: bool,
+    #[serde(default)]
+    pub sort_order: i64,
+}
+
+// ----------------------------------------------------------------------- payees, tags
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Payee {
+    pub id: String,
+    pub name: String,
+    pub default_category_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PayeeInput {
+    pub name: String,
+    #[serde(default)]
+    pub default_category_id: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Tag {
+    pub id: String,
+    pub name: String,
+    pub color: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TagInput {
+    pub name: String,
+    #[serde(default)]
+    pub color: Option<String>,
+}
+
+// ----------------------------------------------------------------------- transactions
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ClearedState {
+    #[default]
+    Uncleared,
+    Cleared,
+    Reconciled,
+}
+
+impl ClearedState {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Uncleared => "uncleared",
+            Self::Cleared => "cleared",
+            Self::Reconciled => "reconciled",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "uncleared" => Some(Self::Uncleared),
+            "cleared" => Some(Self::Cleared),
+            "reconciled" => Some(Self::Reconciled),
+            _ => None,
+        }
+    }
+}
+
+/// The amount as entered in another currency, and the rate used to convert it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ForeignAmount {
+    pub amount: Money,
+    pub currency: String,
+    pub rate: Rate,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Split {
+    pub id: String,
+    pub amount: Money,
+    pub category_id: Option<String>,
+    pub payee_id: Option<String>,
+    pub notes: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SplitInput {
+    pub amount: Money,
+    #[serde(default)]
+    pub category_id: Option<String>,
+    #[serde(default)]
+    pub payee_id: Option<String>,
+    #[serde(default)]
+    pub notes: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Transaction {
+    pub id: String,
+    pub account_id: String,
+    pub date: String,
+    /// Signed minor units in the account's currency: negative is money out.
+    pub amount: Money,
+    pub payee_id: Option<String>,
+    pub category_id: Option<String>,
+    pub notes: String,
+    pub cleared: ClearedState,
+    pub transfer_id: Option<String>,
+    /// The account on the other side of a transfer.
+    pub transfer_account_id: Option<String>,
+    pub schedule_id: Option<String>,
+    pub import_batch_id: Option<String>,
+    pub foreign: Option<ForeignAmount>,
+    pub tag_ids: Vec<String>,
+    /// The parts of a split; empty when the transaction is not split.
+    pub splits: Vec<Split>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TransactionInput {
+    pub account_id: String,
+    pub date: String,
+    pub amount: Money,
+    #[serde(default)]
+    pub payee_id: Option<String>,
+    #[serde(default)]
+    pub category_id: Option<String>,
+    #[serde(default)]
+    pub notes: String,
+    #[serde(default)]
+    pub cleared: ClearedState,
+    #[serde(default)]
+    pub tag_ids: Vec<String>,
+    /// Two or more parts that sum to `amount`, or empty for a plain transaction.
+    #[serde(default)]
+    pub splits: Vec<SplitInput>,
+    #[serde(default)]
+    pub foreign: Option<ForeignAmount>,
+    #[serde(default)]
+    pub schedule_id: Option<String>,
+}
+
+/// Money moving from one account to another. `amount` is positive, in the source account's
+/// currency. Between currencies, give `to_amount`, `rate`, or both (they must agree).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TransferInput {
+    pub from_account_id: String,
+    pub to_account_id: String,
+    pub date: String,
+    pub amount: Money,
+    #[serde(default)]
+    pub to_amount: Option<Money>,
+    #[serde(default)]
+    pub rate: Option<Rate>,
+    #[serde(default)]
+    pub payee_id: Option<String>,
+    /// Allowed only when exactly one side is on budget; it is stored on that side.
+    #[serde(default)]
+    pub category_id: Option<String>,
+    #[serde(default)]
+    pub notes: String,
+    #[serde(default)]
+    pub cleared: ClearedState,
+    #[serde(default)]
+    pub tag_ids: Vec<String>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct TransactionFilter {
+    pub account_id: Option<String>,
+    pub category_id: Option<String>,
+    pub payee_id: Option<String>,
+    pub tag_id: Option<String>,
+    pub from_date: Option<String>,
+    pub to_date: Option<String>,
+    /// Matched against notes and payee names, case-insensitively.
+    pub search: Option<String>,
+    /// Signed bounds on the amount, inclusive.
+    pub min_amount: Option<Money>,
+    pub max_amount: Option<Money>,
+    pub limit: Option<u32>,
+    pub offset: Option<u32>,
+}
+
+// ---------------------------------------------------------------------------- budget
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BudgetEntry {
+    /// `YYYY-MM`
+    pub month: String,
+    pub category_id: String,
+    /// Minor units of the base currency.
+    pub assigned: Money,
+    pub rollover: bool,
+}
+
+// ----------------------------------------------------------------------------- rules
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TextOp {
+    Is,
+    Contains,
+    StartsWith,
+    EndsWith,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum AmountOp {
+    Eq,
+    Lt,
+    Lte,
+    Gt,
+    Gte,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(
+    tag = "field",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+pub enum RuleCondition {
+    Payee { op: TextOp, value: String },
+    Notes { op: TextOp, value: String },
+    Amount { op: AmountOp, value: Money },
+    Account { account_id: String },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(
+    tag = "action",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+pub enum RuleAction {
+    SetCategory { category_id: String },
+    SetPayee { payee_id: String },
+    AddTags { tag_ids: Vec<String> },
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum MatchMode {
+    #[default]
+    All,
+    Any,
+}
+
+impl MatchMode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::All => "all",
+            Self::Any => "any",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Rule {
+    pub id: String,
+    pub name: String,
+    pub position: i64,
+    pub enabled: bool,
+    pub match_mode: MatchMode,
+    pub conditions: Vec<RuleCondition>,
+    pub actions: Vec<RuleAction>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RuleInput {
+    pub name: String,
+    #[serde(default = "yes")]
+    pub enabled: bool,
+    #[serde(default)]
+    pub match_mode: MatchMode,
+    pub conditions: Vec<RuleCondition>,
+    pub actions: Vec<RuleAction>,
+}
+
+fn yes() -> bool {
+    true
+}
+
+// ------------------------------------------------------------------------- schedules
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum FrequencyUnit {
+    Day,
+    Week,
+    Month,
+    Year,
+}
+
+/// Every `interval` units. For monthly and yearly schedules `month_day` pins the day of the
+/// month (1–31, or -1 for the last day); otherwise the start date's day is used.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Frequency {
+    pub unit: FrequencyUnit,
+    pub interval: u16,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub month_day: Option<i8>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Schedule {
+    pub id: String,
+    pub name: String,
+    pub account_id: String,
+    pub transfer_account_id: Option<String>,
+    pub amount: Money,
+    pub payee_id: Option<String>,
+    pub category_id: Option<String>,
+    pub notes: String,
+    pub frequency: Frequency,
+    pub start_date: String,
+    pub end_date: Option<String>,
+    pub next_date: Option<String>,
+    pub auto_post: bool,
+    pub active: bool,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScheduleInput {
+    pub name: String,
+    pub account_id: String,
+    #[serde(default)]
+    pub transfer_account_id: Option<String>,
+    pub amount: Money,
+    #[serde(default)]
+    pub payee_id: Option<String>,
+    #[serde(default)]
+    pub category_id: Option<String>,
+    #[serde(default)]
+    pub notes: String,
+    pub frequency: Frequency,
+    pub start_date: String,
+    #[serde(default)]
+    pub end_date: Option<String>,
+    /// Defaults to `start_date`.
+    #[serde(default)]
+    pub next_date: Option<String>,
+    #[serde(default)]
+    pub auto_post: bool,
+    #[serde(default = "yes")]
+    pub active: bool,
+}
+
+// -------------------------------------------------------------------------- balances
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AccountBalance {
+    pub account_id: String,
+    pub currency: String,
+    /// Opening balance plus every transaction.
+    pub balance: Money,
+    /// Opening balance plus cleared and reconciled transactions.
+    pub cleared_balance: Money,
+    pub transaction_count: i64,
+}
+
+/// Totals for one currency, in that currency (conversion to the base currency is Phase 7).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CurrencyTotal {
+    pub currency: String,
+    /// Sum of balances of asset accounts.
+    pub assets: Money,
+    /// Sum of balances of credit-card and loan accounts (usually negative).
+    pub liabilities: Money,
+    /// `assets + liabilities`.
+    pub net: Money,
+}

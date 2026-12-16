@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rule-update"
+description = "Enables the rule_update command without any pre-configured scope."
+commands.allow = ["rule_update"]
+
+[[permission]]
+identifier = "deny-rule-update"
+description = "Denies the rule_update command without any pre-configured scope."
+commands.deny = ["rule_update"]

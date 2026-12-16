@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-currency-list"
+description = "Enables the currency_list command without any pre-configured scope."
+commands.allow = ["currency_list"]
+
+[[permission]]
+identifier = "deny-currency-list"
+description = "Denies the currency_list command without any pre-configured scope."
+commands.deny = ["currency_list"]

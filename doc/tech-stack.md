@@ -113,6 +113,7 @@ Produces only the NSIS installer; WiX (MSI) needs Windows.
 | serde | 1.0.230 | Serialization |
 | serde_json | 1.0.157 | JSON |
 | log | 0.4.35 | Logging facade |
+| uuid | 1.29.3 | UUIDv7 row IDs (feature `v7`); already in the lock as a Tauri dependency, so no new package |
 | tempfile (dev) | 3.27.0 | Temporary directories in Rust tests |
 
 `Cargo.lock` holds 453 packages in total, including transitive dependencies (e.g. wry 0.58.2,
@@ -143,6 +144,11 @@ points to.
 
 `rusqlite` with Rust commands was chosen over `tauri-plugin-sql`: the frontend never sends SQL,
 only typed commands with bound parameters, and the bundled SQLite builds for Android too.
+
+Money and exchange rates use no decimal crate: `src-tauri/src/money.rs` keeps amounts as `i64`
+minor units and rates as exact decimal text, and converts with `i128` arithmetic (rates are
+limited to 18 significant digits and 12 decimal places, so the product always fits). The
+frontend mirror (`src/lib/money.ts`) uses the built-in `BigInt`.
 
 ## Deliberately not used
 

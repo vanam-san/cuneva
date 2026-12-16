@@ -89,7 +89,25 @@ mod tests {
     fn creates_expected_tables() {
         let mut conn = Connection::open_in_memory().unwrap();
         migrate(&mut conn).unwrap();
-        for table in ["settings", "demo_state", "notes", "activity_log"] {
+        for table in [
+            "meta",
+            "settings",
+            "currencies",
+            "exchange_rates",
+            "accounts",
+            "category_groups",
+            "categories",
+            "payees",
+            "tags",
+            "transaction_tags",
+            "transactions",
+            "budget_months",
+            "rules",
+            "schedules",
+            "import_batches",
+            "audit_log",
+            "ledger_edits",
+        ] {
             let n: i64 = conn
                 .query_row(
                     "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = ?1",
@@ -99,5 +117,45 @@ mod tests {
                 .unwrap();
             assert_eq!(n, 1, "missing table {table}");
         }
+        let objects = |kind: &str| -> i64 {
+            conn.query_row(
+                "SELECT count(*) FROM sqlite_master WHERE type = ?1",
+                [kind],
+                |r| r.get(0),
+            )
+            .unwrap()
+        };
+        assert_eq!(objects("view"), 1, "ledger_violations");
+        assert_eq!(objects("trigger"), 7);
+        let currencies: i64 = conn
+            .query_row("SELECT count(*) FROM currencies", [], |r| r.get(0))
+            .unwrap();
+        assert!(currencies > 150);
+        // Starter tables are gone.
+        for gone in ["demo_state", "notes", "activity_log"] {
+            let n: i64 = conn
+                .query_row(
+                    "SELECT count(*) FROM sqlite_master WHERE name = ?1",
+                    [gone],
+                    |r| r.get(0),
+                )
+                .unwrap();
+            assert_eq!(n, 0, "{gone} should not exist");
+        }
+    }
+
+    #[test]
+    fn schema_passes_integrity_and_foreign_key_checks() {
+        let conn = crate::database::test_conn();
+        let ok: String = conn
+            .query_row("PRAGMA integrity_check", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(ok, "ok");
+        let fk_problems: i64 = conn
+            .query_row("SELECT count(*) FROM pragma_foreign_key_check", [], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert_eq!(fk_problems, 0);
     }
 }

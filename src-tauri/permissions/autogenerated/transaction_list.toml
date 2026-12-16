@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-transaction-list"
+description = "Enables the transaction_list command without any pre-configured scope."
+commands.allow = ["transaction_list"]
+
+[[permission]]
+identifier = "deny-transaction-list"
+description = "Denies the transaction_list command without any pre-configured scope."
+commands.deny = ["transaction_list"]

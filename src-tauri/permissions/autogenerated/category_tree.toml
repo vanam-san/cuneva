@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-category-tree"
+description = "Enables the category_tree command without any pre-configured scope."
+commands.allow = ["category_tree"]
+
+[[permission]]
+identifier = "deny-category-tree"
+description = "Denies the category_tree command without any pre-configured scope."
+commands.deny = ["category_tree"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-transfer-create"
+description = "Enables the transfer_create command without any pre-configured scope."
+commands.allow = ["transfer_create"]
+
+[[permission]]
+identifier = "deny-transfer-create"
+description = "Denies the transfer_create command without any pre-configured scope."
+commands.deny = ["transfer_create"]

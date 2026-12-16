@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rule-create"
+description = "Enables the rule_create command without any pre-configured scope."
+commands.allow = ["rule_create"]
+
+[[permission]]
+identifier = "deny-rule-create"
+description = "Denies the rule_create command without any pre-configured scope."
+commands.deny = ["rule_create"]

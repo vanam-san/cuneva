@@ -10,6 +10,9 @@ pub enum AppError {
     /// Input rejected before it reached the database or file system.
     Invalid(String),
     NotFound(String),
+    /// The database refused the change: a constraint, a reference still in use, or an
+    /// unbalanced split or transfer.
+    Conflict(String),
 }
 
 pub type AppResult<T> = Result<T, AppError>;
@@ -22,6 +25,7 @@ impl std::fmt::Display for AppError {
             Self::Tauri(e) => write!(f, "runtime error: {e}"),
             Self::Invalid(m) => write!(f, "invalid input: {m}"),
             Self::NotFound(m) => write!(f, "not found: {m}"),
+            Self::Conflict(m) => write!(f, "not saved: {m}"),
         }
     }
 }
@@ -30,7 +34,34 @@ impl std::error::Error for AppError {}
 
 impl From<rusqlite::Error> for AppError {
     fn from(e: rusqlite::Error) -> Self {
+        if let rusqlite::Error::SqliteFailure(ref failure, ref message) = e
+            && failure.code == rusqlite::ErrorCode::ConstraintViolation
+        {
+            return Self::Conflict(constraint_message(
+                failure.extended_code.get(),
+                message.as_deref(),
+            ));
+        }
         Self::Database(e)
+    }
+}
+
+/// A readable message for a constraint failure. Trigger messages (`ledger: …`) are written
+/// for people already; SQLite's own messages get a plain-language version.
+fn constraint_message(extended_code: i32, message: Option<&str>) -> String {
+    let raw = message.unwrap_or("constraint failed");
+    match extended_code {
+        rusqlite::ffi::SQLITE_CONSTRAINT_TRIGGER => raw.to_string(),
+        rusqlite::ffi::SQLITE_CONSTRAINT_FOREIGNKEY => {
+            "it refers to something that does not exist, or it is still in use".into()
+        }
+        rusqlite::ffi::SQLITE_CONSTRAINT_UNIQUE | rusqlite::ffi::SQLITE_CONSTRAINT_PRIMARYKEY => {
+            "an item with that name already exists".into()
+        }
+        rusqlite::ffi::SQLITE_CONSTRAINT_CHECK | rusqlite::ffi::SQLITE_CONSTRAINT_NOTNULL => {
+            format!("a value is out of range ({raw})")
+        }
+        _ => raw.to_string(),
     }
 }
 

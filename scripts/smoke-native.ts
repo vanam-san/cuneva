@@ -72,6 +72,19 @@ async function main(): Promise<number> {
         }
         throw new Error('empty key was accepted')
       })
+      await step('ledger: a new data file is seeded and an account and transaction save', async () => {
+        const meta = await s.invoke<{ schemaVersion: number }>('meta_info')
+        const base = (await s.invoke<{ code: string; isBase: boolean }[]>('currency_list')).find((c) => c.isBase)
+        if (base?.code !== 'INR') throw new Error(`base currency is ${base?.code}`)
+        const account = await s.invoke<{ id: string }>('account_create', {
+          input: { name: 'Smoke cash', type: 'cash', currency: 'INR', onBudget: true, openingBalance: 100000, openingDate: '2026-01-01' },
+        })
+        await s.invoke('transaction_create', { input: { accountId: account.id, date: '2026-01-02', amount: -2500 } })
+        const balances = await s.invoke<{ accountId: string; balance: number }[]>('balance_accounts', {})
+        const balance = balances.find((b) => b.accountId === account.id)?.balance
+        if (balance !== 97500) throw new Error(`balance is ${balance}, expected 97500`)
+        return `schema v${meta.schemaVersion}, balance ${balance}`
+      })
       await step('removed showcase commands and permissions are refused', async () => {
         const refused: string[] = []
         for (const [cmd, args] of [
@@ -114,6 +127,12 @@ async function main(): Promise<number> {
       await step('settings data survives restart', async () => {
         const rows = await s.invoke<{ key: string; value: string }[]>('kv_load', { ns: 'settings' })
         if (!rows.some((r) => r.key === key && r.value.includes('persisted'))) throw new Error('key missing')
+      })
+      await step('ledger data survives restart', async () => {
+        const accounts = await s.invoke<{ name: string }[]>('account_list', { includeArchived: false })
+        if (!accounts.some((a) => a.name === 'Smoke cash')) throw new Error('account missing')
+        const rows = await s.invoke<unknown[]>('transaction_list', { filter: {} })
+        return `${accounts.length} account(s), ${rows.length} transaction(s)`
       })
       await step('UI storage adapter hydrated from SQLite', async () => {
         const rows = await s.invoke<{ key: string }[]>('kv_load', { ns: 'settings' })

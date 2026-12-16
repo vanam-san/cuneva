@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-currency-set-base"
+description = "Enables the currency_set_base command without any pre-configured scope."
+commands.allow = ["currency_set_base"]
+
+[[permission]]
+identifier = "deny-currency-set-base"
+description = "Denies the currency_set_base command without any pre-configured scope."
+commands.deny = ["currency_set_base"]

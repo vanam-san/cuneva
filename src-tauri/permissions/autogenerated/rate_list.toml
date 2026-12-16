@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rate-list"
+description = "Enables the rate_list command without any pre-configured scope."
+commands.allow = ["rate_list"]
+
+[[permission]]
+identifier = "deny-rate-list"
+description = "Denies the rate_list command without any pre-configured scope."
+commands.deny = ["rate_list"]
