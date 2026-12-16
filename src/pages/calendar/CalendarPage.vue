@@ -200,7 +200,7 @@ async function resetDemo() {
       <span class="text-muted-foreground ml-auto text-xs">{{ visible.length }} of {{ events.length }} events</span>
     </div>
 
-    <div class="uitemplate-calendar bg-card rounded-xl border p-2 sm:p-4">
+    <div class="cuneva-calendar bg-card rounded-xl border p-2 sm:p-4">
       <FullCalendar :options="options" />
     </div>
 
@@ -258,7 +258,7 @@ async function resetDemo() {
 
 <style>
 /* Map FullCalendar's theme variables onto the app's design tokens. */
-.uitemplate-calendar {
+.cuneva-calendar {
   --fc-border-color: var(--border);
   --fc-page-bg-color: var(--card);
   --fc-neutral-bg-color: var(--muted);
@@ -275,16 +275,16 @@ async function resetDemo() {
   --fc-highlight-color: color-mix(in oklch, var(--primary) 15%, transparent);
   font-size: 0.8125rem;
 }
-.uitemplate-calendar .fc .fc-button-primary:not(:disabled).fc-button-active { color: var(--primary-foreground); }
-.uitemplate-calendar .fc .fc-button { font-size: 0.8125rem; text-transform: none; box-shadow: none; }
-.uitemplate-calendar .fc .fc-toolbar-title { font-size: 1.05rem; font-weight: 600; }
-.uitemplate-calendar .fc a { color: inherit; }
+.cuneva-calendar .fc .fc-button-primary:not(:disabled).fc-button-active { color: var(--primary-foreground); }
+.cuneva-calendar .fc .fc-button { font-size: 0.8125rem; text-transform: none; box-shadow: none; }
+.cuneva-calendar .fc .fc-toolbar-title { font-size: 1.05rem; font-weight: 600; }
+.cuneva-calendar .fc a { color: inherit; }
 /* FullCalendar fades days of other months to 30 %, below 4.5:1; 70 % stays readable. */
-.uitemplate-calendar .fc .fc-day-other .fc-daygrid-day-top { opacity: 0.7; }
-.uitemplate-calendar .fc .fc-list-day-cushion { background: var(--muted); }
-.uitemplate-calendar .fc-theme-standard .fc-popover { background: var(--popover); }
+.cuneva-calendar .fc .fc-day-other .fc-daygrid-day-top { opacity: 0.7; }
+.cuneva-calendar .fc .fc-list-day-cushion { background: var(--muted); }
+.cuneva-calendar .fc-theme-standard .fc-popover { background: var(--popover); }
 @media (max-width: 767px) {
-  .uitemplate-calendar .fc .fc-toolbar { gap: 0.5rem; }
-  .uitemplate-calendar .fc .fc-toolbar-title { font-size: 0.95rem; }
+  .cuneva-calendar .fc .fc-toolbar { gap: 0.5rem; }
+  .cuneva-calendar .fc .fc-toolbar-title { font-size: 0.95rem; }
 }
 </style>

@@ -2,10 +2,10 @@
  * Collects real build outputs into `dist-artifacts/` under versioned, space-free names
  * (`bun run bundles:collect`), e.g.
  *
- *   src-tauri/target/release/bundle/deb/Tauri Vue UI Template_1.0.0_amd64.deb
- *     → dist-artifacts/Tauri_Vue_UI_Template_1.0.0_amd64.deb
+ *   src-tauri/target/release/bundle/deb/Cuneva_1.0.0_amd64.deb
+ *     → dist-artifacts/Cuneva_1.0.0_amd64.deb
  *   src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk
- *     → dist-artifacts/Tauri_Vue_UI_Template_1.0.0_arm64-v8a_unsigned.apk
+ *     → dist-artifacts/Cuneva_1.0.0_arm64-v8a_unsigned.apk
  *
  * Rules: only files that exist are collected (nothing is invented); every version must
  * match VERSION; Android ABIs are read from the archive itself; debug builds get a

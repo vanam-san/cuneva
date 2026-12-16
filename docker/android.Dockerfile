@@ -1,10 +1,10 @@
-# Android build toolchain for Tauri Vue UI Template.
+# Android build toolchain for Cuneva.
 # Extends the Linux toolchain image (Bun + Rust) with a JDK, the Android SDK/NDK and
 # the Rust Android targets. Kept separate so the everyday dev image stays small.
 #
 # Build with:  ./scripts/docker.ps1 -Android -Build
 #   (or: docker compose build dev && docker compose --profile android build android)
-ARG BASE_IMAGE=tauri-vue-ui-template-toolchain:local
+ARG BASE_IMAGE=cuneva-toolchain:local
 
 # ---------------------------------------------------------------------------
 # android: everything needed for `bun run tauri android init|build`.

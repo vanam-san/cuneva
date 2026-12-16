@@ -124,7 +124,7 @@ export function buildDebugBinary(): string | number {
  * an empty database), run `fn`, then stop the driver and delete the profile.
  */
 export async function withTauriDriver<T>(fn: () => Promise<T>): Promise<T> {
-  const home = mkdtempSync(join(tmpdir(), 'uitemplate-wd-'))
+  const home = mkdtempSync(join(tmpdir(), 'cuneva-wd-'))
   const env = {
     ...process.env,
     HOME: home,

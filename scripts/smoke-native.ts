@@ -41,7 +41,7 @@ async function main(): Promise<number> {
   // withTauriDriver uses a fresh profile, so the first launch really creates the database.
   await withTauriDriver(async () => {
     const title = `Smoke note ${Date.now()}`
-    const demoKey = 'uitemplate:demo:smoke'
+    const demoKey = 'cuneva:demo:smoke'
     let noteId = 0
 
     // ------------------------------------------------------------ launch 1
@@ -135,7 +135,7 @@ async function main(): Promise<number> {
       })
       await step('UI storage adapter hydrated from SQLite', async () => {
         const rows = await s.invoke<{ key: string }[]>('kv_load', { ns: 'settings' })
-        if (!rows.some((r) => r.key === 'uitemplate:meta:sqlite-import-v1')) throw new Error('import marker missing: adapter never wrote to SQLite')
+        if (!rows.some((r) => r.key === 'cuneva:meta:sqlite-import-v1')) throw new Error('import marker missing: adapter never wrote to SQLite')
         return `${rows.length} settings row(s)`
       })
       await s.screenshot('smoke-native-launch2.png')

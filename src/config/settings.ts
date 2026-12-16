@@ -37,7 +37,7 @@ export interface AppSettings {
   notifications: NotificationPreferences
 }
 
-export const SETTINGS_STORAGE_KEY = 'uitemplate:settings'
+export const SETTINGS_STORAGE_KEY = 'cuneva:settings'
 
 export const DEFAULT_SETTINGS: AppSettings = {
   locale: 'en-US',

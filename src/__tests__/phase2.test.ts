@@ -212,13 +212,13 @@ describe('reset demo data', () => {
     } as Storage
     storage.setItem(demoStorageKey('kanban'), '{}')
     storage.setItem(demoStorageKey('calendar'), '{}')
-    storage.setItem('uitemplate:settings', '{}')
+    storage.setItem('cuneva:settings', '{}')
     let called = false
     registerDemoReset('test', () => (called = true))
     expect(resetAllDemoData(storage)).toBe(2)
-    expect([...store.keys()]).toEqual(['uitemplate:settings'])
+    expect([...store.keys()]).toEqual(['cuneva:settings'])
     expect(called).toBe(true)
-    expect(DEMO_STORAGE_PREFIX).toBe('uitemplate:demo:')
+    expect(DEMO_STORAGE_PREFIX).toBe('cuneva:demo:')
   })
 
   it('keeps user settings valid and separate from demo data', () => {

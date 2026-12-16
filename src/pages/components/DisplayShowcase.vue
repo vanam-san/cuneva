@@ -102,7 +102,7 @@ const invoiceTotal = computed(() => invoices.reduce((s, i) => s + i.amount, 0))
     </DemoBlock>
 
     <DemoBlock title="Avatars" description="Image, initials fallback, sizes and a stacked group.">
-      <Avatar class="size-12"><AvatarImage src="/favicon.svg" alt="UI Template logo" /><AvatarFallback>UT</AvatarFallback></Avatar>
+      <Avatar class="size-12"><AvatarImage src="/favicon.svg" alt="Cuneva logo" /><AvatarFallback>CU</AvatarFallback></Avatar>
       <Avatar v-for="(s, i) in ['size-6', 'size-8', 'size-10']" :key="s" :class="s"><AvatarFallback class="text-xs">{{ people[i]!.initials }}</AvatarFallback></Avatar>
       <Avatar><AvatarImage src="/does-not-exist.png" alt="Missing image" /><AvatarFallback>?</AvatarFallback></Avatar>
       <div class="flex -space-x-2">
@@ -141,7 +141,7 @@ const invoiceTotal = computed(() => invoices.reduce((s, i) => s + i.amount, 0))
 
     <DemoBlock title="Separators">
       <div class="w-full max-w-sm">
-        <p class="font-medium">Tauri Vue UI Template</p>
+        <p class="font-medium">Cuneva</p>
         <p class="text-muted-foreground text-sm">A cross-platform component library.</p>
         <Separator class="my-4" />
         <div class="flex h-5 items-center gap-4 text-sm">
@@ -211,7 +211,7 @@ const invoiceTotal = computed(() => invoices.reduce((s, i) => s + i.amount, 0))
     <DemoBlock title="Collapsible panels">
       <Collapsible v-model:open="collapsibleOpen" class="w-full max-w-sm space-y-2">
         <div class="flex items-center justify-between">
-          <h4 class="text-sm font-semibold">@uitemplate starred 3 repositories</h4>
+          <h4 class="text-sm font-semibold">@cuneva starred 3 repositories</h4>
           <CollapsibleTrigger as-child><Button variant="ghost" size="icon-sm" :aria-label="collapsibleOpen ? 'Collapse' : 'Expand'"><ChevronsUpDownIcon /></Button></CollapsibleTrigger>
         </div>
         <div class="rounded-md border px-4 py-2 font-mono text-sm">tauri-apps/tauri</div>

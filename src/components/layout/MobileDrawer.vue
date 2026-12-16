@@ -22,7 +22,7 @@ const close = () => (ui.mobileDrawerOpen = false)
       <SheetHeader class="flex-row items-center gap-3 border-b px-4 py-4">
         <AppLogo :size="34" />
         <div class="text-left">
-          <SheetTitle>UI Template</SheetTitle>
+          <SheetTitle>Cuneva</SheetTitle>
           <SheetDescription class="text-xs">Version {{ appVersion }}</SheetDescription>
         </div>
       </SheetHeader>

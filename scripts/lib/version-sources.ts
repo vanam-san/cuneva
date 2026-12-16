@@ -14,7 +14,7 @@ import {
 } from './versioning.ts'
 
 /** The Rust crate whose Cargo.lock entry must follow VERSION. */
-export const CRATE_NAME = 'tauri-vue-ui-template'
+export const CRATE_NAME = 'cuneva'
 
 export interface VersionSource {
   path: string

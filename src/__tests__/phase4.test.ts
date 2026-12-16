@@ -10,8 +10,8 @@ import {
   releaseFileName,
 } from '../../scripts/lib/bundle-names'
 
-const PRODUCT = 'Tauri Vue UI Template'
-const BASE = 'Tauri_Vue_UI_Template'
+const PRODUCT = 'Cuneva'
+const BASE = 'Cuneva'
 
 describe('release bundle names', () => {
   it('replaces spaces with underscores in the base name', () => {
@@ -20,12 +20,12 @@ describe('release bundle names', () => {
   })
 
   it.each([
-    ['Tauri Vue UI Template_1.0.0_amd64.deb', 'Tauri_Vue_UI_Template_1.0.0_amd64.deb'],
-    ['Tauri Vue UI Template-1.0.0-1.x86_64.rpm', 'Tauri_Vue_UI_Template_1.0.0_x86_64.rpm'],
-    ['Tauri Vue UI Template_1.0.0_amd64.AppImage', 'Tauri_Vue_UI_Template_1.0.0_amd64.AppImage'],
-    ['Tauri Vue UI Template_1.0.0_x64_en-US.msi', 'Tauri_Vue_UI_Template_1.0.0_x64_en-US.msi'],
-    ['Tauri Vue UI Template_1.0.0_x64-setup.exe', 'Tauri_Vue_UI_Template_1.0.0_x64-setup.exe'],
-    ['Tauri Vue UI Template_1.0.0_aarch64.dmg', 'Tauri_Vue_UI_Template_1.0.0_aarch64.dmg'],
+    ['Cuneva_1.0.0_amd64.deb', 'Cuneva_1.0.0_amd64.deb'],
+    ['Cuneva-1.0.0-1.x86_64.rpm', 'Cuneva_1.0.0_x86_64.rpm'],
+    ['Cuneva_1.0.0_amd64.AppImage', 'Cuneva_1.0.0_amd64.AppImage'],
+    ['Cuneva_1.0.0_x64_en-US.msi', 'Cuneva_1.0.0_x64_en-US.msi'],
+    ['Cuneva_1.0.0_x64-setup.exe', 'Cuneva_1.0.0_x64-setup.exe'],
+    ['Cuneva_1.0.0_aarch64.dmg', 'Cuneva_1.0.0_aarch64.dmg'],
   ])('maps the Tauri output %s', (tauriName, release) => {
     const parsed = parseDesktopBundle(tauriName, PRODUCT)
     expect(parsed?.version).toBe('1.0.0')
@@ -34,13 +34,13 @@ describe('release bundle names', () => {
   })
 
   it('ignores files that are not release bundles', () => {
-    expect(parseDesktopBundle('Tauri Vue UI Template_1.0.0_amd64.AppImage.sig', PRODUCT)).toBeUndefined()
+    expect(parseDesktopBundle('Cuneva_1.0.0_amd64.AppImage.sig', PRODUCT)).toBeUndefined()
     expect(parseDesktopBundle('Other App_1.0.0_amd64.deb', PRODUCT)).toBeUndefined()
     expect(parseDesktopBundle('bundle_dmg.sh', PRODUCT)).toBeUndefined()
   })
 
   it('labels Android archives by the ABIs they really contain', () => {
-    expect(androidAbiLabel(['AndroidManifest.xml', 'lib/arm64-v8a/libtauri_vue_ui_template_lib.so'])).toBe('arm64-v8a')
+    expect(androidAbiLabel(['AndroidManifest.xml', 'lib/arm64-v8a/libcuneva_lib.so'])).toBe('arm64-v8a')
     expect(androidAbiLabel(['base/lib/arm64-v8a/libx.so', 'base/manifest/AndroidManifest.xml'])).toBe('arm64-v8a')
     expect(androidAbiLabel(['lib/arm64-v8a/a.so', 'lib/x86_64/a.so'])).toBe('universal')
     expect(androidAbiLabel(['classes.dex'])).toBeUndefined()
@@ -51,9 +51,9 @@ describe('release bundle names', () => {
     expect(androidVariant('app-universal-release-unsigned.apk')).toBe('unsigned')
     expect(androidVariant('app-universal-release.aab')).toBeUndefined()
     expect(releaseFileName(BASE, { kind: 'apk', version: '1.0.0', arch: 'arm64-v8a', variant: 'unsigned' })).toBe(
-      'Tauri_Vue_UI_Template_1.0.0_arm64-v8a_unsigned.apk',
+      'Cuneva_1.0.0_arm64-v8a_unsigned.apk',
     )
-    expect(releaseFileName(BASE, { kind: 'aab', version: '1.0.0', arch: 'arm64-v8a' })).toBe('Tauri_Vue_UI_Template_1.0.0_arm64-v8a.aab')
+    expect(releaseFileName(BASE, { kind: 'aab', version: '1.0.0', arch: 'arm64-v8a' })).toBe('Cuneva_1.0.0_arm64-v8a.aab')
   })
 
   it('tells signed and unsigned app bundles apart from their contents', () => {
@@ -117,7 +117,7 @@ describe('Phase 4 packaging configuration', () => {
     const gradle = read('src-tauri/gen/android/app/build.gradle.kts')
     expect(gradle).toMatch(/compileSdk = 37/)
     expect(gradle).toMatch(/targetSdk = 37/)
-    expect(gradle).toMatch(/applicationId = "dev\.uitemplate\.tauri"/)
+    expect(gradle).toMatch(/applicationId = "dev\.vanam\.cuneva"/)
     expect(gradle).toMatch(/rootProject\.file\("keystore\.properties"\)/)
     expect(gradle).toMatch(/signingConfig = signingConfigs\.getByName\("release"\)/)
     // No literal secrets: passwords are only read from properties or the environment.

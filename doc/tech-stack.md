@@ -1,7 +1,8 @@
 # Technology stack and dependency inventory
 
 Sources: `package.json`, `bun.lock`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`,
-`docker/toolchain.Dockerfile`, `docker/android.Dockerfile`, `src-tauri/gen/android/**/*.gradle.kts`,
+`docker/toolchain.Dockerfile`, `docker/android.Dockerfile`, `docker/windows-cross.Dockerfile`,
+`src-tauri/gen/android/**/*.gradle.kts`,
 `.bun-version`, `.github/workflows/*.yml`. Versions are those resolved in the lockfiles
 unless stated otherwise.
 
@@ -33,6 +34,18 @@ unless stated otherwise.
 | Android SDK levels | compileSdk 37, targetSdk 37, minSdk 24 | `src-tauri/gen/android/app/build.gradle.kts`; minSdk also in `tauri.conf.json` |
 | AndroidX / Material (app) | webkit 1.14.0, appcompat 1.7.1, activity-ktx 1.10.1, lifecycle-process 2.10.0, material 1.12.0 | `app/build.gradle.kts` dependencies (template defaults) |
 | Emulator (target `android-emulator`) | `emulator` latest stable + `system-images;android-37.0;google_apis;x86_64` | `ARG ANDROID_SYSTEM_IMAGE`; needs `/dev/kvm` |
+
+## Windows cross-compile toolchain (`docker/windows-cross.Dockerfile`, Compose profile `windows`)
+
+| Tool | Version | Source / pinning |
+|---|---|---|
+| NSIS (`makensis`) | 3.11 (Debian package, `v3.11-1Debian`) | apt, not version-pinned |
+| clang / lld / llvm | 19.1.7 (Debian packages) | apt, not version-pinned |
+| cargo-xwin | 0.19.2 | `ARG CARGO_XWIN_VERSION`, `cargo install --locked` |
+| Rust target | `x86_64-pc-windows-msvc` | `rustup target add` |
+| MSVC CRT + Windows SDK | downloaded by cargo-xwin on first build (Microsoft license) | cached in the `xwin-cache` volume, not pinned |
+
+Produces only the NSIS installer; WiX (MSI) needs Windows.
 
 ## JavaScript runtime dependencies
 

@@ -18,7 +18,7 @@ import { db, errorMessage, type Namespace } from './db'
 
 export type StorageBackend = 'sqlite' | 'localStorage'
 
-const IMPORT_MARKER = 'uitemplate:meta:sqlite-import-v1'
+const IMPORT_MARKER = 'cuneva:meta:sqlite-import-v1'
 const WRITE_DELAY_MS = 120
 
 const cache = new Map<string, string>()
@@ -35,7 +35,7 @@ export const storageStatus = ref<{ backend: StorageBackend; error: string | null
 })
 
 function namespaceFor(key: string): Namespace {
-  return key === SETTINGS_STORAGE_KEY || key.startsWith('uitemplate:meta:') ? 'settings' : 'demo'
+  return key === SETTINGS_STORAGE_KEY || key.startsWith('cuneva:meta:') ? 'settings' : 'demo'
 }
 
 function schedule() {

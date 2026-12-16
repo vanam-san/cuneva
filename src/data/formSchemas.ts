@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 /** Usernames treated as taken by the simulated async availability check. */
-export const TAKEN_USERNAMES = ['admin', 'root', 'avery', 'uitemplate']
+export const TAKEN_USERNAMES = ['admin', 'root', 'avery', 'cuneva']
 
 export async function isUsernameAvailable(name: string, delayMs = 400): Promise<boolean> {
   await new Promise((r) => setTimeout(r, delayMs))

@@ -59,7 +59,7 @@ describe('storage adapter', () => {
   })
 
   it('hydrates from SQLite and writes changes back in order, coalesced per key', async () => {
-    const { tables, calls } = mockBackend({ settings: { [SETTINGS_STORAGE_KEY]: '{"a":1}', 'uitemplate:meta:sqlite-import-v1': 'x' }, demo: { [demoStorageKey('kanban')]: 'old' } })
+    const { tables, calls } = mockBackend({ settings: { [SETTINGS_STORAGE_KEY]: '{"a":1}', 'cuneva:meta:sqlite-import-v1': 'x' }, demo: { [demoStorageKey('kanban')]: 'old' } })
     expect(await initStorage()).toBe('sqlite')
     expect(storageBackend()).toBe('sqlite')
     expect(appStorage.getItem(SETTINGS_STORAGE_KEY)).toBe('{"a":1}')
@@ -84,14 +84,14 @@ describe('storage adapter', () => {
   it('imports earlier localStorage data once, without overwriting SQLite', async () => {
     localStorage.setItem(demoStorageKey('chat'), 'from-local')
     localStorage.setItem(demoStorageKey('kanban'), 'stale-local')
-    localStorage.setItem('uitemplate:appearance', '{}') // not migrated: read before first paint
+    localStorage.setItem('cuneva:appearance', '{}') // not migrated: read before first paint
     const { tables } = mockBackend({ demo: { [demoStorageKey('kanban')]: 'from-sqlite' } })
     await initStorage()
     expect(storageStatus.value.imported).toBe(1)
     expect(tables.demo.get(demoStorageKey('chat'))).toBe('from-local')
     expect(tables.demo.get(demoStorageKey('kanban'))).toBe('from-sqlite')
-    expect(tables.demo.has('uitemplate:appearance')).toBe(false)
-    expect(tables.settings.has('uitemplate:meta:sqlite-import-v1')).toBe(true)
+    expect(tables.demo.has('cuneva:appearance')).toBe(false)
+    expect(tables.settings.has('cuneva:meta:sqlite-import-v1')).toBe(true)
 
     // A second launch does not import again.
     __resetStorageForTests()
@@ -110,7 +110,7 @@ describe('storage adapter', () => {
   })
 
   it('resets demo data in SQLite and keeps settings', async () => {
-    const { tables, calls } = mockBackend({ settings: { [SETTINGS_STORAGE_KEY]: 's', 'uitemplate:meta:sqlite-import-v1': 'x' }, demo: { [demoStorageKey('a')]: '1', [demoStorageKey('b')]: '2' } })
+    const { tables, calls } = mockBackend({ settings: { [SETTINGS_STORAGE_KEY]: 's', 'cuneva:meta:sqlite-import-v1': 'x' }, demo: { [demoStorageKey('a')]: '1', [demoStorageKey('b')]: '2' } })
     await initStorage()
     let resetCalled = false
     registerDemoReset('phase3-test', () => (resetCalled = true))

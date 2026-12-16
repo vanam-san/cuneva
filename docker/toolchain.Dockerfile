@@ -1,4 +1,4 @@
-# Linux build toolchain for Tauri Vue UI Template.
+# Linux build toolchain for Cuneva.
 # Bun is the only JavaScript runtime; Rust/Cargo builds the native shell.
 FROM oven/bun:1.4.5
 

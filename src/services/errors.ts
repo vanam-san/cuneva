@@ -10,7 +10,7 @@ import { log } from '@/services/native'
  * browser) and shown as a toast. Nothing is swallowed silently.
  */
 
-const RELOAD_KEY = 'uitemplate:chunk-reload'
+const RELOAD_KEY = 'cuneva:chunk-reload'
 const TOAST_DEDUPE_MS = 2000
 
 /** True for the errors browsers raise when a lazily loaded chunk cannot be fetched. */

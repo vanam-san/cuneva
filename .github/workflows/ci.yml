@@ -82,7 +82,7 @@ jobs:
       - name: Tauri compile check (debug, no bundle)
         run: bun run tauri build --debug --no-bundle
 
-  # Uploads Tauri_Vue_UI_Template_<version>_arm64-v8a_debug.apk as a workflow artifact.
+  # Uploads Cuneva_<version>_arm64-v8a_debug.apk as a workflow artifact.
   # Pushes to master save the Gradle cache that release runs read.
   android:
     name: Android (arm64)

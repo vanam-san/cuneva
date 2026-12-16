@@ -388,7 +388,7 @@ mod tests {
     fn reset_keeps_settings_and_restores_demo() {
         let mut conn = db();
         kv_set(&conn, Namespace::Settings, "pref", "keep").unwrap();
-        kv_set(&conn, Namespace::Demo, "uitemplate:demo:kanban", "{}").unwrap();
+        kv_set(&conn, Namespace::Demo, "cuneva:demo:kanban", "{}").unwrap();
         note_create(&conn, &input("extra")).unwrap();
         reset_demo(&mut conn).unwrap();
         assert_eq!(kv_all(&conn, Namespace::Settings).unwrap().len(), 1);

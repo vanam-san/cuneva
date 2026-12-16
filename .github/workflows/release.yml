@@ -301,6 +301,6 @@ jobs:
           gh release create "$RELEASE_TAG" dist-artifacts/* \
             --repo "$GITHUB_REPOSITORY" \
             --draft --verify-tag \
-            --title "Tauri Vue UI Template $RELEASE_TAG" \
+            --title "Cuneva $RELEASE_TAG" \
             --notes-file release-notes.md
           echo "Draft release $RELEASE_TAG created. Review it on GitHub and publish it manually."

@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Tauri Vue UI Template is a starter template. Security fixes are made on the `master` branch and
+Cuneva is a starter template. Security fixes are made on the `master` branch and
 shipped in the next release. Only the latest release receives fixes.
 
 | Version | Supported |
@@ -22,7 +22,7 @@ Report them privately through GitHub's private vulnerability reporting:
 3. Describe the issue, the affected version and platform (Windows, macOS, Linux or Android), the
    steps to reproduce it and the impact you expect.
 
-Direct link: <https://github.com/vanam-san/tauri-vue-starter/security/advisories/new>
+Direct link: <https://github.com/vanam-san/cuneva/security/advisories/new>
 
 What to expect:
 

@@ -1,4 +1,4 @@
-package dev.uitemplate.tauri
+package dev.vanam.cuneva
 
 import android.os.Bundle
 import androidx.activity.enableEdgeToEdge

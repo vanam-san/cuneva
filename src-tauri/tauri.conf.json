@@ -1,8 +1,8 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "Tauri Vue UI Template",
-  "version": "1.1.0",
-  "identifier": "dev.uitemplate.tauri",
+  "productName": "Cuneva",
+  "version": "0.1.0",
+  "identifier": "dev.vanam.cuneva",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:1420",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Tauri Vue UI Template",
+        "title": "Cuneva",
         "width": 1280,
         "height": 820,
         "minWidth": 360,
@@ -36,10 +36,10 @@
   "bundle": {
     "active": true,
     "targets": "all",
-    "category": "DeveloperTool",
-    "shortDescription": "Cross-platform Tauri + Vue UI template and component showcase",
-    "longDescription": "Tauri Vue UI Template is an interactive component showcase and reusable foundation for Windows, macOS, Linux and Android applications.",
-    "copyright": "Copyright (c) 2026 Tauri Vue UI Template contributors",
+    "category": "Finance",
+    "shortDescription": "Private, local-only expense tracker and budget",
+    "longDescription": "Cuneva is a private, local-only expense tracker and budget for Windows, Linux and Android. Your data stays on your device in one portable file.",
+    "copyright": "Copyright (c) 2026 Cuneva contributors",
     "license": "MIT",
     "icon": [
       "icons/32x32.png",
@@ -53,7 +53,7 @@
         "bundleMediaFramework": false
       },
       "deb": {
-        "section": "devel"
+        "section": "utils"
       },
       "rpm": {
         "release": "1"

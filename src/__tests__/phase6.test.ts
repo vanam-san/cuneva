@@ -161,7 +161,7 @@ describe('installErrorHandlers', () => {
   })
 
   it('reports a chunk error instead of reloading when this version already reloaded', () => {
-    sessionStorage.setItem('uitemplate:chunk-reload', __APP_VERSION__)
+    sessionStorage.setItem('cuneva:chunk-reload', __APP_VERSION__)
     const { routerError, target } = setup(true)
     routerError(new TypeError('Failed to fetch dynamically imported module: /assets/Page.js'))
     expect(toastError).toHaveBeenCalledTimes(1)

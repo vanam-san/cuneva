@@ -31,10 +31,10 @@ val releaseStoreFile = signingValue("storeFile", "ANDROID_KEYSTORE_PATH")
 
 android {
     compileSdk = 37
-    namespace = "dev.uitemplate.tauri"
+    namespace = "dev.vanam.cuneva"
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
-        applicationId = "dev.uitemplate.tauri"
+        applicationId = "dev.vanam.cuneva"
         minSdk = 24
         targetSdk = 37
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()

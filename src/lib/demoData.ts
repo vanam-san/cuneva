@@ -2,12 +2,12 @@
  * Central registry for demo data so "Reset demo data" can restore every
  * feature, including ones whose stores have not been loaded yet.
  *
- * All persisted demo state lives under the `uitemplate:demo:` key prefix: in
+ * All persisted demo state lives under the `cuneva:demo:` key prefix: in
  * SQLite inside the Tauri app, in localStorage in a browser (services/storage).
  * Live stores additionally register a reset callback so open pages update
  * immediately.
  */
-export const DEMO_STORAGE_PREFIX = 'uitemplate:demo:'
+export const DEMO_STORAGE_PREFIX = 'cuneva:demo:'
 
 const resetters = new Map<string, () => void>()
 

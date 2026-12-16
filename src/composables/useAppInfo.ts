@@ -16,9 +16,9 @@ export interface AppInfo {
 
 function browserInfo(): AppInfo {
   return {
-    name: 'Tauri Vue UI Template',
+    name: 'Cuneva',
     version: __APP_VERSION__,
-    identifier: 'dev.uitemplate.tauri',
+    identifier: 'dev.vanam.cuneva',
     os: 'browser',
     family: 'web',
     arch: 'unknown',

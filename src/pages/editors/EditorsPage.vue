@@ -20,7 +20,7 @@ const { copy, copied } = useClipboard({ legacy: true })
 
 const SAMPLES: Record<CodeLanguage, string> = {
   typescript: `import { invoke } from '@tauri-apps/api/core'\n\ninterface AppInfo {\n  name: string\n  version: string\n}\n\nexport async function loadInfo(): Promise<AppInfo> {\n  return invoke<AppInfo>('app_info')\n}\n`,
-  json: `{\n  "productName": "Tauri Vue UI Template",\n  "version": "1.0.0",\n  "identifier": "dev.uitemplate.tauri"\n}\n`,
+  json: `{\n  "productName": "Cuneva",\n  "version": "1.0.0",\n  "identifier": "dev.vanam.cuneva"\n}\n`,
   rust: `#[tauri::command]\npub fn greet(name: &str) -> String {\n    format!("Hello, {name}!")\n}\n`,
   markdown: `# Notes\n\n- Edit me\n- **Bold** and _italic_\n`,
 }
@@ -73,7 +73,7 @@ const tab = ref('rich')
         <div class="grid gap-3 md:grid-cols-2">
           <Textarea v-model="state.markdown" class="min-h-80 font-mono text-sm" aria-label="Markdown source" spellcheck="false" />
           <!-- eslint-disable-next-line vue/no-v-html -- sanitised by renderMarkdown (DOMPurify) -->
-          <div class="uitemplate-prose bg-card min-h-80 overflow-auto rounded-lg border p-4 focus-visible:ring-ring/50 outline-none focus-visible:ring-[3px]" tabindex="0" role="region" aria-label="Markdown preview" v-html="preview" />
+          <div class="cuneva-prose bg-card min-h-80 overflow-auto rounded-lg border p-4 focus-visible:ring-ring/50 outline-none focus-visible:ring-[3px]" tabindex="0" role="region" aria-label="Markdown preview" v-html="preview" />
         </div>
         <div class="flex items-center justify-between">
           <span class="text-muted-foreground text-xs">{{ words }} words</span>
@@ -102,19 +102,19 @@ const tab = ref('rich')
 
 <style>
 /* Minimal typography for editor content and the Markdown preview. */
-.uitemplate-prose { line-height: 1.65; font-size: 0.9375rem; }
-.uitemplate-prose > * + * { margin-top: 0.75em; }
-.uitemplate-prose h1 { font-size: 1.6em; font-weight: 700; line-height: 1.2; }
-.uitemplate-prose h2 { font-size: 1.3em; font-weight: 650; line-height: 1.3; }
-.uitemplate-prose h3 { font-size: 1.1em; font-weight: 600; }
-.uitemplate-prose ul { list-style: disc; padding-left: 1.4em; }
-.uitemplate-prose ol { list-style: decimal; padding-left: 1.4em; }
-.uitemplate-prose blockquote { border-left: 3px solid var(--border); padding-left: 1em; color: var(--muted-foreground); }
-.uitemplate-prose code { background: var(--muted); border-radius: 0.25rem; padding: 0.1em 0.35em; font-size: 0.875em; }
-.uitemplate-prose pre { background: var(--muted); border-radius: 0.5rem; padding: 0.75em 1em; overflow-x: auto; }
-.uitemplate-prose pre code { background: none; padding: 0; }
-.uitemplate-prose a { color: var(--primary); text-decoration: underline; }
-.uitemplate-prose p.is-editor-empty:first-child::before {
+.cuneva-prose { line-height: 1.65; font-size: 0.9375rem; }
+.cuneva-prose > * + * { margin-top: 0.75em; }
+.cuneva-prose h1 { font-size: 1.6em; font-weight: 700; line-height: 1.2; }
+.cuneva-prose h2 { font-size: 1.3em; font-weight: 650; line-height: 1.3; }
+.cuneva-prose h3 { font-size: 1.1em; font-weight: 600; }
+.cuneva-prose ul { list-style: disc; padding-left: 1.4em; }
+.cuneva-prose ol { list-style: decimal; padding-left: 1.4em; }
+.cuneva-prose blockquote { border-left: 3px solid var(--border); padding-left: 1em; color: var(--muted-foreground); }
+.cuneva-prose code { background: var(--muted); border-radius: 0.25rem; padding: 0.1em 0.35em; font-size: 0.875em; }
+.cuneva-prose pre { background: var(--muted); border-radius: 0.5rem; padding: 0.75em 1em; overflow-x: auto; }
+.cuneva-prose pre code { background: none; padding: 0; }
+.cuneva-prose a { color: var(--primary); text-decoration: underline; }
+.cuneva-prose p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
   color: var(--muted-foreground);
   float: left;

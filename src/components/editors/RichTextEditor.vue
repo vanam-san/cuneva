@@ -12,7 +12,7 @@ const model = defineModel<string>({ default: '' })
 const editor = useEditor({
   content: model.value,
   extensions: [StarterKit, Placeholder.configure({ placeholder: 'Start writing…' })],
-  editorProps: { attributes: { class: 'uitemplate-prose min-h-64 p-4 outline-none', 'aria-label': 'Rich text editor' } },
+  editorProps: { attributes: { class: 'cuneva-prose min-h-64 p-4 outline-none', 'aria-label': 'Rich text editor' } },
   onUpdate: ({ editor }) => (model.value = editor.getHTML()),
 })
 watch(model, (html) => {

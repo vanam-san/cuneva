@@ -22,7 +22,7 @@ function measureLocal() {
   let total = 0
   for (let i = 0; i < localStorage.length; i++) {
     const key = localStorage.key(i)
-    if (key?.startsWith('uitemplate:')) total += (key.length + (localStorage.getItem(key)?.length ?? 0)) * 2
+    if (key?.startsWith('cuneva:')) total += (key.length + (localStorage.getItem(key)?.length ?? 0)) * 2
   }
   localBytes.value = total
 }

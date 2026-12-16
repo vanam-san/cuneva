@@ -3,7 +3,7 @@
  *
  * Every file published with a release must be named
  * `<Base>_<VERSION>_<arch>[_<locale>][_unsigned][_debug]<ext>`, e.g.
- * `Tauri_Vue_UI_Template_1.0.0_x64-setup.exe` or `Tauri_Vue_UI_Template_1.0.0_arm64-v8a.apk`.
+ * `Cuneva_1.0.0_x64-setup.exe` or `Cuneva_1.0.0_arm64-v8a.apk`.
  * `parseReleaseFileName` rejects anything else (generic names such as `setup.exe` or
  * `app-release.apk`, another version, an architecture that does not fit the format),
  * so a release cannot ship a file without its version in the name.

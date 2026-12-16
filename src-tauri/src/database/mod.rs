@@ -12,7 +12,7 @@ use rusqlite::Connection;
 
 use crate::error::{AppError, AppResult};
 
-pub const DB_FILE_NAME: &str = "uitemplate.db";
+pub const DB_FILE_NAME: &str = "cuneva.db";
 
 pub struct Database {
     conn: Mutex<Connection>,

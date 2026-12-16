@@ -1,4 +1,4 @@
-# Coding agent instructions — Tauri Vue UI Template
+# Coding agent instructions — Cuneva
 
 These instructions apply to AI coding agents (and are a useful summary for human contributors)
 working in this repository.
@@ -8,8 +8,9 @@ working in this repository.
 1. **General engineering baseline:** retrieve and follow
    <https://github.com/vanam-san/agents.md/blob/main/AGENTS.md>. If it cannot be accessed, report
    that instead of assuming its contents. This file overrides it where they differ.
-2. **Product scope:** [PROJECT_SHEET.md](PROJECT_SHEET.md) lists every showcase section and its
-   required features.
+2. **Product scope:** [PROJECT_SHEET.md](PROJECT_SHEET.md) defines what Cuneva is, its data model, the
+   portable backup format, the security rules and the open decisions. **Delivery plan:**
+   [DEVELOPMENT_PHASES.md](DEVELOPMENT_PHASES.md) lists the phases, their work and their gates.
 3. **Contributor workflow:** [CONTRIBUTING.md](CONTRIBUTING.md) and [README.md](README.md).
 4. **Optional local documents:** maintainers may keep `MASTER_PROMPT.md`, `IMPLEMENTATION_PLAN.md`,
    `ACCEPTANCE_CHECKLIST.md`, `RELEASE_SPEC.md` and `PROJECT_STATUS.md` in their working copy.
@@ -78,15 +79,16 @@ cargo test --manifest-path src-tauri/Cargo.toml
 
 ## Delivery phases
 
-| Phase | Work | Exit gate |
-|---|---|---|
-| 0 | Inspect workspace and toolchains, pin Bun | Baseline recorded |
-| 1 | Scaffold, Tailwind, shadcn-vue, router, Pinia, themes, adaptive layouts | Frontend build passes; native launch where available |
-| 2 | Every showcase section in PROJECT_SHEET.md with deterministic demo data | Interactive routes, mobile checks, tests |
-| 3 | SQLite migrations and CRUD, native commands, capabilities, platform adapters | Persistence and native smoke tests |
-| 4 | Windows/macOS/Linux packaging, Android init and mobile UX | Available builds verified; missing runners documented |
-| 5 | Version scripts, release validation, CI and release workflows | Version-sync and manifest tests; workflows configured |
-| 6 | Accessibility, error handling, regression tests, documentation | Acceptance criteria reviewed with evidence |
+Phases 0–9 and their gates are in [DEVELOPMENT_PHASES.md](DEVELOPMENT_PHASES.md). Stop at every
+gate with a completion report (commands run, real results, what is untested) and wait for the
+owner before starting the next phase.
+
+**Cuneva-specific rules:**
+
+- Local only: no runtime network calls, no remote content, no telemetry.
+- Docker only: run every check and build through `scripts/docker.ps1`; install nothing on the host.
+- Money is integer minor units; never floats.
+- The admin password verifier never goes into the SQLite data file or a backup.
 
 ## Versioning and releases
 
@@ -117,8 +119,8 @@ cargo test --manifest-path src-tauri/Cargo.toml
   release:check` still refuses one that is too small. Never silently overwrite, move or delete an
   existing release or tag.
 - Every distributed artifact includes the version and real architecture in its filename, for
-  example `Tauri_Vue_UI_Template_1.0.0_x64-setup.exe`, `Tauri_Vue_UI_Template_1.0.0_amd64.AppImage`
-  or `Tauri_Vue_UI_Template_1.0.0_arm64-v8a.apk` (underscores, no spaces; `bun run bundles:collect`
+  example `Cuneva_1.0.0_x64-setup.exe`, `Cuneva_1.0.0_amd64.AppImage`
+  or `Cuneva_1.0.0_arm64-v8a.apk` (underscores, no spaces; `bun run bundles:collect`
   produces them). Never publish generic names such as
   `setup.exe` or `app.apk`.
 - Release gates: the tag matches `VERSION`; the bump covers the commits since the last tag; all

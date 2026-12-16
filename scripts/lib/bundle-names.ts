@@ -1,7 +1,7 @@
 /**
  * Maps the file names Tauri (and Gradle, for Android) give to build outputs onto the
  * project's release naming: `<Product_Name>_<version>_<arch>[_<variant>].<ext>`, with
- * underscores instead of spaces, e.g. `Tauri_Vue_UI_Template_1.0.0_amd64.deb`.
+ * underscores instead of spaces, e.g. `Cuneva_1.0.0_amd64.deb`.
  *
  * Pure functions only, so the rules are unit-tested (src/__tests__/phase4.test.ts).
  */
@@ -17,7 +17,7 @@ export interface BundleName {
   variant?: string
 }
 
-/** "Tauri Vue UI Template" → "Tauri_Vue_UI_Template". */
+/** "Cuneva" → "Cuneva". */
 export function releaseBaseName(productName: string): string {
   return productName.trim().replace(/[^A-Za-z0-9.-]+/g, '_').replace(/^_+|_+$/g, '')
 }

@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Report a security vulnerability
-    url: https://github.com/vanam-san/tauri-vue-starter/security/advisories/new
+    url: https://github.com/vanam-san/cuneva/security/advisories/new
     about: Report vulnerabilities privately. Never open a public issue for them.
   - name: Getting help
-    url: https://github.com/vanam-san/tauri-vue-starter/blob/master/SUPPORT.md
+    url: https://github.com/vanam-san/cuneva/blob/master/SUPPORT.md
     about: Where to ask questions and how to get help with setup or builds.

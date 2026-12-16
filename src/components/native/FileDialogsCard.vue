@@ -12,7 +12,7 @@ import { MAX_PREVIEW_BYTES, fileSize, listDirectory, pickDirectory, pickFile, re
 import NativeCard from './NativeCard.vue'
 
 const { busy, run } = useNativeAction()
-const text = ref('Hello from Tauri Vue UI Template!\n')
+const text = ref('Hello from Cuneva!\n')
 const opened = ref<{ name: string; path: string; preview: string } | null>(null)
 const folder = ref<{ path: string; count: number; dirs: number } | null>(null)
 const sandboxFiles = ref<string[] | null>(null)

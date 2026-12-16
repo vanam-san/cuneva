@@ -1,16 +1,16 @@
 [package]
-name = "tauri-vue-ui-template"
-version = "1.1.0"
-description = "Tauri Vue UI Template - cross-platform UI showcase and application template"
-authors = ["Tauri Vue UI Template contributors"]
+name = "cuneva"
+version = "0.1.0"
+description = "Cuneva - private, local-only expense tracker and budget"
+authors = ["Cuneva contributors"]
 license = "MIT"
-repository = "https://github.com/vanam-san/tauri-vue-starter"
+repository = "https://github.com/vanam-san/cuneva"
 edition = "2024"
 rust-version = "1.92"
 
 [lib]
 # The `_lib` suffix avoids a Windows name clash between the lib and bin targets.
-name = "tauri_vue_ui_template_lib"
+name = "cuneva_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

@@ -32,7 +32,7 @@ export const DEFAULT_APPEARANCE: AppearancePreferences = {
 }
 
 /** localStorage key; also read by the pre-paint script in index.html. */
-export const APPEARANCE_STORAGE_KEY = 'uitemplate:appearance'
+export const APPEARANCE_STORAGE_KEY = 'cuneva:appearance'
 
 export function isThemeMode(value: unknown): value is ThemeMode {
   return typeof value === 'string' && (THEME_MODES as readonly string[]).includes(value)

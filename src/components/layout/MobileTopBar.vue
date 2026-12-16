@@ -12,7 +12,7 @@ const { section, slug } = useActiveSection()
 
 const title = computed(() => {
   const child = slug.value ? section.value?.children?.find((c) => c.slug === slug.value) : undefined
-  return child?.title ?? section.value?.title ?? 'UI Template'
+  return child?.title ?? section.value?.title ?? 'Cuneva'
 })
 const subtitle = computed(() => (slug.value ? section.value?.title : undefined))
 </script>

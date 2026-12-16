@@ -5,11 +5,11 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="color-scheme" content="light dark" />
-    <title>Tauri Vue UI Template</title>
+    <title>Cuneva</title>
     <script>
       // Apply the persisted theme before first paint to avoid a light/dark flash.
       try {
-        var p = JSON.parse(localStorage.getItem('uitemplate:appearance') || '{}')
+        var p = JSON.parse(localStorage.getItem('cuneva:appearance') || '{}')
         var mode = p.mode || 'system'
         var dark = mode === 'dark' || (mode === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
         document.documentElement.classList.toggle('dark', dark)

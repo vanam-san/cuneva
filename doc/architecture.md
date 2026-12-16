@@ -42,8 +42,8 @@ flowchart TB
     buildrs["build.rs<br/>AppManifest: app commands need explicit allow-* grants"]
   end
 
-  sqlite[("SQLite file<br/>$APPDATA/uitemplate.db")]
-  ls[("localStorage<br/>uitemplate:appearance (pre-paint)<br/>browser preview: settings + demo keys")]
+  sqlite[("SQLite file<br/>$APPDATA/cuneva.db")]
+  ls[("localStorage<br/>cuneva:appearance (pre-paint)<br/>browser preview: settings + demo keys")]
   fsys[("File system<br/>$APPDATA/sandbox + user-picked paths")]
   osm(["OpenStreetMap tile server"])
 
@@ -77,13 +77,15 @@ flowchart TB
     a11y["scripts/a11y-check.ts<br/>axe-core in the real webview: every route,<br/>1440/375 px, light/dark → test-results/a11y-report.json"]
     version["VERSION → package.json, tauri.conf.json, Cargo.toml, Cargo.lock, CHANGELOG<br/>scripts/version.ts (bump) · scripts/release-check.ts (tag, changelog, versionCode, bump vs commits)"]
     androidimg["Android toolchain image<br/>JDK 25 LTS · SDK 37 · NDK r30 · Rust Android targets<br/>(+ headless emulator target)"]
-    collect["scripts/collect-bundles.ts<br/>bundles → dist-artifacts/Tauri_Vue_UI_Template_&lt;ver&gt;_&lt;arch&gt;.*"]
+    winimg["Windows cross-compile image<br/>NSIS 3.11 · clang/lld 19.1.7 · cargo-xwin 0.19.2<br/>x86_64-pc-windows-msvc → NSIS setup.exe"]
+    collect["scripts/collect-bundles.ts<br/>bundles → dist-artifacts/Cuneva_&lt;ver&gt;_&lt;arch&gt;.*"]
     manifest["scripts/release-manifest.ts<br/>name gate · SHA256SUMS.txt · release-manifest.json"]
     notes["scripts/release-notes.ts<br/>changelog groups · downloads table · compare link"]
   end
   docker --> bun --> smoke & a11y
   smoke & a11y --> wdlib
   docker --> androidimg -- "tauri android build" --> android
+  docker --> winimg -- "tauri build --runner cargo-xwin" --> collect
   Backend -- "bundle/ outputs" --> collect
   android -- "APK / AAB" --> collect
   collect --> manifest
@@ -121,8 +123,8 @@ flowchart TB
   sidebar, mobile drawer, bottom bar, breadcrumbs and command palette all derive from it. Every
   section now has a page in `src/router/pages.ts`.
 - **Persistence.** `services/storage.ts` provides `appStorage`, the storage object behind
-  `usePersistentState` (demo state, `uitemplate:demo:*`) and the settings store
-  (`uitemplate:settings`).
+  `usePersistentState` (demo state, `cuneva:demo:*`) and the settings store
+  (`cuneva:settings`).
   - **In the Tauri app:** `initStorage()` loads both SQLite key/value tables into memory before
     the app mounts, so reads stay synchronous. Writes are coalesced per key and sent to Rust in
     order. On first launch, data from earlier localStorage-only versions is imported once. If

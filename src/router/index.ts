@@ -8,7 +8,7 @@ export const router = createRouter({
 })
 
 router.afterEach((to) => {
-  document.title = to.meta.title ? `${to.meta.title} · Tauri Vue UI Template` : 'Tauri Vue UI Template'
+  document.title = to.meta.title ? `${to.meta.title} · Cuneva` : 'Cuneva'
   // Layouts scroll an inner <main> element rather than the window.
   document.getElementById('main-content')?.scrollTo({ top: 0 })
 })

@@ -31,8 +31,8 @@ import {
 
 const root = join(__dirname, '../..')
 const read = (path: string) => readFileSync(join(root, path), 'utf8')
-const BASE = 'Tauri_Vue_UI_Template'
-const PRODUCT = 'Tauri Vue UI Template'
+const BASE = 'Cuneva'
+const PRODUCT = 'Cuneva'
 
 describe('semantic version bumps', () => {
   it.each([
@@ -162,9 +162,9 @@ describe('bumps from Conventional Commits', () => {
 
 describe('version file rewrites', () => {
   const pkg = '{\n  "name": "x",\n  "version": "1.0.0",\n  "engines": {\n    "version": "keep"\n  }\n}\n'
-  const cargo = '[package]\nname = "tauri-vue-ui-template"\nversion = "1.0.0"\n\n[dependencies]\nserde = { version = "1.0" }\nfoo = "1"\n'
+  const cargo = '[package]\nname = "cuneva"\nversion = "1.0.0"\n\n[dependencies]\nserde = { version = "1.0" }\nfoo = "1"\n'
   const lock =
-    '[[package]]\nname = "serde"\nversion = "1.0.0"\n\n[[package]]\nname = "tauri-vue-ui-template"\nversion = "1.0.0"\ndependencies = [\n "serde",\n]\n\n[[package]]\nname = "tauri-vue-ui-template-extra"\nversion = "1.0.0"\n'
+    '[[package]]\nname = "serde"\nversion = "1.0.0"\n\n[[package]]\nname = "cuneva"\nversion = "1.0.0"\ndependencies = [\n "serde",\n]\n\n[[package]]\nname = "cuneva-extra"\nversion = "1.0.0"\n'
 
   it('changes only the top-level JSON version', () => {
     const out = setJsonVersion(pkg, '1.0.1')
@@ -181,10 +181,10 @@ describe('version file rewrites', () => {
   })
 
   it("changes only the crate's own Cargo.lock entry", () => {
-    const out = setCargoLockVersion(lock, 'tauri-vue-ui-template', '1.1.0')
-    expect(readCargoLockVersion(out, 'tauri-vue-ui-template')).toBe('1.1.0')
+    const out = setCargoLockVersion(lock, 'cuneva', '1.1.0')
+    expect(readCargoLockVersion(out, 'cuneva')).toBe('1.1.0')
     expect(readCargoLockVersion(out, 'serde')).toBe('1.0.0')
-    expect(readCargoLockVersion(out, 'tauri-vue-ui-template-extra')).toBe('1.0.0')
+    expect(readCargoLockVersion(out, 'cuneva-extra')).toBe('1.0.0')
     expect(() => setCargoLockVersion(lock, 'missing-crate', '1.1.0')).toThrow(/0 entries/)
   })
 
@@ -193,7 +193,7 @@ describe('version file rewrites', () => {
     expect(readJsonVersion(read('package.json'))).toBe(version)
     expect(readJsonVersion(read('src-tauri/tauri.conf.json'))).toBe(version)
     expect(readCargoTomlVersion(read('src-tauri/Cargo.toml'))).toBe(version)
-    expect(readCargoLockVersion(read('src-tauri/Cargo.lock'), 'tauri-vue-ui-template')).toBe(version)
+    expect(readCargoLockVersion(read('src-tauri/Cargo.lock'), 'cuneva')).toBe(version)
   })
 })
 
@@ -228,49 +228,49 @@ describe('CHANGELOG rollover', () => {
 
 describe('release file name gate', () => {
   it.each([
-    ['Tauri_Vue_UI_Template_1.0.0_x64-setup.exe', 'windows', 'nsis', 'x64', true],
-    ['Tauri_Vue_UI_Template_1.0.0_x64_en-US.msi', 'windows', 'msi', 'x64', true],
-    ['Tauri_Vue_UI_Template_1.0.0_x64_en-US_unsigned.msi', 'windows', 'msi', 'x64', false],
-    ['Tauri_Vue_UI_Template_1.0.0_aarch64.dmg', 'macos', 'dmg', 'aarch64', true],
-    ['Tauri_Vue_UI_Template_1.0.0_x64_unsigned.dmg', 'macos', 'dmg', 'x64', false],
-    ['Tauri_Vue_UI_Template_1.0.0_amd64_unsigned.AppImage', 'linux', 'appimage', 'amd64', false],
-    ['Tauri_Vue_UI_Template_1.0.0_amd64.deb', 'linux', 'deb', 'amd64', true],
-    ['Tauri_Vue_UI_Template_1.0.0_x86_64.rpm', 'linux', 'rpm', 'x86_64', true],
-    ['Tauri_Vue_UI_Template_1.0.0_arm64-v8a.apk', 'android', 'apk', 'arm64-v8a', true],
-    ['Tauri_Vue_UI_Template_1.0.0_arm64-v8a_unsigned.aab', 'android', 'aab', 'arm64-v8a', false],
+    ['Cuneva_1.0.0_x64-setup.exe', 'windows', 'nsis', 'x64', true],
+    ['Cuneva_1.0.0_x64_en-US.msi', 'windows', 'msi', 'x64', true],
+    ['Cuneva_1.0.0_x64_en-US_unsigned.msi', 'windows', 'msi', 'x64', false],
+    ['Cuneva_1.0.0_aarch64.dmg', 'macos', 'dmg', 'aarch64', true],
+    ['Cuneva_1.0.0_x64_unsigned.dmg', 'macos', 'dmg', 'x64', false],
+    ['Cuneva_1.0.0_amd64_unsigned.AppImage', 'linux', 'appimage', 'amd64', false],
+    ['Cuneva_1.0.0_amd64.deb', 'linux', 'deb', 'amd64', true],
+    ['Cuneva_1.0.0_x86_64.rpm', 'linux', 'rpm', 'x86_64', true],
+    ['Cuneva_1.0.0_arm64-v8a.apk', 'android', 'apk', 'arm64-v8a', true],
+    ['Cuneva_1.0.0_arm64-v8a_unsigned.aab', 'android', 'aab', 'arm64-v8a', false],
   ])('accepts %s', (name, platform, format, architecture, signed) => {
     expect(parseReleaseFileName(name, BASE, '1.0.0')).toMatchObject({ platform, format, architecture, signed, debug: false })
   })
 
   it('marks debug builds', () => {
-    expect(parseReleaseFileName('Tauri_Vue_UI_Template_1.0.0_x86_64_debug.apk', BASE, '1.0.0')).toMatchObject({ debug: true, signed: false })
+    expect(parseReleaseFileName('Cuneva_1.0.0_x86_64_debug.apk', BASE, '1.0.0')).toMatchObject({ debug: true, signed: false })
   })
 
   it.each([
     ['setup.exe', /must start with/],
     ['app-universal-release.apk', /must start with/],
-    ['Tauri Vue UI Template_1.0.0_x64-setup.exe', /must start with/],
-    ['Tauri_Vue_UI_Template_x64-setup.exe', /must start with/],
-    ['Tauri_Vue_UI_Template_1.0.1_x64-setup.exe', /must start with/],
-    ['Tauri_Vue_UI_Template_v1.0.0_x64-setup.exe', /must start with/],
-    ['Tauri_Vue_UI_Template_1.0.0_amd64.dmg', /not a dmg architecture/],
-    ['Tauri_Vue_UI_Template_1.0.0_x64.deb', /not a deb architecture/],
-    ['Tauri_Vue_UI_Template_1.0.0_arm64-v8a_signed.apk', /unexpected qualifier/],
-    ['Tauri_Vue_UI_Template_1.0.0_x64.zip', /not a release package type/],
-    ['Tauri_Vue_UI_Template_1.0.0_x64-setup.exe.sig', /not a release package type/],
+    ['Cuneva 1.0.0_x64-setup.exe', /must start with/], // raw name with a space
+    ['Cuneva_x64-setup.exe', /must start with/],
+    ['Cuneva_1.0.1_x64-setup.exe', /must start with/],
+    ['Cuneva_v1.0.0_x64-setup.exe', /must start with/],
+    ['Cuneva_1.0.0_amd64.dmg', /not a dmg architecture/],
+    ['Cuneva_1.0.0_x64.deb', /not a deb architecture/],
+    ['Cuneva_1.0.0_arm64-v8a_signed.apk', /unexpected qualifier/],
+    ['Cuneva_1.0.0_x64.zip', /not a release package type/],
+    ['Cuneva_1.0.0_x64-setup.exe.sig', /not a release package type/],
   ])('rejects %s', (name, reason) => {
     expect(() => parseReleaseFileName(name, BASE, '1.0.0')).toThrow(reason)
   })
 
   it('accepts every name bundles:collect can produce, all containing the version', () => {
     const tauriOutputs = [
-      'Tauri Vue UI Template_1.2.3_x64-setup.exe',
-      'Tauri Vue UI Template_1.2.3_x64_en-US.msi',
-      'Tauri Vue UI Template_1.2.3_aarch64.dmg',
-      'Tauri Vue UI Template_1.2.3_x64.dmg',
-      'Tauri Vue UI Template_1.2.3_amd64.AppImage',
-      'Tauri Vue UI Template_1.2.3_amd64.deb',
-      'Tauri Vue UI Template-1.2.3-1.x86_64.rpm',
+      'Cuneva_1.2.3_x64-setup.exe',
+      'Cuneva_1.2.3_x64_en-US.msi',
+      'Cuneva_1.2.3_aarch64.dmg',
+      'Cuneva_1.2.3_x64.dmg',
+      'Cuneva_1.2.3_amd64.AppImage',
+      'Cuneva_1.2.3_amd64.deb',
+      'Cuneva-1.2.3-1.x86_64.rpm',
     ]
     const bundles: BundleName[] = tauriOutputs.map((n) => parseDesktopBundle(n, PRODUCT)!)
     bundles.push({ kind: 'apk', version: '1.2.3', arch: 'arm64-v8a' }, { kind: 'aab', version: '1.2.3', arch: 'universal' })
@@ -287,7 +287,7 @@ describe('release file name gate', () => {
 
 describe('checksums and manifest', () => {
   const hash = (s: string) => createHash('sha256').update(s).digest('hex')
-  const files = ['Tauri_Vue_UI_Template_1.0.0_arm64-v8a.apk', 'Tauri_Vue_UI_Template_1.0.0_amd64_unsigned.deb'].map((name, i) => ({
+  const files = ['Cuneva_1.0.0_arm64-v8a.apk', 'Cuneva_1.0.0_amd64_unsigned.deb'].map((name, i) => ({
     parsed: parseReleaseFileName(name, BASE, '1.0.0'),
     size: 10 + i,
     sha256: hash(name),
@@ -297,13 +297,13 @@ describe('checksums and manifest', () => {
     const m = buildManifest({ application: PRODUCT, version: '1.0.0', tag: 'v1.0.0', releaseDate: '2026-12-15T00:00:00.000Z', files })
     expect(m).toMatchObject({ application: PRODUCT, version: '1.0.0', tag: 'v1.0.0' })
     expect(m.artifacts.map((a) => a.filename)).toEqual([
-      'Tauri_Vue_UI_Template_1.0.0_amd64_unsigned.deb',
-      'Tauri_Vue_UI_Template_1.0.0_arm64-v8a.apk',
+      'Cuneva_1.0.0_amd64_unsigned.deb',
+      'Cuneva_1.0.0_arm64-v8a.apk',
     ])
     expect(m.artifacts[0]).toMatchObject({ platform: 'linux', architecture: 'amd64', format: 'deb', signed: false, size: 11 })
     expect(sha256SumsText(m.artifacts)).toBe(
-      `${hash('Tauri_Vue_UI_Template_1.0.0_amd64_unsigned.deb')}  Tauri_Vue_UI_Template_1.0.0_amd64_unsigned.deb\n` +
-        `${hash('Tauri_Vue_UI_Template_1.0.0_arm64-v8a.apk')}  Tauri_Vue_UI_Template_1.0.0_arm64-v8a.apk\n`,
+      `${hash('Cuneva_1.0.0_amd64_unsigned.deb')}  Cuneva_1.0.0_amd64_unsigned.deb\n` +
+        `${hash('Cuneva_1.0.0_arm64-v8a.apk')}  Cuneva_1.0.0_arm64-v8a.apk\n`,
     )
   })
 
@@ -331,7 +331,7 @@ afterEach(() => {
  * where the real changelog is in the release cycle.
  */
 function scratchRepo(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'uitemplate-phase5-'))
+  const dir = mkdtempSync(join(tmpdir(), 'cuneva-phase5-'))
   temps.push(dir)
   for (const path of ['VERSION', 'package.json', 'scripts', 'src-tauri/tauri.conf.json', 'src-tauri/Cargo.toml', 'src-tauri/Cargo.lock']) {
     cpSync(join(root, path), join(dir, path), { recursive: true })
@@ -358,7 +358,7 @@ describe.runIf(runScripts)('scripts end to end', () => {
     expect(readJsonVersion(r('package.json'))).toBe(next)
     expect(readJsonVersion(r('src-tauri/tauri.conf.json'))).toBe(next)
     expect(readCargoTomlVersion(r('src-tauri/Cargo.toml'))).toBe(next)
-    expect(readCargoLockVersion(r('src-tauri/Cargo.lock'), 'tauri-vue-ui-template')).toBe(next)
+    expect(readCargoLockVersion(r('src-tauri/Cargo.lock'), 'cuneva')).toBe(next)
     expect(r('CHANGELOG.md')).toContain(`## [Unreleased]\n\n## [${next}] - 2026-12-15\n`)
 
     // The [Unreleased] section is now empty, so a second bump is refused and writes nothing.

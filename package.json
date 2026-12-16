@@ -1,12 +1,12 @@
 {
-  "name": "tauri-vue-ui-template",
+  "name": "cuneva",
   "private": true,
-  "version": "1.1.0",
-  "description": "Cross-platform Tauri + Vue UI template and component showcase",
+  "version": "0.1.0",
+  "description": "Cuneva: a private, local-only expense tracker and budget for Windows, Linux and Android",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/vanam-san/tauri-vue-starter.git"
+    "url": "git+https://github.com/vanam-san/cuneva.git"
   },
   "type": "module",
   "packageManager": "bun@1.4.5",

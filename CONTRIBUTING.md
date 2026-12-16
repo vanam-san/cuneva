@@ -1,4 +1,4 @@
-# Contributing to Tauri Vue UI Template
+# Contributing to Cuneva
 
 Thanks for your interest in improving the template. This guide explains how to set up the
 project, the rules every change follows, and how to open a pull request.
@@ -8,7 +8,7 @@ issues privately as described in [SECURITY.md](SECURITY.md), never in a public i
 
 ## Before you start
 
-- **Bugs and features:** search the [issues](https://github.com/vanam-san/tauri-vue-starter/issues)
+- **Bugs and features:** search the [issues](https://github.com/vanam-san/cuneva/issues)
   first. For anything larger than a small fix, open an issue to agree on the approach before
   writing code.
 - **Scope:** [PROJECT_SHEET.md](PROJECT_SHEET.md) lists the showcase sections and their required

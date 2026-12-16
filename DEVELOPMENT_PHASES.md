@@ -1,6 +1,6 @@
 # Development phases — Cuneva
 
-Status: **approved 2026-12-15; Phase 0 in progress.** Use with
+Status: **approved 2026-12-15; Phase 0 complete (2026-12-16), awaiting owner review.** Use with
 [PROJECT_SHEET.md](PROJECT_SHEET.md) and `AGENTS.md`. Each phase ends at a gate with a completion
 report: what changed, the commands run and their real results, what is untested, and the risks.
 Work stops at every gate for the owner's go-ahead. Every phase refreshes `doc/` when it changes
@@ -30,6 +30,21 @@ baseline checks on the unmodified copy.
 No host installs in any phase; every command runs through `scripts/docker.ps1`.
 **Gate:** The baseline checks pass, or existing failures are recorded. Each spike has evidence.
 The owner confirms decisions D1–D7.
+
+### Phase 0 result (2026-12-16)
+
+| Item | Result | Evidence |
+|---|---|---|
+| Baseline (unmodified starter v1.1.0) | Pass | All 8 checks in Docker: lint, typecheck, Vitest 8 files, build, fmt, clippy `-D warnings`, `cargo test` 16 tests |
+| Rename to Cuneva, version 0.1.0 | Done | All 8 checks pass after the rename (Vitest 8 files / 233 tests, `cargo test` 16). One test case adapted (raw name with a space). |
+| (a) Android SAF read and write | **Pass** | Save as… wrote `note.txt` through the system picker to `content://com.android.providers.downloads.documents/document/14` (19 bytes, exact). Open… read a Windows-made file from `content://…/document/msf%3A21` with ₹, é, 漢 intact and `stat` working. |
+| (b) `VACUUM INTO` snapshot under WAL | **Pass** (Linux and Android) | 20 MB un-checkpointed WAL plus an open reader: snapshot is one rollback-journal file, 5,000 rows, `integrity_check` ok, Unicode intact. **The Android and Linux snapshots are byte-identical** (SHA-256 `5777ef20…`, 143,360 bytes). Bundled SQLite 3.55.0 on both. |
+| (c) Argon2id timing | Pass (x86_64) | Container: 79 / 119 / 341 ms; Android x86_64 emulator: 52 / 79 / 192 ms for m=19 MiB t=2, m=46 MiB t=1, m=64 MiB t=3. **Real ARM phone not measured**; pick final parameters in Phase 3. |
+| (d) No `INTERNET` permission | **Pass, one finding** | `tools:node="remove"` strips `INTERNET`; the app loads fully offline (dashboard, charts, SQLite migration). A library adds `ACCESS_LOCAL_NETWORK` (Android 17), to be removed in Phase 8. |
+| (e) `allowBackup=false` | **Pass** | Merged manifest has `allowBackup=false`, `fullBackupContent=false`, `dataExtractionRules`; `dumpsys` flags lack `ALLOW_BACKUP`. |
+| (f) Windows cross-compile in Docker | **Builds**; not yet run on Windows | `windows-cross` image (NSIS 3.11, clang/lld 19.1.7, cargo-xwin 0.19.2) built the starter installer, 5,134,156 bytes, SHA-256 `2779de23…`, Rust compile 3 m 12 s. Installing it on this PC or in Windows Sandbox needs the owner's OK. |
+
+Spike edits (Android manifest, data extraction rules) were made in a scratch copy only; they land in the repo in Phase 8.
 
 ## Phase 1 — Strip the showcase, build the app shell
 **Work:**
