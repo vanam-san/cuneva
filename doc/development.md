@@ -4,6 +4,12 @@ Reference material for working on the template: every command, Android setup, re
 versioning, the release workflow and troubleshooting. Start with the [README](../README.md) for
 an overview and the quick start.
 
+> **Android only (since 2026-12-16).** Cuneva ships only for Android (PROJECT_SHEET D10). The
+> Linux and Windows build commands, desktop bundle names, the `windows-cross` image and the
+> desktop smoke and accessibility harness below are inherited from the starter. They still work
+> and are kept until Phase 8 removes them, but they are not part of the product. The Linux `dev`
+> container remains the place where checks and tests run.
+
 ## Commands
 
 | Task | Native host | Docker (PowerShell) |

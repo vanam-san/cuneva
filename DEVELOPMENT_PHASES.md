@@ -1,10 +1,16 @@
 # Development phases — Cuneva
 
-Status: **approved 2026-12-15; Phases 0–1 accepted, Phase 2 complete (2026-12-16), awaiting owner review.** Use with
+Status: **approved 2026-12-15; Phases 0–1 accepted, Phase 2 complete (2026-12-16); Phase 3 accepted
+(2026-12-16).** Use with
 [PROJECT_SHEET.md](PROJECT_SHEET.md) and `AGENTS.md`. Each phase ends at a gate with a completion
 report: what changed, the commands run and their real results, what is untested, and the risks.
 Work stops at every gate for the owner's go-ahead. Every phase refreshes `doc/` when it changes
 architecture, dependencies or history.
+
+> **Scope change (2026-12-16): Cuneva is Android only** (PROJECT_SHEET D10). Phases 3–9 below are
+> written for Android. The Phase 0–2 records are kept as history; their Windows and Linux items
+> (spike (f), the `windows-cross` service, desktop smoke tests) no longer count toward any gate.
+> The desktop code and build setup inherited from the starter are removed in Phase 8.
 
 **Toolchain rule: Docker only. Nothing is installed on the host.** Checks run at every gate,
 through `scripts/docker.ps1`:
@@ -121,24 +127,59 @@ works.
 
 ## Phase 3 — Admin access and first-run setup
 **Work:**
-- An `access` module: Argon2id verifier in `access.json`, a lock state held in Rust, a `Locked`
-  error on gated commands, and slower retries after failures.
-- Commands for setup, unlock, lock, and change password.
-- A setup wizard: Create new or Restore (restore is enabled in Phase 4), currency, and admin
+- An `access` module: Argon2id verifier (64 MiB, t=3, p=1) in `access.json`, a lock state held in
+  Rust, and slower retries after failures (from the 5th failure: 30 s, doubling, at most 15 min;
+  the count survives a restart).
+- A `Vault` that holds the database and the lock state together: data commands get a connection
+  only while unlocked, otherwise `Locked`. UI preferences (theme, language) stay readable while
+  locked (D11).
+- Commands for status, setup, unlock, lock, activity, change password and auto-lock settings.
+- A setup wizard: Create new or Restore (restore is enabled in Phase 4), base currency, and admin
   password with confirmation.
-- An unlock screen, auto-lock on idle, and lock on Android pause (optional).
+- An unlock screen with a retry countdown; auto-lock after 5 minutes idle; lock when the app goes
+  to the background after a 30 s grace period, paused while a system file picker is open. Both are
+  switchable in Settings → Security, which also changes the password.
 
 **Gate:**
 - Wrong passwords are rejected and gated commands refuse while the app is locked.
 - An interrupted password change cannot leave the app unusable (write a temporary file, then rename).
 - Tests cover all of the above.
+- Setup, unlock, retry wait, lock on background, idle lock and password change are run on the
+  Android emulator (x86_64 debug APK) with screenshots, and Argon2 is timed there.
 
-## Phase 4 — Portable backup and restore (the cross-platform core)
+### Phase 3 result (2026-12-16, accepted)
+
+| Item | Result | Evidence |
+|---|---|---|
+| Verifier | Argon2id 64 MiB / t=3 / p=1 | PHC string in `access.json`; random salt from getrandom; rehash on unlock when the cost changes (test). Inputs over 1024 bytes are refused without hashing. |
+| `access.json` | Atomic, device-local | Temporary file → fsync → rename; a leftover temporary file is removed at start; a damaged file is moved aside and setup runs again (tests). It sits next to `cuneva.db`, never inside it (emulator: `./cuneva.db`, `./access.json`). |
+| Lock gating | **All data commands** | `Vault::conn()` returns `Locked` unless unlocked; the 48 ledger and planning commands use it unchanged. Settings use `prefs_conn()`. Source checks keep data commands off the ungated connections. Emulator: `account_list` refused before setup and while locked, allowed when unlocked; `kv_load` allowed while locked. |
+| Retry waits | 30 s → 15 min, kept | From the 5th wrong password; the right password is refused during the wait; the count survives a restart (Rust tests and emulator). |
+| Auto-lock | Idle 5 min, background 30 s | Rust expires idle sessions by wall clock; the UI checks every 10 s and reports activity at most every 20 s. Background lock rechecks on return and is paused during a system file picker (Vitest). Emulator: 5 s in the background stayed unlocked; 35 s locked; a 1-minute idle setting locked after 70 s. |
+| Password change | Done | Needs the current password; written atomically; the old one is refused afterwards, the new one works after a restart (Rust tests and emulator). Recorded in `audit_log`. |
+| UI | Setup wizard, unlock, Settings → Security | No horizontal overflow and no console errors at 375 px in the browser preview; screens checked on the emulator. |
+| Argon2 timing (emulator, x86_64 debug APK) | hash 451–904 ms, verify 346–971 ms | `argon2id … took N ms` lines from logcat, 14 samples. Debug build with `opt-level = 3` for argon2 and blake2. |
+| Emulator run | **24/24 pass** | Android 17 x86_64 in the `android-emulator` container, driven through the WebView DevTools socket and adb; 9 screenshots (local, `test-results/phase3-emulator/`, not committed). |
+| Checks in Docker | **All pass** | lint, typecheck, Vitest 9 files / 272 tests, build, `cargo fmt --check`, clippy `-D warnings`, `cargo test` 71 tests |
+
+**Not run in Phase 3:**
+- On the emulator, the file picker was not opened, so "choosing a file does not lock the app" is
+  covered only by Vitest. Nothing in Phase 3 opens a picker yet; Phase 4's manual test covers it.
+- No real phone (ARM64) run; Argon2 on a phone may be slower or faster than on the emulator.
+- `bun run a11y:check` (waits for Phase 9) and `bun run smoke:native` (Linux; dropped with the
+  Android-only scope).
+- Restore from a backup in the wizard is shown but disabled until Phase 4.
+- Rust does not push a lock event to the UI. The UI learns of a lock from a `Locked` error or
+  by re-reading the status when the app returns to the foreground, which covers both the idle
+  and background cases tested above.
+
+## Phase 4 — Portable backup and restore
 **Work:**
 - `.cunevabak` export: `VACUUM INTO`, integrity check, SHA-256, manifest, ZIP.
 - Restore pipeline: stage → validate → safety backup → atomic swap → migrate → roll back on failure.
-- Desktop: native dialogs. Android: SAF `content://` open and save.
-- Automatic rotating backups on desktop (daily, keep 30, plus safety backups).
+- Open and save through the Storage Access Framework (`content://`).
+- Automatic daily backups in app-private storage, keeping 7, plus safety backups, and a reminder
+  to export a copy (D8).
 - **Fresh-install restore** forces a new admin password. Restore on an existing install requires
   the current password.
 - Backup history UI. A warning that backups are not encrypted.
@@ -148,18 +189,19 @@ works.
   SQLite file, a newer schema, and a truncated file.
 - A restore that fails partway leaves the original data intact.
 - Fresh-install restore sets the new password and rejects the old one.
-- **Golden fixture:** a `.cunevabak` made in the Linux container is committed and restored in tests.
-- Manual: export on the Android emulator → restore in the Linux build, and the reverse, with
-  matching counts and balances.
+- **Golden fixture:** a `.cunevabak` made in the Linux test container is committed and restored in
+  tests.
+- Manual: export on the emulator → clear the app's data → restore with a new password, with
+  matching counts and balances; and the golden fixture restored on the emulator.
 
 ## Phase 5 — Accounts, transactions, categories, import
 **Work:**
 - Accounts: list, detail, archive, net worth.
-- Transaction register: virtualized table on desktop and a card list on mobile; transfers;
-  splits; cleared and reconciled; search and filters; bulk edit.
+- Transaction register: a virtualized card list (two columns on tablets); transfers; splits;
+  cleared and reconciled; search and filters; bulk edit.
 - Day, week and month views.
-- Desktop: keyboard-first inline entry and command-palette actions.
-- Android: quick-add button with an amount pad. Choosing a payee fills in its usual category.
+- Quick-add button with an amount pad. Choosing a payee fills in its usual category.
+  (No keyboard-first register or command palette in v1.0, D9.)
 - Ledger-integrity triggers: split sums, transfer pairs.
 - Category, payee and tag management, including payee merge.
 - Import: CSV (mapping saved per account), OFX/QFX and QIF. Date and number formats, preview,
@@ -168,7 +210,7 @@ works.
 
 **Gate:**
 - Component and Rust tests pass.
-- 10,000 transactions stay responsive (measured).
+- 10,000 transactions stay responsive on the emulator (measured).
 - Import fixtures for CSV, OFX and QIF give exact counts and amounts.
 - The triggers reject bad splits and bad transfers.
 - Exported XLSX and JSON files read back correctly.
@@ -205,25 +247,25 @@ mobile. Currency tests cover the cases below.
 - A rate change affects only later dates.
 - A transfer between currencies balances on both sides.
 
-## Phase 8 — Packaging and cross-device verification (all in Docker)
+## Phase 8 — Android packaging and device verification (all in Docker)
 **Work:**
-- Bundle config for Windows (NSIS, cross-compiled in the `windows-cross` service), Linux
-  (AppImage, deb, rpm) and Android (APK and AAB). Drop the macOS targets.
-- A `scripts/docker.ps1 -Windows` switch, plus a `bun run build:all` helper that builds all three
-  in Docker.
-- Android manifest edits: `allowBackup=false`; no `INTERNET` permission in release if spike (d)
-  passed.
-- Signing: Android keystore from a git-ignored file or environment variables. Windows code signing
-  is optional; unsigned builds are named `_unsigned`.
-- The starter's GitHub Actions workflows stay in the repo, trimmed to Linux, Android and Windows,
-  but are not run until you create a repo and approve a push.
+- Bundle config for Android only (APK and AAB). Remove the desktop parts inherited from the
+  starter: the system tray and its commands, `capabilities/desktop.json`, the `windows-cross`
+  Dockerfile and Compose service, desktop bundle targets in `tauri.conf.json`, Linux and Windows
+  names in the bundle and release scripts, and the desktop WebDriver smoke and a11y harness
+  (replaced by runs on the emulator).
+- A `bun run build:android` helper that builds in Docker.
+- Android manifest edits: `allowBackup=false`; no `INTERNET` permission in release (spike (d));
+  remove `ACCESS_LOCAL_NETWORK`.
+- Signing: Android keystore from a git-ignored file or environment variables.
+- The starter's GitHub Actions workflows stay in the repo, trimmed to checks and Android, but are
+  not run until you create a repo and approve a push.
 
 **Gate:**
-- Linux, Android and Windows builds come out of Docker with correct names and checksums.
-- Linux: tests run in the container.
+- Android APK and AAB come out of Docker with correct names and checksums.
+- Checks and tests run in the Linux container.
 - Android: the emulator runs in the `android-emulator` container.
-- Windows: the `setup.exe` is installed on this PC or in Windows Sandbox, with your OK.
-- The cross-device restore matrix (Windows ↔ Linux ↔ Android) is recorded with evidence.
+- The restore matrix (emulator ↔ phone, golden fixture → Android) is recorded with evidence.
 - Anything not verified is listed.
 
 ## Phase 9 — Quality, docs and release 1.0.0
@@ -239,18 +281,19 @@ for `APPROVE PR`.
 | Milestone | After phase | Outcome |
 |---|---|---|
 | M1 Foundation | 2 | App shell and data layer |
-| M2 Portable and secure | 4 | Lock, setup, cross-platform backup and restore working |
+| M2 Portable and secure | 4 | Lock, setup, backup and restore between Android devices working |
 | M3 Usable tracker | 6 | Day-to-day expense tracking with import, rules and schedules |
 | M4 Budgeting | 7 | Budgets and reports |
-| M5 Release | 9 | Signed builds for Windows, Linux and Android |
+| M5 Release | 9 | Signed Android build (APK and AAB) |
 
 ## Risks
 
 | Risk | Mitigation |
 |---|---|
-| Android `content://` read and write through the Tauri plugins behaves differently from desktop paths | Spike (a) in Phase 0. Fallback: a small Rust command using the plugin's file handle. |
-| Windows cross-compile from Linux is less proven than a native build, and has no MSI | Spike (f) in Phase 0; MinGW fallback; NSIS only. The app is tested by installing the produced setup.exe on Windows. |
-| `cargo-xwin` downloads the Microsoft SDK under Microsoft's license | Stated in D6; you accept it by approving. MinGW avoids it. |
+| Android `content://` read and write through the Tauri plugins behaves differently from plain paths | Spike (a) in Phase 0 passed. Fallback: a small Rust command using the plugin's file handle. |
+| Opening a system file picker sends the app to the background and could trigger the background lock | The lock is paused while a picker is open, and the 30 s grace period covers the rest (Phase 3). |
+| Automatic backups live in app-private storage and are deleted on uninstall | The UI reminds the user to export a copy to a location they pick (D8). |
+| Argon2 parameters were timed only on x86_64 | Timed again on the emulator in Phase 3, and on a real ARM phone in Phase 8. The parameters are stored with the hash, so they can be lowered without locking anyone out. |
 | The Android emulator in Docker needs `/dev/kvm` (WSL 2) | Checked in Phase 0. If it is missing, test on a phone over USB is not possible from Docker; sideload the APK by hand instead. |
 | The app lock is not encryption | Documented in the UI and README. Optional encrypted backups after v1.0 (D5). |
 | A backup with a newer schema restored into an older app | Refused with a clear message. Migrations only move forward. |

@@ -29,6 +29,17 @@ tauri-plugin-notification = "2.8.1"
 tauri-plugin-os = "2.4.0"
 tauri-plugin-persisted-scope = "2.4.3"
 uuid = { version = "1.29.3", features = ["v7"] }
+# Admin password verifier (Argon2id, PHC strings); getrandom supplies the salt.
+argon2 = { version = "0.5.3", default-features = false, features = ["alloc", "password-hash"] }
+getrandom = "0.3.4"
 
 [dev-dependencies]
 tempfile = "3.27.0"
+
+# Argon2 is far too slow unoptimised; debug builds (including the emulator APK) optimise it
+# so unlocking takes about as long as in a release build.
+[profile.dev.package.argon2]
+opt-level = 3
+
+[profile.dev.package.blake2]
+opt-level = 3

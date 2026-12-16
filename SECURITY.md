@@ -19,8 +19,8 @@ Report them privately through GitHub's private vulnerability reporting:
 
 1. Open the repository's **Security** tab.
 2. Select **Report a vulnerability**.
-3. Describe the issue, the affected version and platform (Windows, macOS, Linux or Android), the
-   steps to reproduce it and the impact you expect.
+3. Describe the issue, the affected version, the Android version and device, the steps to
+   reproduce it and the impact you expect.
 
 Direct link: <https://github.com/vanam-san/cuneva/security/advisories/new>
 
@@ -43,7 +43,8 @@ When you build on this template, keep these properties in mind:
 - **SQLite uses parameterized queries.** Never build SQL from user input by string concatenation.
 - **User-supplied Markdown and HTML are sanitised** before rendering. Keep it that way if you
   change the editors.
-- **The authentication pages are demonstrations only.** Nothing is verified or stored securely.
-  Do not use them as a production identity system.
+- **The admin password is an app lock, not encryption.** It is verified with Argon2id against a
+  hash in `access.json`, which never goes into the data file or a backup. Anyone who has the data
+  file or a `.cunevabak` backup can read it.
 - **No secrets belong in the repository.** Signing keys and credentials must come from CI secrets
   or local files that `.gitignore` excludes.

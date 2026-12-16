@@ -1,6 +1,7 @@
 import type { App } from 'vue'
 import type { Router } from 'vue-router'
 import { toast } from 'vue-sonner'
+import { isLockedError } from '@/services/access'
 import { errorMessage } from '@/services/db'
 import { log } from '@/services/native'
 
@@ -52,9 +53,23 @@ export function isRenderError(info: string): boolean {
 }
 
 let lastToast = { message: '', at: 0 }
+let onLockedError: (() => void) | null = null
+
+/**
+ * Called instead of a toast when a command is refused because the app is locked (for example
+ * after Rust's own idle lock): the app moves to the unlock screen, which is the message.
+ */
+export function setLockedErrorHandler(handler: (() => void) | null): void {
+  onLockedError = handler
+}
 
 /** Log an error and show it as a toast (identical toasts within 2 s are merged). */
 export function reportError(e: unknown, context: string): void {
+  if (onLockedError && isLockedError(e)) {
+    void log('info', `${context}: the app is locked`)
+    onLockedError()
+    return
+  }
   const message = errorMessage(e)
   const stack = e instanceof Error && e.stack ? `\n${e.stack}` : ''
   void log('error', `${context}: ${message}${stack}`)

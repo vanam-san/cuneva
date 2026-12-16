@@ -48,14 +48,16 @@ When documents conflict, the mandatory Bun rules below win; report any unresolve
 
 ## Architecture
 
-- One shared Vue 3 + TypeScript (strict) frontend for desktop and Android, with adaptive
-  `DesktopLayout` / `MobileLayout`. Do not create separate frontend projects.
+- **Cuneva targets Android only** (phones and tablets; PROJECT_SHEET D10). One Vue 3 +
+  TypeScript (strict) frontend; `MobileLayout` for phones and the wider layout for tablets. Do not
+  create separate frontend projects. The desktop parts inherited from the starter (tray, desktop
+  capability, Windows and Linux build setup) are removed in Phase 8; do not build on them.
 - Reusable UI lives in `src/components` (shadcn-vue primitives in `src/components/ui`, added with
   the shadcn-vue CLI). Pages in `src/pages`, state in Pinia stores, routes in `src/router`.
 - Native work belongs in Rust (`src-tauri/src/commands`, `database`, `services`, `models`).
   Keep frontend and backend responsibilities separate.
-- Tauri capabilities follow least privilege. Desktop-only features must be gated so they never
-  crash on Android, and must still degrade gracefully in a plain browser preview.
+- Tauri capabilities follow least privilege. Native features must still degrade gracefully in a
+  plain browser preview.
 - SQLite access uses migrations and parameterized queries only. Core features work offline.
 - Demo-only features (authentication, chat, simulated integrations) must be clearly labelled.
 
@@ -119,10 +121,9 @@ owner before starting the next phase.
   release:check` still refuses one that is too small. Never silently overwrite, move or delete an
   existing release or tag.
 - Every distributed artifact includes the version and real architecture in its filename, for
-  example `Cuneva_1.0.0_x64-setup.exe`, `Cuneva_1.0.0_amd64.AppImage`
-  or `Cuneva_1.0.0_arm64-v8a.apk` (underscores, no spaces; `bun run bundles:collect`
-  produces them). Never publish generic names such as
-  `setup.exe` or `app.apk`.
+  example `Cuneva_1.0.0_arm64-v8a.apk` or `Cuneva_1.0.0_arm64-v8a.aab` (underscores, no
+  spaces; `bun run bundles:collect` produces them). Never publish generic names such as
+  `app.apk`.
 - Release gates: the tag matches `VERSION`; the bump covers the commits since the last tag; all
   version files agree; only real build outputs are
   collected; SHA256 checksums and the JSON release manifest are computed from those outputs; a

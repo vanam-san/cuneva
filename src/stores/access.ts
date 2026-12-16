@@ -1,14 +1,17 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import { isTauri } from '@/composables/usePlatform'
+import { accessApi, DEFAULT_AUTO_LOCK, type AccessDetails, type AutoLock } from '@/services/access'
 
 /**
- * State of the admin app lock (PROJECT_SHEET §4, Phase 3).
+ * State of the admin app lock (PROJECT_SHEET §4, Phase 3). Rust holds the real lock; this store
+ * mirrors it for routing and the lock screens.
  *
  * - `needs-setup`: no admin password yet; only the setup wizard is reachable.
  * - `locked`: an admin password exists and the app is locked; only the unlock screen is reachable.
  * - `unlocked`: the app is open; the setup and unlock screens send you to the dashboard.
- * - `inactive`: this build has no access backend yet (Phase 1–2) or runs as a browser
- *   preview; nothing is gated and every screen, including setup and unlock, can be opened.
+ * - `inactive`: a plain browser preview, which has no lock; nothing is gated and every screen,
+ *   including setup and unlock, can be opened (with a notice).
  */
 export type AccessStatus = 'needs-setup' | 'locked' | 'unlocked' | 'inactive'
 
@@ -33,7 +36,69 @@ export function accessRedirect(status: AccessStatus, path: string): string | nul
 }
 
 export const useAccessStore = defineStore('access', () => {
-  // The Rust access module (Argon2id verifier, lock state) arrives in Phase 3.
   const status = ref<AccessStatus>('inactive')
-  return { status }
+  const details = ref<AccessDetails | null>(null)
+  const lockListeners = new Set<() => void>()
+
+  const autoLock = computed<AutoLock>(() => details.value?.autoLock ?? DEFAULT_AUTO_LOCK)
+  const retryAfterSeconds = computed(() => details.value?.retryAfterSeconds ?? 0)
+
+  function apply(next: AccessDetails) {
+    const was = status.value
+    details.value = next
+    status.value = next.state
+    // Data held in the UI must not outlive the lock (PROJECT_SHEET §6).
+    if (was === 'unlocked' && next.state !== 'unlocked') {
+      for (const listener of lockListeners) listener()
+    }
+  }
+
+  /** Read the lock state from Rust before the first navigation. Fails closed: an error stops startup. */
+  async function init() {
+    if (!isTauri()) {
+      status.value = 'inactive'
+      return
+    }
+    apply(await accessApi.status())
+  }
+
+  async function refresh() {
+    if (status.value === 'inactive') return
+    apply(await accessApi.status())
+  }
+
+  /** Run an access call, then re-read the status if it failed (failed tries, retry wait). */
+  async function call(run: () => Promise<AccessDetails>) {
+    try {
+      apply(await run())
+    } catch (e) {
+      await refresh().catch(() => undefined)
+      throw e
+    }
+  }
+
+  const setup = (password: string, baseCurrency: string) => call(() => accessApi.setup(password, baseCurrency))
+  const unlock = (password: string) => call(() => accessApi.unlock(password))
+  const changePassword = (current: string, next: string) => call(() => accessApi.changePassword(current, next))
+  const setAutoLock = (value: AutoLock) => call(() => accessApi.setAutoLock(value))
+
+  async function lock() {
+    if (status.value !== 'unlocked') return
+    await call(() => accessApi.lock())
+  }
+
+  /** A command was refused with `Locked` (for example after Rust's own idle lock). */
+  function markLocked() {
+    if (status.value !== 'unlocked' || !details.value) return
+    apply({ ...details.value, state: 'locked' })
+    void refresh().catch(() => undefined)
+  }
+
+  /** Run `listener` whenever the app locks; returns a function that removes it. */
+  function onLock(listener: () => void): () => void {
+    lockListeners.add(listener)
+    return () => lockListeners.delete(listener)
+  }
+
+  return { status, details, autoLock, retryAfterSeconds, init, refresh, setup, unlock, lock, changePassword, setAutoLock, markLocked, onLock }
 })

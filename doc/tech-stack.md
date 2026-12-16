@@ -6,6 +6,9 @@ Sources: `package.json`, `bun.lock`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lo
 `.bun-version`, `.github/workflows/*.yml`. Versions are those resolved in the lockfiles
 unless stated otherwise.
 
+Cuneva ships for Android only (2026-12-16). The Windows cross-compile toolchain and the desktop
+CI runners below stay in the tree until Phase 8 removes them; they are not part of the product.
+
 ## Toolchain
 
 | Tool | Version | Source / pinning |
@@ -67,7 +70,7 @@ Produces only the NSIS installer; WiX (MSI) needs Windows.
 | vue-sonner | 2.1.0 | Toasts |
 | echarts | 6.1.0 | Charts (modules registered in `src/lib/echarts.ts`); kept for the Phase 7 reports, no page uses it yet |
 | vue-echarts | 8.4.0 | Vue wrapper for ECharts |
-| vee-validate, @vee-validate/zod | 4.15.1 | Form state and validation; kept for the Phase 3 setup wizard |
+| vee-validate, @vee-validate/zod | 4.15.1 | Form state and validation. Not used by the Phase 3 forms, which share their password rules with Rust (`services/access.ts`); still unused by any page |
 | zod | 3.25.76 | Schemas. Held on v3 because `@vee-validate/zod` peers on `zod ^3.24` |
 | @tanstack/vue-table | 8.21.3 | Data table, kept for the Phase 5 register. Pinned `~8.21`: v9 replaced the API and shadcn-vue examples target v8 |
 | @internationalized/date | 3.12.4 | Date values for reka-ui calendars |
@@ -114,9 +117,11 @@ Produces only the NSIS installer; WiX (MSI) needs Windows.
 | serde_json | 1.0.157 | JSON |
 | log | 0.4.35 | Logging facade |
 | uuid | 1.29.3 | UUIDv7 row IDs (feature `v7`); already in the lock as a Tauri dependency, so no new package |
+| argon2 | 0.5.3 | Admin password verifier (Argon2id, PHC strings); `default-features = false`, features `alloc`, `password-hash`. Brings password-hash 0.5.0, blake2 0.10.6, base64ct 1.8.3, subtle 2.6.1, rand_core 0.6.4 and their digest crates. Optimised (`opt-level = 3`) in debug builds too, with blake2 |
+| getrandom | 0.3.4 | Random salt for the verifier; already in the lock through other crates |
 | tempfile (dev) | 3.27.0 | Temporary directories in Rust tests |
 
-`Cargo.lock` holds 453 packages in total, including transitive dependencies (e.g. wry 0.58.2,
+`Cargo.lock` holds 464 packages in total (453 before Phase 3; argon2 added 11), including transitive dependencies (e.g. wry 0.58.2,
 tao 0.38.0). Crate resolution respects `rust-version = "1.92"`; the npm plugin packages are kept
 on the same major.minor as their crates, which the Tauri CLI checks.
 

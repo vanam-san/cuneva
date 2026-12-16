@@ -54,7 +54,7 @@ export const NAV_GROUPS: NavGroup[] = [
         mobilePrimary: true,
         description: 'Every expense, income and transfer, with splits, search and filters.',
         features: [
-          'Keyboard-first register on desktop, quick-add on Android',
+          'Quick-add with a large amount pad',
           'Transfers between accounts and split transactions',
           'Cleared and reconciled states',
           'Search and filters by date, account, category, payee, tag and amount',
@@ -149,8 +149,8 @@ export const NAV_GROUPS: NavGroup[] = [
         path: '/backup',
         icon: DatabaseBackupIcon,
         phase: 4,
-        description: 'One portable backup file that restores on Windows, Linux and Android.',
-        features: ['Export a .cunevabak file', 'Restore from a backup', 'Automatic daily backups on desktop', 'Safety backup before every restore'],
+        description: 'One portable backup file that restores on any Android device.',
+        features: ['Export a .cunevabak file', 'Restore from a backup', 'Automatic daily backups on this device', 'Safety backup before every restore'],
       },
       {
         id: 'settings',

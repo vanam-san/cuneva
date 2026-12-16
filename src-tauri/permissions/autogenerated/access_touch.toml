@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-access-touch"
+description = "Enables the access_touch command without any pre-configured scope."
+commands.allow = ["access_touch"]
+
+[[permission]]
+identifier = "deny-access-touch"
+description = "Denies the access_touch command without any pre-configured scope."
+commands.deny = ["access_touch"]

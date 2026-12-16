@@ -29,8 +29,8 @@ You can work in one of two ways:
   Build the toolchain image once with `./scripts/docker.ps1 -Build`, then run
   `./scripts/docker.ps1 bun install`.
 - **Native host:** Bun (see `.bun-version`), Rust (see `rust-version` in `src-tauri/Cargo.toml`) and
-  the [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS. You need this
-  to open a native window on Windows or macOS.
+  the [Tauri 2 Android prerequisites](https://v2.tauri.app/start/prerequisites/) (JDK, Android
+  SDK and NDK). The Docker route needs none of these.
 
 See the [development guide](doc/development.md#commands) for the full command table.
 
@@ -100,13 +100,15 @@ breaking changes with `!` or a `BREAKING CHANGE:` footer. Pull request titles us
   PR whose bump is smaller than its commits need.
 - **Releases:** a maintainer opens a release PR (`bun run version:auto`, title
   `chore(release): vX.Y.Z`). Merging it tags the merge commit `vX.Y.Z` automatically
-  (`release-tag.yml`), and the release workflow builds every platform and creates a draft GitHub
+  (`release-tag.yml`), and the release workflow builds the Android app and creates a draft GitHub
   release for a maintainer to publish; see the [development guide](doc/development.md#releases).
   Do not push release tags by hand. Never reuse or overwrite a released version.
 - **CI:** `.github/workflows/ci.yml` runs on every pull request. Workflows use Bun only (no
   Node, npm or other package-manager setup), and actions are pinned to commit SHAs.
-- **Platforms:** the frontend is shared by desktop and Android. Gate desktop-only features so they
-  never crash on Android, and keep layouts free of horizontal overflow at 375 px.
+- **Platforms:** Cuneva targets Android only (phones and tablets). Keep layouts free of
+  horizontal overflow at 375 px, and make sure native features degrade gracefully in the browser
+  preview. The desktop parts left over from the starter are removed in Phase 8; do not build on
+  them.
 - **Native code:** native work belongs in Rust commands under `src-tauri/src/`. Grant only the
   capabilities a feature needs in `src-tauri/capabilities/`.
 - **Data:** use migrations and parameterized queries for SQLite. Core features must work offline.
@@ -124,8 +126,9 @@ breaking changes with `!` or a `BREAKING CHANGE:` footer. Pull request titles us
 
 ### Accessibility checks
 
-The automated scan runs axe-core (WCAG 2.1 A and AA) inside the real Linux app, on every route,
-at 1440 px and 375 px, in light and dark mode. It needs the Docker toolchain:
+The automated scan runs axe-core (WCAG 2.1 A and AA) on every route, at 1440 px and 375 px, in
+light and dark mode. It still uses the Linux webview harness inherited from the starter, which
+Phase 8 replaces with a run on the Android emulator. It needs the Docker toolchain:
 
 ```bash
 docker compose run --rm dev bun run a11y:check            # builds the debug app first
@@ -143,8 +146,7 @@ An automated scan finds only part of all problems. For a change to UI, also chec
    and the focus ring is visible. The first Tab shows "Skip to content".
 2. **Overlays:** dialogs, drawers, menus and the command palette trap focus, close with Escape,
    and return focus to the control that opened them.
-3. **Names and states:** a screen reader (NVDA or Narrator on Windows, VoiceOver on macOS,
-   Orca on Linux, TalkBack on Android) announces each control's name, role and state, and
+3. **Names and states:** TalkBack announces each control's name, role and state, and
    status messages (toasts, form errors) are announced.
 4. **Zoom and size:** at 200 % zoom and at 375 px wide there is no horizontal scrolling and no
    clipped content.
@@ -158,7 +160,7 @@ An automated scan finds only part of all problems. For a change to UI, also chec
 2. Create the page component under `src/pages/<section>/` and map it in `src/router/pages.ts`.
 3. Give it loading, error and empty states.
 4. Add tests (route loads, key interactions) under `src/__tests__/`.
-5. Check it at desktop width and at 375 px.
+5. Check it at 375 px and at tablet width.
 
 ## Pull request review
 

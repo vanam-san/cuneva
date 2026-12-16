@@ -21,18 +21,17 @@ body:
     attributes:
       label: Platform
       options:
-        - Windows
-        - macOS
-        - Linux
-        - Android
+        - Android phone
+        - Android tablet
+        - Android emulator
         - Browser preview (bun run dev)
     validations:
       required: true
   - type: input
     id: environment
     attributes:
-      label: OS version and architecture
-      placeholder: "Windows 11 x64, macOS 15 arm64, Ubuntu 24.04 amd64, Android 15 arm64…"
+      label: Android version, device and architecture
+      placeholder: "Android 15, Pixel 8, arm64…"
     validations:
       required: true
   - type: dropdown

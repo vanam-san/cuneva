@@ -3,6 +3,14 @@
 /// capability grants it (see `capabilities/*.json`).
 const COMMANDS: &[&str] = &[
     "app_info",
+    "access_status",
+    "access_setup_options",
+    "access_setup",
+    "access_unlock",
+    "access_lock",
+    "access_touch",
+    "access_change_password",
+    "access_set_auto_lock",
     "kv_load",
     "kv_set",
     "kv_remove",

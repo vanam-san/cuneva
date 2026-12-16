@@ -79,9 +79,32 @@ export function baseName(path: string): string {
   return path.split(/[\\/]/).filter(Boolean).pop() ?? path
 }
 
+// ------------------------------------------------------- system dialogs
+
+let openSystemDialogs = 0
+
+/**
+ * True while a system file picker is open. On Android the picker is another activity, so the
+ * app goes to the background; the background auto-lock checks this so it does not lock the
+ * app halfway through choosing a file.
+ */
+export function isSystemDialogOpen(): boolean {
+  return openSystemDialogs > 0
+}
+
+/** Run `show` (a system dialog) with the background lock paused. */
+export async function withSystemDialog<T>(show: () => Promise<T>): Promise<T> {
+  openSystemDialogs++
+  try {
+    return await show()
+  } finally {
+    openSystemDialogs--
+  }
+}
+
 export async function pickFile(filters?: DialogFilter[]): Promise<PickedFile | null> {
   assertSupported('File dialogs', 'all')
-  const path = await open({ multiple: false, directory: false, filters })
+  const path = await withSystemDialog(() => open({ multiple: false, directory: false, filters }))
   return typeof path === 'string' ? { path, name: baseName(path) } : null
 }
 
@@ -108,7 +131,7 @@ export async function readText(path: string): Promise<string> {
  */
 export async function saveAs(defaultName: string, data: Uint8Array | string, filters?: DialogFilter[]): Promise<string | null> {
   assertSupported('Save dialog', 'all')
-  const path = await save({ defaultPath: defaultName, filters })
+  const path = await withSystemDialog(() => save({ defaultPath: defaultName, filters }))
   if (!path) return null
   if (typeof data === 'string') await writeTextFile(path, data)
   else await writeFile(path, data)

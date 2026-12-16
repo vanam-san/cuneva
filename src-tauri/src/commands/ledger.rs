@@ -1,10 +1,11 @@
 //! Ledger commands: the data file, currencies and rates, accounts, categories, payees, tags,
 //! transactions and balances. Every command runs off the main thread (`async`) and returns
-//! typed data; none accepts SQL. Phase 3 adds the `Locked` check to each of them.
+//! typed data; none accepts SQL. Each reaches the data through `Vault::conn`, which refuses
+//! with `Locked` until the app is unlocked.
 
 use tauri::State;
 
-use crate::database::Database;
+use crate::access::Vault;
 use crate::database::repo::{
     accounts, balances, categories, currencies, meta, payees, tags, transactions,
 };
@@ -15,7 +16,7 @@ use crate::models::{
     PayeeInput, Tag, TagInput, Transaction, TransactionFilter, TransactionInput, TransferInput,
 };
 
-type Db<'a> = State<'a, Database>;
+type Db<'a> = State<'a, Vault>;
 
 // ------------------------------------------------------------------------- data file
 

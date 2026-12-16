@@ -3,12 +3,12 @@
 
 use tauri::State;
 
-use crate::database::Database;
+use crate::access::Vault;
 use crate::database::repo::{budget, rules, schedules};
 use crate::error::AppResult;
 use crate::models::{BudgetEntry, Rule, RuleInput, Schedule, ScheduleInput};
 
-type Db<'a> = State<'a, Database>;
+type Db<'a> = State<'a, Vault>;
 
 #[tauri::command(async)]
 pub fn budget_month(db: Db<'_>, month: String) -> AppResult<Vec<BudgetEntry>> {

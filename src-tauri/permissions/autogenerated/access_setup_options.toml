@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-access-setup-options"
+description = "Enables the access_setup_options command without any pre-configured scope."
+commands.allow = ["access_setup_options"]
+
+[[permission]]
+identifier = "deny-access-setup-options"
+description = "Denies the access_setup_options command without any pre-configured scope."
+commands.deny = ["access_setup_options"]

@@ -7,6 +7,7 @@ import ConfirmDialog from '@/components/shared/ConfirmDialog.vue'
 import LoadErrorState from '@/components/shared/LoadErrorState.vue'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { useAppLock } from '@/composables/useAppLock'
 import { useBackDismiss } from '@/composables/useBackDismiss'
 import { useAdaptiveLayout } from '@/composables/usePlatform'
 import { errorMessage } from '@/services/db'
@@ -19,6 +20,8 @@ const { layout } = useAdaptiveLayout()
 const route = useRoute()
 // Android back button: close overlays, then go back, then leave the app.
 useBackDismiss()
+// App lock: route to setup or unlock, idle lock, background lock.
+useAppLock()
 
 // If a layout chunk cannot be loaded: retry once, then reload once per version
 // (stale files after an update), then show a fallback with a Reload button.

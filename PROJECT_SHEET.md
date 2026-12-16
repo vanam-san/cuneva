@@ -1,6 +1,7 @@
-# Project sheet — Cuneva (local-only, Windows · Linux · Android)
+# Project sheet — Cuneva (local-only, Android)
 
-Status: **approved 2026-12-15; Phases 0–1 accepted, Phase 2 complete (2026-12-16), awaiting owner review.** Phases are in
+Status: **approved 2026-12-15; Phases 0–1 accepted, Phase 2 complete. Scope changed to Android only on 2026-12-16
+(D10); Phase 3 accepted 2026-12-16.** Phases are in
 [DEVELOPMENT_PHASES.md](DEVELOPMENT_PHASES.md). Agent rules: `AGENTS.md` (inherited from the
 starter) plus the global baseline <https://github.com/vanam-san/agents.md/blob/main/AGENTS.md>.
 
@@ -9,9 +10,9 @@ starter) plus the global baseline <https://github.com/vanam-san/agents.md/blob/m
 | Product | **Cuneva**: personal expense tracker and budget, local-only, no server, no account, no telemetry |
 | Identifiers | App ID `dev.vanam.cuneva`, crate `cuneva`, data file `cuneva.db`, backup extension `.cunevabak`, release prefix `Cuneva_` |
 | Base template | <https://github.com/vanam-san/tauri-vue-starter> (Tauri 2, Rust, Vue 3, TS, Tailwind 4, shadcn-vue, Bun) |
-| Platforms | Windows (x64), Linux (x64: AppImage, deb, rpm), Android (arm64-v8a; x86_64 debug for the emulator). macOS is out of scope. |
-| Storage | One SQLite file (rusqlite, `bundled`, so every platform runs the same SQLite version) |
-| Portability | A backup made on any platform restores on every other platform |
+| Platforms | **Android only** (arm64-v8a; x86_64 debug for the emulator), phones and tablets. Windows, Linux, macOS and iOS are out of scope (D10). |
+| Storage | One SQLite file (rusqlite, `bundled`, so every device runs the same SQLite version) |
+| Portability | A backup made on any Android device restores on any other, including a fresh install |
 | Access | One local **admin** password (Argon2id), app lock and auto-lock |
 | Inspiration | Actual Budget (envelope budget, schedules, rules, local-first), Sure (accounts, merchants, tags, CSV mapping, net worth), [fintrack](https://github.com/AshishKapoor/fintrack) (ledger integrity, day/week/month views, keyboard-first register, quick-add with autocomplete, budget and bill alerts, OFX/QIF import, XLSX/JSON export). Ideas only; no code is copied. |
 | Initial version | 0.1.0 (pre-release) → 1.0.0 at Phase 9 |
@@ -22,8 +23,8 @@ starter) plus the global baseline <https://github.com/vanam-san/agents.md/blob/m
 1. **Local only.** No network calls at runtime. CSP `connect-src` allows only IPC. The OSM map tiles
    and all remote demo content from the starter are removed. Exchange rates are entered by hand.
    Android Auto Backup (`allowBackup`) is off, so the OS does not copy the data to the cloud.
-2. **One portable file format.** A `.cunevabak` file made on Windows, Linux or Android opens on all
-   three. A desktop file loads on Android and an Android file loads on desktop.
+2. **One portable file format.** A `.cunevabak` file made on one Android device restores on any
+   other Android device, and on a fresh install of the app.
 3. **Password reset by restore.** A fresh install can restore an old backup and set a **new** admin
    password. The old password is never needed and is never inside the file.
 4. Money is stored as integer minor units (paise or cents), never as floats.
@@ -32,15 +33,15 @@ starter) plus the global baseline <https://github.com/vanam-san/agents.md/blob/m
 ## 2. Architecture
 
 ```
-Vue 3 UI (shared; DesktopLayout / MobileLayout)
+Vue 3 UI (MobileLayout; a wider layout for tablets)
    │  invoke()  (typed wrappers in src/services/*)
-Rust commands (src-tauri/src/commands/*)  ── gated by the AccessState (locked / unlocked)
+Rust commands (src-tauri/src/commands/*)  ── gated by the Vault (data + AccessState: locked / unlocked)
    │
 services/ (budget math, rules engine, schedules, CSV, backup)  ── pure, unit-tested
    │
 database/ (migrations, repos)  ──►  app_data_dir/cuneva.db   ← portable data
-access/   (admin verifier)     ──►  app_data_dir/access.json           ← device-local, never exported
-backups/  (auto-backups, desktop) ► app_data_dir/backups/*.cunevabak
+access/   (admin verifier, auto-lock settings) ──►  app_data_dir/access.json  ← device-local, never exported
+backups/  (automatic backups)  ──►  app_data_dir/backups/*.cunevabak  (app-private storage)
 ```
 
 - **Data and access are separate.** The SQLite file holds only financial data and preferences.
@@ -59,7 +60,7 @@ Timestamps are ISO-8601 UTC.
 | Table | Purpose |
 |---|---|
 | `meta` | `db_id` (UUID made when the file is created), `schema_version`, `created_at`, `created_on_platform` |
-| `settings` | Base currency, first day of the week or month, theme, auto-lock minutes, backup schedule |
+| `settings` | Base currency, first day of the week or month, theme, backup schedule. (Auto-lock settings are device-local, in `access.json`.) |
 | `accounts` | name, type (cash, checking, savings, credit_card, loan, investment, asset, other), currency, on_budget, opening balance, archived |
 | `category_groups`, `categories` | Expense and income groups (Actual style), hidden flag, sort order |
 | `payees` | Merchant or payee, default category |
@@ -87,10 +88,10 @@ This covers a malformed restored file as well as bugs.
 | Area | Requirement |
 |---|---|
 | First run | Choose **Create new** or **Restore from backup**, then set the admin password. Restore also sets a new password. |
-| Lock | Unlock screen; manual lock; auto-lock after N minutes idle; on Android, lock when the app goes to the background (optional); slower retries after repeated failures. |
+| Lock | Unlock screen; manual lock; auto-lock after N minutes idle (default 5); lock when the app goes to the background (on by default, after a 30 s grace period, paused while a system file picker is open; can be switched off); slower retries after repeated failures. |
 | Accounts | CRUD, archive, balances per account and in total, net worth (assets minus liabilities), off-budget accounts |
 | Transactions | CRUD, transfers between accounts, splits, cleared and reconciled state, search, filters (date, account, category, payee, tag, amount), bulk edit and delete. **Day, week and month views.** |
-| Fast entry | Desktop: keyboard-first inline register (Tab and Enter, no mouse needed) and command palette (Ctrl+K: "add expense", "go to budget"). Android: a floating **quick-add** button with a large amount pad. **Choosing a payee fills in its usual category.** |
+| Fast entry | A floating **quick-add** button with a large amount pad, on phones and tablets. **Choosing a payee fills in its usual category.** (The keyboard-first register and command palette are not in v1.0, D9.) |
 | Alerts (local) | Local OS notifications, never email or webhooks: a category reaching 80% or 100% of its budget, a bill due in N days, an overdue scheduled item. Each can be switched off. |
 | Categories, payees, tags | CRUD, merge payees, hide categories |
 | Budget | Monthly envelope budget: assigned, activity, available, "To budget". Rollover on or off per category. Copy last month. Overspending warnings. |
@@ -103,7 +104,7 @@ This covers a malformed restored file as well as bugs.
 | Foreign-currency entry | **Per transaction:** pick a currency, enter the amount and the exchange rate. The app shows the converted INR (or account-currency) amount and saves both. Example: $50 at 83.20 = ₹4,160.00. The rate defaults to the latest one saved for that currency and can be edited. |
 | Foreign-currency accounts | An account can hold another currency, such as a USD wallet. Transfers between currencies ask for the rate or for both amounts. |
 | Exchange rates | Rates are entered by hand in Settings → Currencies, with a date history. Reports and net worth convert to INR with the rate in effect on each date. No online rate lookup, because the app is local-only. |
-| Backup and restore | Manual export to a chosen location (desktop and Android). Automatic rotating backups on desktop (daily, keep 30). Safety backup before every restore and migration. |
+| Backup and restore | Manual export to a location the user picks (Storage Access Framework). Automatic daily backups in app-private storage, keeping 7, with a reminder to export, because uninstalling the app deletes them (D8). Safety backup before every restore and migration. |
 | Settings | General, appearance, currency, security (change admin password, auto-lock), data (backup, restore, wipe), about |
 
 **Out of scope for v1.0:**
@@ -114,7 +115,8 @@ This covers a malformed restored file as well as bugs.
 - online exchange rates
 - importing Actual Budget, YNAB or Firefly III files
 - receipt photos, investment price feeds
-- iOS, macOS
+- Windows, Linux, macOS and iOS (D10)
+- a keyboard-first register and command palette (D9)
 - encrypted backups (see the open decisions)
 - languages other than English
 
@@ -125,21 +127,22 @@ A ZIP file with two entries:
 ```
 manifest.json   { "format": "cuneva-backup", "format_version": 1,
                   "app_version": "0.1.0", "schema_version": 1, "db_id": "…",
-                  "created_at": "…", "platform": "android|windows|linux",
+                  "created_at": "…", "platform": "android",
                   "sha256": "<hash of data.sqlite>" }
 data.sqlite     a consistent snapshot made with VACUUM INTO (rollback-journal mode, no -wal file)
 ```
 
-Why it is portable: the SQLite file format is the same on every OS and CPU architecture, and every
-build bundles the same SQLite version. Paths, line endings and locale never enter the file.
+Why it is portable: the SQLite file format is the same on every CPU architecture, and every build
+bundles the same SQLite version. Paths, line endings and locale never enter the file. (The test
+suite also restores a golden backup made in the Linux test container, which proves the same.)
 
 **Export:** `VACUUM INTO` a temporary file, then `PRAGMA integrity_check` on the copy, the hash, the
-manifest and the ZIP. On desktop the file goes to a native save dialog. On Android it goes through
-the Storage Access Framework save dialog (a `content://` URI).
+manifest and the ZIP. The file goes through the Storage Access Framework save dialog (a
+`content://` URI).
 
 **Restore:**
 
-1. Read the file (desktop path or Android `content://` URI) into a staging folder.
+1. Read the file (a `content://` URI from the Storage Access Framework) into a staging folder.
 2. Validate: format name, `format_version`, SHA-256, `integrity_check`, the required tables, and
    `schema_version` ≤ the app's schema. A newer backup is refused with "Update the app first".
 3. Make a safety backup of the current data, if there is any.
@@ -157,8 +160,14 @@ the Storage Access Framework save dialog (a `content://` URI).
 - The admin password is an **app lock, not encryption**. Anyone who has the `.cunevabak` file or
   the raw `.db` file can read the data. This is the trade-off that lets a restore reset the
   password. The UI says so when it creates a backup.
-- Argon2id runs with parameters tuned to finish in about 0.5 s on a mid-range Android phone.
-  The verifier never leaves the device.
+- Argon2id runs with parameters tuned to finish in about 0.5 s on a mid-range Android phone
+  (64 MiB, 3 passes, 1 lane). The parameters are stored with the hash, so they can change later;
+  the hash is rebuilt with the current parameters at the next successful unlock. The verifier never
+  leaves the device.
+- `access.json` is always written to a temporary file and renamed into place, so an interrupted
+  password change leaves either the old or the new password working.
+- Deleting `access.json` brings back the setup wizard with the existing data. This is the same
+  trade-off as above: the lock protects the app, not the file.
 - Sensitive IPC commands return `Locked` until the app is unlocked. The frontend clears its stores
   when the app locks.
 - Tauri capabilities follow least privilege: the dialog, fs (app data plus files the user picks),
@@ -171,32 +180,27 @@ Visual Studio. Every check and build runs through `scripts/docker.ps1`.
 
 | Target | Docker service | Artifacts |
 |---|---|---|
-| Linux x64 | `dev` (starter image) | `Cuneva_<v>_amd64.AppImage`, `.deb`, `x86_64.rpm` |
 | Android arm64 | `android` (starter image) | `Cuneva_<v>_arm64-v8a.apk` and `.aab` (signed when a keystore is supplied) |
-| Android x86_64 debug | `android` and `android-emulator` | Emulator APK for testing restores across devices |
-| Windows x64 | **new `windows-cross` service**: dev image plus `nsis`, `lld`, `llvm`, `clang`, `cargo-xwin` and the `x86_64-pc-windows-msvc` Rust target | `Cuneva_<v>_x64-setup.exe` (NSIS, per-user install). **No MSI**: WiX does not run on Linux. |
+| Android x86_64 debug | `android` and `android-emulator` | Emulator APK for testing, including restores between devices |
+| Checks and tests | `dev` (Linux toolchain image) | None shipped. Lint, typecheck, Vitest, the web build and the Rust checks and tests run here. |
 
-- Windows build command (inside Docker):
-  `bun run tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis`.
-- `cargo-xwin` downloads Microsoft's MSVC CRT and Windows SDK headers into a Docker volume. That
-  download is under Microsoft's license, which you accept by building (see D6). Fallback: the
-  `x86_64-pc-windows-gnu` target with MinGW, if the MSVC path fails or you decline the license.
-- Docker on this PC runs Linux containers, so **the Windows app is built in Docker but must be run
-  on Windows itself**. The test is to install the produced `setup.exe` (per-user, no admin rights)
-  on this PC, or in Windows Sandbox. That installs only the app under test, not a toolchain, and
-  happens only with your OK.
-- GitHub Actions jobs (Linux, Android, and Windows on `windows-latest` for MSI and a native
-  check) are optional later. They need a GitHub repo and your OK to push.
+- The Rust core (database, money, access, backup) has no platform-specific code, so `cargo test`
+  in the Linux container exercises the same logic that runs on Android.
+- The desktop parts inherited from the starter (system tray, desktop capability, the
+  `windows-cross` service, Linux and Windows release jobs and bundle names) are removed in
+  Phase 8. Until then they stay in the tree but are not part of the product.
+- GitHub Actions jobs (checks and Android) are optional later. They need a GitHub repo and your
+  OK to push.
 
 ## 8. Definition of done (v1.0)
 
 - Every check in AGENTS.md passes: lint, typecheck, Vitest, build, `cargo fmt`, `cargo clippy -D warnings`, `cargo test`.
-- Round-trip tests across platforms pass:
-  - A backup made on Android (emulator) restores on Linux and Windows.
-  - A backup made on Linux and Windows restores on Android.
+- Round-trip tests pass:
+  - A backup made on a phone restores on the emulator, and the reverse.
+  - The golden backup made in the Linux test container restores on Android.
   - Balances, transaction counts and budget totals are identical after each restore.
-- Fresh-install restore with a new admin password works on all three platforms, and the old
-  password is rejected.
+- Fresh-install restore with a new admin password works on Android, and the old password is
+  rejected.
 - No outbound network requests while running. Checked with CSP, a capability review and a
   network log.
 - `doc/` (architecture, technical log, tech stack, releases) is refreshed. README and CHANGELOG
@@ -211,8 +215,12 @@ Visual Studio. Every check and build runs through `scripts/docker.ps1`.
 | D3 | Budget model | Envelope budget (Actual) with per-category rollover; no separate "simple limits" mode |
 | D4 | Users | One admin; no extra user profiles in v1.0 |
 | D5 | Backup encryption | Plain ZIP with a clear warning in v1.0; optional passphrase encryption (separate from the admin password) after v1.0 |
-| D6 | Toolchain | **Decided:** Docker only, no host installs. Windows NSIS is cross-compiled in Docker (Microsoft SDK license via `cargo-xwin`, MinGW fallback). Testing the Windows build means installing the app on this PC or in Windows Sandbox, with your OK each time. |
+| D6 | Toolchain | **Decided:** Docker only, no host installs. (The Windows cross-compile part is superseded by D10.) |
 | D7 | Repository | `git init` in `D:\GitHub Projects\expense-tracker`, starter history not kept (fresh first commit) |
+| D8 | Automatic backups | **Decided 2026-12-16:** daily, in app-private storage, keep 7, with a reminder to export a copy, because uninstalling the app deletes app-private storage |
+| D9 | Keyboard-first register and command palette | **Decided 2026-12-16:** not in v1.0. The wide layout stays for tablets; quick-add is the fast-entry path. |
+| D10 | Platforms | **Decided 2026-12-16:** Android only. Windows and Linux are dropped; their build setup is removed in Phase 8. |
+| D11 | App lock details (Phase 3) | **Decided 2026-12-16:** Argon2id 64 MiB / t=3 / p=1; auto-lock settings stored device-local in `access.json`; UI preferences (theme, language) stay readable while locked, all financial data is gated; auto-lock after 5 min idle; background lock on with a 30 s grace period. |
 
 
 ## 10. Name check: "Cuneva" (checked 2026-12-15, web search only; not legal advice)

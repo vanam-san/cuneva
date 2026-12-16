@@ -27,14 +27,12 @@ body:
   - type: dropdown
     id: platforms
     attributes:
-      label: Platforms affected
+      label: Devices affected
       multiple: true
       options:
         - All
-        - Windows
-        - macOS
-        - Linux
-        - Android
+        - Phones
+        - Tablets
   - type: input
     id: area
     attributes:

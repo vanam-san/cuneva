@@ -13,7 +13,18 @@ pub enum AppError {
     /// The database refused the change: a constraint, a reference still in use, or an
     /// unbalanced split or transfer.
     Conflict(String),
+    /// The app is locked (or not set up yet): unlock before reaching the data.
+    Locked,
+    /// The admin password did not match.
+    WrongPassword,
+    /// Too many wrong passwords: no password is checked for this many seconds.
+    RetryLater(u64),
 }
+
+/// Message prefixes the frontend recognises (`src/services/access.ts`). Keep them in sync.
+pub const LOCKED_PREFIX: &str = "locked:";
+pub const WRONG_PASSWORD_PREFIX: &str = "wrong password:";
+pub const RETRY_LATER_PREFIX: &str = "retry later:";
 
 pub type AppResult<T> = Result<T, AppError>;
 
@@ -26,6 +37,14 @@ impl std::fmt::Display for AppError {
             Self::Invalid(m) => write!(f, "invalid input: {m}"),
             Self::NotFound(m) => write!(f, "not found: {m}"),
             Self::Conflict(m) => write!(f, "not saved: {m}"),
+            Self::Locked => write!(f, "{LOCKED_PREFIX} unlock Cuneva to continue"),
+            Self::WrongPassword => {
+                write!(f, "{WRONG_PASSWORD_PREFIX} that is not the admin password")
+            }
+            Self::RetryLater(s) => write!(
+                f,
+                "{RETRY_LATER_PREFIX} too many wrong passwords; try again in {s} s"
+            ),
         }
     }
 }

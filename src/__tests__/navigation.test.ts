@@ -121,7 +121,7 @@ describe('access guard', () => {
     expect(accessRedirect(status, path)).toBe(expected)
   })
 
-  it('starts inactive until the Phase 3 access backend exists', () => {
+  it('starts inactive outside the app (the browser preview has no lock)', () => {
     expect(useAccessStore().status).toBe('inactive')
   })
 

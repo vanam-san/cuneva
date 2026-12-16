@@ -1,13 +1,16 @@
 # Architecture
 
-Generated from the repository structure at commit `57cd1f2` (Phase 1) plus the uncommitted Phase 2
-change (data core). Refresh when components or their relationships change.
+Generated from the repository structure at commit `8265b16` (Phase 2) plus the uncommitted Phase 3
+change (Android-only scope, admin access). Refresh when components or their relationships change.
+
+> **Android only (2026-12-16).** The tray, desktop capability, Windows cross-compile image and
+> desktop CI/release jobs below are inherited from the starter and are removed in Phase 8.
 
 ```mermaid
 flowchart TB
   subgraph Frontend["Vue 3 frontend (src/) — runs in the system WebView"]
-    main["main.ts<br/>await initStorage() → error handlers → Pinia + Router → mount<br/>startup failure → lib/startupError fallback screen"]
-    app["App.vue<br/>layout switch (async, with load-error fallback): Bare for setup/unlock,<br/>else Desktop or Mobile; Toaster, CommandPalette, ConfirmDialog"]
+    main["main.ts<br/>await initStorage() → error handlers → Pinia → await access.init()<br/>(fails closed) → Router → mount<br/>startup failure → lib/startupError fallback screen"]
+    app["App.vue<br/>layout switch (async, with load-error fallback): Bare for setup/unlock,<br/>else Desktop or Mobile; Toaster, CommandPalette, ConfirmDialog<br/>useAppLock(): redirect on lock · idle lock + touch · background lock"]
     subgraph Layouts["layouts/"]
       desktop["DesktopLayout<br/>SkipLink + SidebarProvider + AppSidebar + AppTopbar<br/>ErrorBoundary around the routed page"]
       mobile["MobileLayout<br/>SkipLink + MobileTopBar + MobileDrawer + MobileBottomNav (5 + More)<br/>ErrorBoundary around the routed page"]
@@ -16,25 +19,27 @@ flowchart TB
     chrome["components/layout/<br/>sidebar · topbar · breadcrumbs · theme · CommandPalette · Mobile*"]
     shared["components/ shared (PageHeader, PhaseNotice, ErrorBoundary…) · forms · charts (EChart)"]
     ui["components/ui/<br/>shadcn-vue (reka-ui) primitives"]
-    pages["pages/<br/>SectionPage (Coming in Phase N) · settings (General, Appearance, About)<br/>access/SetupPage · access/UnlockPage · NotFoundPage"]
+    pages["pages/<br/>SectionPage (Coming in Phase N) · settings (General, Appearance, Security, About)<br/>access/SetupPage (wizard) · access/UnlockPage (retry countdown) · NotFoundPage"]
     navcfg["config/navigation.ts<br/>Main: Dashboard · Transactions · Accounts · Budget · Reports<br/>More: Schedules · Rules · Categories · Payees · Import · Backup · Settings"]
     router["router/<br/>routes built from navigation + /setup, /unlock<br/>beforeEach: accessRedirect(status, path)"]
     lib["lib/<br/>export (CSV, native save) · format · echarts registry · cssColor · dates"]
-    stores["stores/<br/>appearance · settings · access (status: inactive until Phase 3) · ui"]
-    composables["composables/<br/>useNativeAction · useConfirm · useChartTheme · usePlatform<br/>useAppInfo · useBreadcrumbs · useActiveSection · useBackDismiss"]
+    stores["stores/<br/>appearance · settings · ui<br/>access: mirrors the Rust lock (needs-setup · locked · unlocked;<br/>inactive in a plain browser) · onLock listeners"]
+    composables["composables/<br/>useNativeAction · useConfirm · useChartTheme · usePlatform<br/>useAppInfo · useBreadcrumbs · useActiveSection · useBackDismiss · useAppLock"]
     subgraph Services["services/"]
       storage["storage.ts<br/>appStorage: in-memory cache, ordered write-back,<br/>one-time localStorage import of settings"]
       dbsvc["db.ts<br/>typed invoke() wrappers: kv_* (settings), tray_*"]
       ledgersvc["ledger/<br/>LedgerBackend interface (types.ts)<br/>tauri.ts: 48 typed invoke() wrappers<br/>preview.ts: localStorage stand-in, labelled preview data"]
       money["lib/money.ts<br/>minor units ↔ text, exact rates,<br/>BigInt half-even conversion"]
-      native["native.ts<br/>dialog · fs (picked files) · os · log wrappers + platform gating"]
-      errors["errors.ts<br/>global error handlers → log + toast<br/>chunk-load reload once per version"]
+      accesssvc["access.ts<br/>8 typed access_* wrappers · NFC password normalisation<br/>error prefixes (locked · wrong password · retry later)"]
+      native["native.ts<br/>dialog · fs (picked files) · os · log wrappers + platform gating<br/>withSystemDialog(): pauses the background lock"]
+      errors["errors.ts<br/>global error handlers → log + toast<br/>Locked error → unlock screen, no toast<br/>chunk-load reload once per version"]
     end
   end
 
   subgraph Backend["Tauri 2 / Rust backend (src-tauri/)"]
-    rlib["lib.rs<br/>Builder: plugins, invoke handler, setup<br/>(open DB, tray on desktop)"]
-    cmds["commands/<br/>app.rs: app_info<br/>db.rs: kv_load · kv_set · kv_remove (namespace: settings)<br/>ledger.rs: meta · currency · rate · account · category · payee · tag<br/>· transaction · transfer · balance (37 commands)<br/>planning.rs: budget · rule · schedule (11 commands)<br/>system.rs: tray_available · tray_menu_action (debug only)"]
+    rlib["lib.rs<br/>Builder: plugins, invoke handler, setup<br/>(open DB + Access → manage Vault, tray on desktop)"]
+    cmds["commands/<br/>app.rs: app_info<br/>access.rs: status · setup_options · setup · unlock · lock · touch<br/>· change_password · set_auto_lock (8 commands)<br/>db.rs: kv_load · kv_set · kv_remove (namespace: settings; prefs_conn, ungated)<br/>ledger.rs: meta · currency · rate · account · category · payee · tag<br/>· transaction · transfer · balance (37 commands, Vault::conn, gated)<br/>planning.rs: budget · rule · schedule (11 commands, gated)<br/>system.rs: tray_available · tray_menu_action (debug only)"]
+    accessmod["access/<br/>Vault = Database + Access; conn() → Locked unless unlocked<br/>Access: lock state, idle expiry, retry waits (30 s → 15 min)<br/>verifier.rs: Argon2id 64 MiB/t3/p1, PHC, rehash on unlock<br/>store.rs: access.json, tmp → fsync → rename"]
     dbmod["database/<br/>Database (Mutex&lt;Connection&gt;, WAL, foreign keys)<br/>open: move a pre-release file aside → migrate → first-run seed → ledger check<br/>migrations.rs (PRAGMA user_version)"]
     repo["database/repo/<br/>one module per entity; bound parameters only<br/>transactions.rs: in_group() opens, writes and closes<br/>a split or transfer as one checked group"]
     core["money.rs: Money (i64 minor units, ±2^53−1, checked)<br/>Rate (exact decimal) · convert (half-even)<br/>ids.rs: UUIDv7 · date and month checks<br/>models/ledger.rs: typed DTOs (camelCase)"]
@@ -48,6 +53,7 @@ flowchart TB
   end
 
   sqlite[("SQLite file<br/>$APPDATA/cuneva.db")]
+  accessfile[("access.json (device-local)<br/>verifier · failed tries · auto-lock<br/>never in the data file or a backup")]
   ls[("localStorage<br/>cuneva:appearance (pre-paint)<br/>browser preview: settings")]
   fsys[("File system<br/>user-picked paths only")]
 
@@ -65,7 +71,11 @@ flowchart TB
   storage -- "browser preview" --> ls
   stores -- "appearance" --> ls
   lib --> native
-  dbsvc -- "invoke (IPC)" --> rlib --> cmds --> dbmod --> sqlite
+  dbsvc -- "invoke (IPC)" --> rlib --> cmds --> accessmod --> dbmod --> sqlite
+  accessmod --> accessfile
+  stores --> accesssvc -- "invoke (IPC)" --> rlib
+  app --> stores
+  errors --> stores
   ledgersvc -- "invoke (IPC), Tauri" --> rlib
   ledgersvc -- "browser preview" --> ls
   ledgersvc --> money
@@ -141,9 +151,29 @@ flowchart TB
   - `needs-setup` sends everything to `/setup`;
   - `locked` sends everything to `/unlock`;
   - `unlocked` sends `/setup` and `/unlock` to the dashboard;
-  - `inactive` lets everything through.
+  - `inactive` lets everything through (a plain browser preview, which has no lock).
 
-  The status is `inactive` until the Rust access module arrives in Phase 3.
+  `main.ts` reads the state from Rust (`access_status`) before the router is installed; if that
+  fails, startup fails rather than opening unlocked. `useAppLock` (in `App.vue`) re-routes as soon
+  as the state changes.
+- **App lock (Phase 3).** Rust is the authority; the UI mirrors it.
+  - `access/` holds the lock state and `access.json` (device-local, next to `cuneva.db`, never in
+    the data file or a backup): an Argon2id PHC verifier (64 MiB, t=3, p=1), the failed-try
+    count and retry deadline, and the auto-lock settings. Writes go to `access.json.tmp`, are
+    fsynced and renamed, so an interrupted password change leaves the old password working. An
+    unreadable file is moved to `access.json.damaged-<ms>` and setup runs again (the data stays).
+  - `Vault` (the only managed state) pairs the database with the lock. `conn()` returns `Locked`
+    unless unlocked, so every ledger and planning command is gated. `prefs_conn()` serves the
+    `settings` key-value commands, which the lock screens need; `setup_conn()` works only before
+    setup. Source-check tests keep data commands off the ungated connections.
+  - The app always starts locked. From the 5th wrong password each try waits 30 s, doubling to
+    15 min; the wait is saved, so a restart does not reset it. Rust expires an idle session on its
+    own (wall clock), which also covers a webview that was suspended.
+  - The UI locks after the idle time (checked every 10 s), reports activity at most every 20 s
+    (`access_touch`), and locks after the background grace period, rechecked on return because
+    timers may not run in the background. `withSystemDialog()` in `native.ts` pauses the
+    background lock while a file picker is open. A `Locked` error from any command moves the app
+    to the unlock screen instead of showing a toast.
 - **Persistence.** `services/storage.ts` provides `appStorage`, the storage object behind the
   settings store (`cuneva:settings`).
   - **In the Tauri app:** `initStorage()` loads the SQLite `settings` table into memory before the

@@ -1,3 +1,4 @@
+mod access;
 mod commands;
 mod database;
 mod error;
@@ -9,6 +10,8 @@ mod tray;
 
 use tauri::Manager;
 
+use access::store::ACCESS_FILE_NAME;
+use access::{Access, Vault};
 use database::{DB_FILE_NAME, Database};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -33,6 +36,14 @@ pub fn run() {
     builder
         .invoke_handler(tauri::generate_handler![
             commands::app::app_info,
+            commands::access::access_status,
+            commands::access::access_setup_options,
+            commands::access::access_setup,
+            commands::access::access_unlock,
+            commands::access::access_lock,
+            commands::access::access_touch,
+            commands::access::access_change_password,
+            commands::access::access_set_auto_lock,
             commands::db::kv_load,
             commands::db::kv_set,
             commands::db::kv_remove,
@@ -94,9 +105,11 @@ pub fn run() {
                 app.package_info().version
             );
 
-            let db_path = app.path().app_data_dir()?.join(DB_FILE_NAME);
-            let db = Database::open(&db_path)?;
-            app.manage(db);
+            let data_dir = app.path().app_data_dir()?;
+            let db = Database::open(&data_dir.join(DB_FILE_NAME))?;
+            // The admin verifier lives next to the data file but never inside it.
+            let access = Access::open(&data_dir.join(ACCESS_FILE_NAME))?;
+            app.manage(Vault::new(db, access));
 
             #[cfg(desktop)]
             if let Err(e) = tray::create(app.handle()) {

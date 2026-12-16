@@ -10,6 +10,7 @@ import type { DeliveryPhase } from '@/types/navigation'
 import AboutSettings from './AboutSettings.vue'
 import AppearanceSettings from './AppearanceSettings.vue'
 import GeneralSettings from './GeneralSettings.vue'
+import SecuritySettings from './SecuritySettings.vue'
 
 const settings = findSection('settings')!
 const { slug } = useActiveSection()
@@ -18,10 +19,11 @@ const current = computed(() => settings.children?.find((c) => c.slug === slug.va
 const implemented: Record<string, { component: Component; props?: Record<string, unknown> }> = {
   general: { component: GeneralSettings },
   appearance: { component: AppearanceSettings },
+  security: { component: SecuritySettings },
   about: { component: AboutSettings },
 }
 /** Settings pages that arrive in a later phase. */
-const pendingPhase: Record<string, DeliveryPhase> = { currency: 7, security: 3, data: 4, notifications: 6 }
+const pendingPhase: Record<string, DeliveryPhase> = { currency: 7, data: 4, notifications: 6 }
 </script>
 
 <template>

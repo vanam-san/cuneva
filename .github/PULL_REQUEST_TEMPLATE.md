@@ -21,8 +21,8 @@
 - [ ] `bun run test`
 - [ ] `bun run build`
 - [ ] `cargo fmt --check`, `cargo clippy -- -D warnings` and `cargo test` (if Rust changed)
-- [ ] Checked at desktop width and at 375 px (if UI changed)
-- [ ] Platforms built or run: <!-- e.g. Linux deb in Docker, Windows native -->
+- [ ] Checked at 375 px and at tablet width (if UI changed)
+- [ ] Android build or emulator run: <!-- e.g. x86_64 debug APK on the emulator in Docker -->
 
 ## Risks and compatibility
 
@@ -38,4 +38,4 @@
 - [ ] README, `CHANGELOG.md` (`[Unreleased]`) and affected `doc/` files are updated.
 - [ ] Only Bun was used for JavaScript tooling; no other lockfiles were added.
 - [ ] No secrets, keystores or credentials are included.
-- [ ] Desktop-only features are gated and do not crash on Android.
+- [ ] Native features degrade gracefully in the browser preview.

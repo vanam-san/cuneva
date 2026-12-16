@@ -47,6 +47,26 @@ pub fn ensure_first_run(conn: &mut Connection, platform: &str) -> AppResult<bool
     })
 }
 
+/// Whether the file holds anything the user entered: an account or a transaction. The setup
+/// wizard uses it to say that existing data was found.
+pub fn has_user_data(conn: &Connection) -> AppResult<bool> {
+    Ok(conn.query_row(
+        "SELECT EXISTS (SELECT 1 FROM accounts) OR EXISTS (SELECT 1 FROM transactions)",
+        [],
+        |r| r.get(0),
+    )?)
+}
+
+/// Record a notable action (restore, import, bulk edit, password change) in `audit_log`.
+/// Never put a secret in `detail`.
+pub fn audit(conn: &Connection, action: &str, detail: &str) -> AppResult<()> {
+    conn.execute(
+        "INSERT INTO audit_log (id, action, detail) VALUES (?1, ?2, ?3)",
+        params![new_id(), action, detail],
+    )?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -82,5 +102,22 @@ mod tests {
             .is_err(),
             "meta holds exactly one row"
         );
+    }
+
+    #[test]
+    fn user_data_and_audit() {
+        let conn = test_conn();
+        assert!(!has_user_data(&conn).unwrap(), "the seed is not user data");
+        crate::database::repo::transactions::tests::account(&conn, "Wallet", "INR", true);
+        assert!(has_user_data(&conn).unwrap());
+        audit(&conn, "admin_password_changed", "").unwrap();
+        let n: i64 = conn
+            .query_row(
+                "SELECT count(*) FROM audit_log WHERE action = 'admin_password_changed'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(n, 1);
     }
 }
