@@ -55,14 +55,14 @@ const VIEWPORTS = [
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']
 const BLOCKING: Impact[] = ['serious', 'critical']
 
-/** Every route of the app: each section and each of its child pages, plus the not-found page. */
+/** Every route of the app: each section and child page, the setup and unlock screens, and the not-found page. */
 export function allRoutes(): string[] {
   const routes: string[] = []
   for (const s of NAV_SECTIONS) {
     if (s.id !== 'settings') routes.push(s.path)
     for (const c of s.children ?? []) routes.push(`${s.path === '/' ? '' : s.path}/${c.slug}`)
   }
-  routes.push('/this-page-does-not-exist')
+  routes.push('/setup', '/unlock', '/this-page-does-not-exist')
   return routes
 }
 

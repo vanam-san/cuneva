@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { RotateCcwIcon } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -8,31 +7,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch'
 import { START_PAGES, type MotionPreference } from '@/config/settings'
 import { useConfirm } from '@/composables/useConfirm'
-import { errorMessage } from '@/services/db'
-import { resetDemoData } from '@/services/storage'
 import { useSettingsStore } from '@/stores/settings'
 
 const store = useSettingsStore()
 const confirm = useConfirm()
 
-async function resetDemo() {
-  const ok = await confirm({
-    title: 'Reset all demo data?',
-    description: 'Restores the sample calendar, kanban, chat, editor and notification data. Your settings and appearance are kept.',
-    confirmLabel: 'Reset demo data',
-    destructive: true,
-  })
-  if (!ok) return
-  try {
-    const cleared = await resetDemoData()
-    toast.success('Demo data reset', { description: `${cleared} stored item(s) cleared.` })
-  } catch (e) {
-    toast.error('Could not reset demo data', { description: errorMessage(e) })
-  }
-}
-
 async function resetSettings() {
-  if (!(await confirm({ title: 'Reset settings?', description: 'General, notification and language settings return to their defaults.', confirmLabel: 'Reset' }))) return
+  if (!(await confirm({ title: 'Reset settings?', description: 'General settings return to their defaults.', confirmLabel: 'Reset' }))) return
   store.reset()
   toast.success('Settings reset')
 }
@@ -64,7 +45,7 @@ async function resetSettings() {
         <div class="flex items-center justify-between gap-4">
           <div>
             <Label for="confirm-deletes">Confirm before deleting</Label>
-            <p class="text-muted-foreground text-sm">Ask before removing tasks, events and rows.</p>
+            <p class="text-muted-foreground text-sm">Ask before removing transactions, accounts and other records.</p>
           </div>
           <Switch id="confirm-deletes" v-model="store.settings.confirmDeletes" />
         </div>
@@ -85,13 +66,12 @@ async function resetSettings() {
       </CardContent>
     </Card>
 
-    <Card class="border-destructive/40">
+    <Card>
       <CardHeader>
         <CardTitle class="text-base">Reset</CardTitle>
         <CardDescription>Data is stored only on this device.</CardDescription>
       </CardHeader>
       <CardContent class="flex flex-wrap gap-2">
-        <Button variant="destructive" @click="resetDemo"><RotateCcwIcon /> Reset demo data</Button>
         <Button variant="outline" @click="resetSettings">Reset settings</Button>
       </CardContent>
     </Card>

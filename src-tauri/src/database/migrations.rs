@@ -6,22 +6,18 @@
 
 use rusqlite::Connection;
 
-use super::seed;
 use crate::error::AppResult;
 
 pub struct Migration {
     pub version: i64,
     pub name: &'static str,
     pub sql: &'static str,
-    /// Optional data step run in the same transaction (e.g. demo records).
-    pub after: Option<fn(&Connection) -> rusqlite::Result<()>>,
 }
 
 pub const MIGRATIONS: &[Migration] = &[Migration {
     version: 1,
     name: "init",
     sql: include_str!("../../migrations/0001_init.sql"),
-    after: Some(seed::seed_demo_records),
 }];
 
 pub fn latest_version() -> i64 {
@@ -45,9 +41,6 @@ pub fn migrate(conn: &mut Connection) -> AppResult<Vec<i64>> {
     for migration in MIGRATIONS.iter().filter(|m| m.version > current) {
         let tx = conn.transaction()?;
         tx.execute_batch(migration.sql)?;
-        if let Some(after) = migration.after {
-            after(&tx)?;
-        }
         // PRAGMA does not accept bound parameters; the value is a compile-time integer.
         tx.pragma_update(None, "user_version", migration.version)?;
         tx.commit()?;

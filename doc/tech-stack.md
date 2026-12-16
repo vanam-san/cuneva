@@ -56,37 +56,20 @@ Produces only the NSIS installer; WiX (MSI) needs Windows.
 | pinia | 4.1.0 | State management |
 | @vueuse/core | 15.1.0 | Composition utilities |
 | @tauri-apps/api | 2.13.0 | Tauri IPC, window and dpi APIs (and `mocks` in tests) |
-| @tauri-apps/plugin-dialog | 2.9.0 | Open/save/folder dialogs |
-| @tauri-apps/plugin-fs | 2.8.0 | Scoped file read/write and directory listing |
-| @tauri-apps/plugin-clipboard-manager | 2.5.0 | System clipboard |
-| @tauri-apps/plugin-notification | 2.8.1 | System notifications and permission |
+| @tauri-apps/plugin-dialog | 2.9.0 | Open and save dialogs |
+| @tauri-apps/plugin-fs | 2.8.0 | Read and write files the user picked in a dialog |
 | @tauri-apps/plugin-os | 2.4.0 | Platform, OS version, arch, locale |
-| @tauri-apps/plugin-global-shortcut | 2.4.1 | System-wide shortcuts (desktop) |
 | @tauri-apps/plugin-log | 2.10.2 | Frontend → native log file |
 | reka-ui | 2.12.0 | Headless primitives under shadcn-vue |
 | class-variance-authority | 0.7.1 | Component variants |
 | cn | 0.5.2 | Class merging (shadcn) |
 | @lucide/vue | 1.91.0 | Icons |
 | vue-sonner | 2.1.0 | Toasts |
-| echarts | 6.1.0 | Chart demos (modules registered in `src/lib/echarts.ts`) |
+| echarts | 6.1.0 | Charts (modules registered in `src/lib/echarts.ts`); kept for the Phase 7 reports, no page uses it yet |
 | vue-echarts | 8.4.0 | Vue wrapper for ECharts |
-| @unovis/vue, @unovis/ts | 1.8.1 | Dashboard charts (shadcn-vue chart component) |
-| world-atlas | 2.0.2 | 110m country TopoJSON for the geographic chart |
-| topojson-client | 3.1.0 | TopoJSON → GeoJSON |
-| vee-validate, @vee-validate/zod | 4.15.1 | Form state and validation |
+| vee-validate, @vee-validate/zod | 4.15.1 | Form state and validation; kept for the Phase 3 setup wizard |
 | zod | 3.25.76 | Schemas. Held on v3 because `@vee-validate/zod` peers on `zod ^3.24` |
-| @tanstack/vue-table | 8.21.3 | Data table. Pinned `~8.21`: v9 replaced the API and shadcn-vue examples target v8 |
-| @tiptap/vue-3, starter-kit, extension-placeholder, core, pm | 3.35.2 | Rich text editor |
-| @floating-ui/dom | 1.8.0 | Peer of @tiptap/vue-3 |
-| codemirror | 6.0.2 | Code editor (basicSetup) |
-| @codemirror/state | 6.7.6 | Editor state (imported directly) |
-| @codemirror/lang-javascript / lang-json / lang-rust / lang-markdown | 6.2.5 / 6.0.2 / 6.0.2 / 6.5.3 | Language modes |
-| @codemirror/theme-one-dark | 6.1.3 | Dark editor theme |
-| markdown-it | 15.0.3 | Markdown rendering (raw HTML disabled) |
-| dompurify | 3.5.1 | Sanitises rendered Markdown |
-| vue-draggable-plus | 0.6.1 | Kanban drag and drop (SortableJS) |
-| @fullcalendar/core, vue3, daygrid, timegrid, interaction, list | 6.1.22 | Calendar. All on 6.1.x because v7 plugins are not published |
-| leaflet | 1.9.4 | Maps (OpenStreetMap tiles) |
+| @tanstack/vue-table | 8.21.3 | Data table, kept for the Phase 5 register. Pinned `~8.21`: v9 replaced the API and shadcn-vue examples target v8 |
 | @internationalized/date | 3.12.4 | Date values for reka-ui calendars |
 
 ## JavaScript development dependencies
@@ -110,9 +93,8 @@ Produces only the NSIS installer; WiX (MSI) needs Windows.
 | globals | 17.15.0 | |
 | vitest | 5.1.2 | Unit tests |
 | @vue/test-utils | 2.6.0 | |
-| happy-dom | 21.0.4 | Test DOM. Note: DOMPurify drops `<h1>` under happy-dom; real browsers keep it |
+| happy-dom | 21.0.4 | Test DOM |
 | axe-core | 4.14.1 (exact) | Accessibility rules injected into the real webview by `bun run a11y:check` |
-| @types/leaflet, @types/markdown-it, @types/topojson-client, @types/sortablejs, @types/geojson | 1.9.23, 14.2.0, 3.1.5, 1.15.9, 7946.0.16 | Type definitions |
 
 
 ## Rust crates (direct)
@@ -126,16 +108,14 @@ Produces only the NSIS installer; WiX (MSI) needs Windows.
 | tauri-plugin-dialog | 2.9.0 | Dialogs (`Cargo.toml` requires `2.8.4`, lock resolves 2.9.0) |
 | tauri-plugin-fs | 2.8.0 | File system (`Cargo.toml` requires `2.7.1`) |
 | tauri-plugin-persisted-scope | 2.4.3 | Remembers dialog-granted fs scope across restarts |
-| tauri-plugin-clipboard-manager | 2.5.0 | Clipboard |
-| tauri-plugin-notification | 2.8.1 | Notifications |
+| tauri-plugin-notification | 2.8.1 | Notifications; registered, but no permission is granted until the Phase 6 alerts |
 | tauri-plugin-os | 2.4.0 | OS information |
-| tauri-plugin-global-shortcut | 2.4.1 | Global shortcuts; target-gated to non-Android/iOS |
 | serde | 1.0.230 | Serialization |
 | serde_json | 1.0.157 | JSON |
 | log | 0.4.35 | Logging facade |
 | tempfile (dev) | 3.27.0 | Temporary directories in Rust tests |
 
-`Cargo.lock` holds 505 packages in total, including transitive dependencies (e.g. wry 0.58.2,
+`Cargo.lock` holds 453 packages in total, including transitive dependencies (e.g. wry 0.58.2,
 tao 0.38.0). Crate resolution respects `rust-version = "1.92"`; the npm plugin packages are kept
 on the same major.minor as their crates, which the Tauri CLI checks.
 
@@ -168,11 +148,10 @@ only typed commands with bound parameters, and the bundled SQLite builds for And
 
 - `date-fns`, `motion-v`, `vaul-vue` and `vue-i18n` were dropped to keep the template lean. `Intl`
   covers date and number formatting, CSS handles motion, and reka-ui provides the drawer.
-- Language settings change formatting locale only; interface text is English.
+- The interface is English only (PROJECT_SHEET §4). The `locale` setting has no settings page; it
+  stays at its default until Phase 7 adds Indian number formatting.
 
 ## Build output notes
 
-- The lazily loaded chart-demo chunk (ECharts) is about 541 kB minified (182 kB gzip) and triggers
-  Vite's 500 kB warning.
-- `@unovis/ts` causes a `maplibre-gl-worker` (about 485 kB) to be emitted to `dist/` although no page
-  loads it. Worth excluding in a later phase to shrink installers.
+- After Phase 1, `dist/` is about 1.3 MB. The largest chunk is the app entry: 293 kB minified
+  (103 kB gzip). No page imports ECharts yet, so it is not in the bundle until Phase 7.

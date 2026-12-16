@@ -11,9 +11,10 @@ issues privately as described in [SECURITY.md](SECURITY.md), never in a public i
 - **Bugs and features:** search the [issues](https://github.com/vanam-san/cuneva/issues)
   first. For anything larger than a small fix, open an issue to agree on the approach before
   writing code.
-- **Scope:** [PROJECT_SHEET.md](PROJECT_SHEET.md) lists the showcase sections and their required
-  features. [AGENTS.md](AGENTS.md) holds the project rules in condensed form; they apply to human
-  contributors as well as AI coding agents.
+- **Scope:** [PROJECT_SHEET.md](PROJECT_SHEET.md) defines what Cuneva does, and
+  [DEVELOPMENT_PHASES.md](DEVELOPMENT_PHASES.md) the order it is built in. [AGENTS.md](AGENTS.md)
+  holds the project rules in condensed form; they apply to human contributors as well as AI coding
+  agents.
 
 ## Toolchain
 
@@ -109,7 +110,8 @@ breaking changes with `!` or a `BREAKING CHANGE:` footer. Pull request titles us
 - **Native code:** native work belongs in Rust commands under `src-tauri/src/`. Grant only the
   capabilities a feature needs in `src-tauri/capabilities/`.
 - **Data:** use migrations and parameterized queries for SQLite. Core features must work offline.
-- **Demos:** clearly label demo-only or simulated features.
+- **Local only:** no network calls at runtime and no remote content. The CSP and capability tests
+  in `src/__tests__/phase3.test.ts` fail if a remote origin or a broad permission is added.
 - **Secrets:** never commit signing keys, keystores, `.env` files or credentials.
 - **Accessibility:** controls need labels, keyboard access and visible focus. Provide loading,
   error and empty states. Icon-only buttons need an `aria-label` (a unit test enforces this).
@@ -149,11 +151,12 @@ An automated scan finds only part of all problems. For a change to UI, also chec
 5. **Motion:** with "Reduce motion" on (system setting or Settings → General), nothing slides
    or animates needlessly.
 
-### Adding a showcase page
+### Building out a section
 
-1. Create the page component under `src/pages/<section>/`.
-2. Register its route in `src/router/` and its navigation entry in `src/config/navigation.ts`.
-3. Use deterministic demo data (see `src/lib/demoData.ts`) so it can be reset from Settings.
+1. Each section already has a navigation entry in `src/config/navigation.ts` with the phase that
+   delivers it. Until then it renders the "Coming in Phase N" placeholder.
+2. Create the page component under `src/pages/<section>/` and map it in `src/router/pages.ts`.
+3. Give it loading, error and empty states.
 4. Add tests (route loads, key interactions) under `src/__tests__/`.
 5. Check it at desktop width and at 375 px.
 

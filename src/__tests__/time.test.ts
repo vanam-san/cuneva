@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { demoNotifications } from '@/stores/notifications'
 import { formatRelativeTime } from '@/utils/time'
 
 const now = new Date('2026-06-01T12:00:00Z')
@@ -16,9 +15,3 @@ describe('formatRelativeTime', () => {
   })
 })
 
-describe('demoNotifications', () => {
-  it('is deterministic for a given reference time', () => {
-    expect(demoNotifications(now)).toEqual(demoNotifications(now))
-    expect(demoNotifications(now).filter((n) => !n.read)).toHaveLength(3)
-  })
-})

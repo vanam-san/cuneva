@@ -4,7 +4,7 @@ import { computed, watchEffect } from 'vue'
 import { DEFAULT_SETTINGS, SETTINGS_STORAGE_KEY, sanitizeSettings, type AppSettings } from '@/config/settings'
 import { appStorage } from '@/services/storage'
 
-/** User preferences (not demo data): survive "Reset demo data". */
+/** User preferences, persisted with the storage adapter. */
 export const useSettingsStore = defineStore('settings', () => {
   const settings = useStorage<AppSettings>(SETTINGS_STORAGE_KEY, structuredClone(DEFAULT_SETTINGS), appStorage, {
     serializer: {

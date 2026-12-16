@@ -2,41 +2,37 @@ import { readFileSync } from 'node:fs'
 import { clearMocks, mockIPC } from '@tauri-apps/api/mocks'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { SETTINGS_STORAGE_KEY } from '@/config/settings'
-import { demoStorageKey, registerDemoReset } from '@/lib/demoData'
 import { dataUrlToBytes } from '@/lib/export'
 import { isSupported, unsupportedReason } from '@/services/native'
-import { __resetStorageForTests, appStorage, flushStorage, initStorage, resetDemoData, storageBackend, storageStatus } from '@/services/storage'
+import { __resetStorageForTests, appStorage, flushStorage, initStorage, storageBackend, storageStatus } from '@/services/storage'
 
 type Call = { cmd: string; args: Record<string, unknown> }
 
-/** Fake SQLite key/value backend behind mocked Tauri IPC. */
-function mockBackend(initial: { settings?: Record<string, string>; demo?: Record<string, string> } = {}) {
-  const tables = { settings: new Map(Object.entries(initial.settings ?? {})), demo: new Map(Object.entries(initial.demo ?? {})) }
+/** Fake SQLite settings table behind mocked Tauri IPC. */
+function mockBackend(initial: Record<string, string> = {}) {
+  const settings = new Map(Object.entries(initial))
   const calls: Call[] = []
   mockIPC((cmd, payload) => {
     const args = (payload ?? {}) as Record<string, unknown>
     calls.push({ cmd, args })
-    const ns = args.ns as 'settings' | 'demo'
+    if (args.ns !== 'settings') throw new Error(`unknown namespace ${String(args.ns)}`)
     switch (cmd) {
       case 'kv_load':
-        return [...tables[ns]].map(([key, value]) => ({ key, value }))
+        return [...settings].map(([key, value]) => ({ key, value }))
       case 'kv_set':
-        tables[ns].set(args.key as string, args.value as string)
+        settings.set(args.key as string, args.value as string)
         return null
       case 'kv_remove':
-        tables[ns].delete(args.key as string)
+        settings.delete(args.key as string)
         return null
-      case 'db_reset_demo':
-        tables.demo.clear()
-        return null
-      case 'activity_add':
-        return { id: 1, kind: args.kind, message: args.message, createdAt: '' }
       default:
         throw new Error(`unexpected command ${cmd}`)
     }
   })
-  return { tables, calls }
+  return { settings, calls }
 }
+
+const IMPORTED = 'cuneva:meta:sqlite-import-v1'
 
 beforeEach(() => {
   localStorage.clear()
@@ -59,46 +55,51 @@ describe('storage adapter', () => {
   })
 
   it('hydrates from SQLite and writes changes back in order, coalesced per key', async () => {
-    const { tables, calls } = mockBackend({ settings: { [SETTINGS_STORAGE_KEY]: '{"a":1}', 'cuneva:meta:sqlite-import-v1': 'x' }, demo: { [demoStorageKey('kanban')]: 'old' } })
+    const { settings, calls } = mockBackend({ [SETTINGS_STORAGE_KEY]: '{"a":1}', [IMPORTED]: 'x' })
     expect(await initStorage()).toBe('sqlite')
     expect(storageBackend()).toBe('sqlite')
     expect(appStorage.getItem(SETTINGS_STORAGE_KEY)).toBe('{"a":1}')
-    expect(appStorage.getItem(demoStorageKey('kanban'))).toBe('old')
 
     calls.length = 0
-    appStorage.setItem(demoStorageKey('kanban'), 'v1')
-    appStorage.setItem(demoStorageKey('kanban'), 'v2')
     appStorage.setItem(SETTINGS_STORAGE_KEY, '{"a":2}')
-    appStorage.removeItem(demoStorageKey('missing'))
-    expect(appStorage.getItem(demoStorageKey('kanban'))).toBe('v2') // synchronous read of the new value
+    appStorage.setItem(SETTINGS_STORAGE_KEY, '{"a":3}')
+    appStorage.setItem('cuneva:other', 'o')
+    appStorage.removeItem('cuneva:missing')
+    expect(appStorage.getItem(SETTINGS_STORAGE_KEY)).toBe('{"a":3}') // synchronous read of the new value
     await flushStorage()
 
     expect(calls.map((c) => [c.cmd, c.args.ns, c.args.key])).toEqual([
-      ['kv_set', 'demo', demoStorageKey('kanban')],
       ['kv_set', 'settings', SETTINGS_STORAGE_KEY],
+      ['kv_set', 'settings', 'cuneva:other'],
     ])
-    expect(tables.demo.get(demoStorageKey('kanban'))).toBe('v2')
-    expect(localStorage.getItem(demoStorageKey('kanban'))).toBeNull()
+    expect(settings.get(SETTINGS_STORAGE_KEY)).toBe('{"a":3}')
+    expect(localStorage.getItem(SETTINGS_STORAGE_KEY)).toBeNull()
   })
 
-  it('imports earlier localStorage data once, without overwriting SQLite', async () => {
-    localStorage.setItem(demoStorageKey('chat'), 'from-local')
-    localStorage.setItem(demoStorageKey('kanban'), 'stale-local')
+  it('imports earlier localStorage settings once, without overwriting SQLite', async () => {
+    localStorage.setItem(SETTINGS_STORAGE_KEY, 'from-local')
     localStorage.setItem('cuneva:appearance', '{}') // not migrated: read before first paint
-    const { tables } = mockBackend({ demo: { [demoStorageKey('kanban')]: 'from-sqlite' } })
+    const { settings } = mockBackend()
     await initStorage()
     expect(storageStatus.value.imported).toBe(1)
-    expect(tables.demo.get(demoStorageKey('chat'))).toBe('from-local')
-    expect(tables.demo.get(demoStorageKey('kanban'))).toBe('from-sqlite')
-    expect(tables.demo.has('cuneva:appearance')).toBe(false)
-    expect(tables.settings.has('cuneva:meta:sqlite-import-v1')).toBe(true)
+    expect(settings.get(SETTINGS_STORAGE_KEY)).toBe('from-local')
+    expect(settings.has('cuneva:appearance')).toBe(false)
+    expect(settings.has(IMPORTED)).toBe(true)
 
     // A second launch does not import again.
     __resetStorageForTests()
-    localStorage.setItem(demoStorageKey('calendar'), 'later')
+    localStorage.setItem(SETTINGS_STORAGE_KEY, 'later')
     await initStorage()
     expect(storageStatus.value.imported).toBe(0)
-    expect(tables.demo.has(demoStorageKey('calendar'))).toBe(false)
+    expect(settings.get(SETTINGS_STORAGE_KEY)).toBe('from-local')
+  })
+
+  it('keeps the SQLite value when both stores have settings', async () => {
+    localStorage.setItem(SETTINGS_STORAGE_KEY, 'stale-local')
+    const { settings } = mockBackend({ [SETTINGS_STORAGE_KEY]: 'from-sqlite' })
+    await initStorage()
+    expect(storageStatus.value.imported).toBe(0)
+    expect(settings.get(SETTINGS_STORAGE_KEY)).toBe('from-sqlite')
   })
 
   it('falls back to localStorage when SQLite cannot be read', async () => {
@@ -108,20 +109,8 @@ describe('storage adapter', () => {
     expect(await initStorage()).toBe('localStorage')
     expect(storageStatus.value.error).toContain('disk I/O error')
   })
-
-  it('resets demo data in SQLite and keeps settings', async () => {
-    const { tables, calls } = mockBackend({ settings: { [SETTINGS_STORAGE_KEY]: 's', 'cuneva:meta:sqlite-import-v1': 'x' }, demo: { [demoStorageKey('a')]: '1', [demoStorageKey('b')]: '2' } })
-    await initStorage()
-    let resetCalled = false
-    registerDemoReset('phase3-test', () => (resetCalled = true))
-    expect(await resetDemoData()).toBe(2)
-    expect(resetCalled).toBe(true)
-    expect(calls.some((c) => c.cmd === 'db_reset_demo')).toBe(true)
-    expect(tables.demo.size).toBe(0)
-    expect(tables.settings.get(SETTINGS_STORAGE_KEY)).toBe('s')
-    expect(appStorage.getItem(demoStorageKey('a'))).toBeNull()
-  })
 })
+
 
 describe('platform gating', () => {
   it('reports native features as unavailable in the browser preview', () => {
@@ -149,7 +138,8 @@ describe('export helpers', () => {
   })
 })
 
-describe('capabilities (least privilege)', () => {
+
+describe('capabilities (least privilege, local-only)', () => {
   // Vitest runs from the project root.
   const read = (p: string) => readFileSync(`src-tauri/${p}`, 'utf8')
   const perms = (file: string) =>
@@ -157,31 +147,60 @@ describe('capabilities (least privilege)', () => {
   const desktop = JSON.parse(read('capabilities/desktop.json'))
   const shared = perms('default.json')
   const desktopOnly = perms('desktop.json')
+  const all = [...shared, ...desktopOnly]
   const commands = [...read('build.rs').matchAll(/^\s+"([a-z_]+)",$/gm)].map((m) => m[1]!)
 
   it('grants no plugin-wide wildcards beyond the core and log defaults', () => {
-    for (const p of [...shared, ...desktopOnly]) {
+    for (const p of all) {
       expect(p).not.toMatch(/\*/)
       if (p.endsWith(':default')) expect(['core:default', 'log:default']).toContain(p)
     }
   })
 
-  it('keeps window, tray and global-shortcut permissions out of the shared (Android) capability', () => {
-    expect(shared.filter((p) => /^(core:window:allow|global-shortcut:|allow-tray-menu-action)/.test(p))).toEqual([])
-    expect(desktop.platforms).toEqual(['windows', 'macOS', 'linux'])
+  it('grants no shell, HTTP, clipboard, notification, global-shortcut or window-control permissions', () => {
+    expect(all.filter((p) => /^(shell|http|clipboard-manager|notification|global-shortcut|core:window:allow):?/.test(p))).toEqual([])
   })
 
-  it('limits file access without a dialog to the app sandbox', () => {
-    const scope = (JSON.parse(read('capabilities/default.json')).permissions as unknown[]).find(
-      (p): p is { identifier: string; allow: { path: string }[] } => typeof p === 'object' && (p as { identifier: string }).identifier === 'fs:scope',
-    )
-    expect(scope?.allow.map((a) => a.path)).toEqual(['$APPDATA/sandbox', '$APPDATA/sandbox/**'])
+  it('reaches files only through dialogs: no fs scope and no directory listing', () => {
+    expect(all.filter((p) => p === 'fs:scope' || p === 'fs:allow-read-dir')).toEqual([])
+    expect(read('src/lib.rs')).not.toMatch(/sandbox/)
+  })
+
+  it('keeps tray permissions out of the shared (Android) capability', () => {
+    expect(shared).not.toContain('allow-tray-menu-action')
+    expect(desktop.platforms).toEqual(['windows', 'macOS', 'linux'])
   })
 
   it('grants every registered app command exactly once and registers every granted one', () => {
     const handlers = [...read('src/lib.rs').matchAll(/commands::\w+::(\w+),/g)].map((m) => m[1]!)
     expect([...handlers].sort()).toEqual([...commands].sort())
-    const granted = [...shared, ...desktopOnly].filter((p) => p.startsWith('allow-')).map((p) => p.slice(6).replace(/-/g, '_'))
+    const granted = all.filter((p) => p.startsWith('allow-')).map((p) => p.slice(6).replace(/-/g, '_'))
     expect([...granted].sort()).toEqual([...commands].sort())
+  })
+
+  it('does not register plugins that were removed with the showcase', () => {
+    const lib = read('src/lib.rs')
+    const cargo = read('Cargo.toml')
+    for (const name of ['clipboard_manager', 'global_shortcut']) expect(lib).not.toContain(`tauri_plugin_${name}`)
+    for (const name of ['clipboard-manager', 'global-shortcut']) expect(cargo).not.toContain(`tauri-plugin-${name}`)
+  })
+})
+
+describe('content security policy (local-only)', () => {
+  const csp = JSON.parse(readFileSync('src-tauri/tauri.conf.json', 'utf8')).app.security.csp as Record<string, string>
+
+  it('allows no remote origin in any directive', () => {
+    for (const [directive, value] of Object.entries(csp)) {
+      expect(value, directive).not.toMatch(/https?:\/\/(?!ipc\.localhost\b)/)
+      expect(value, directive).not.toMatch(/(^|\s)(https?:|\*)(\s|$)/)
+    }
+  })
+
+  it('limits connections to the IPC bridge and blocks plugins and frames', () => {
+    expect(csp['connect-src']).toBe("'self' ipc: http://ipc.localhost")
+    expect(csp['object-src']).toBe("'none'")
+    expect(csp['frame-src']).toBe("'none'")
+    expect(csp['base-uri']).toBe("'self'")
+    expect(csp['script-src']).toBe("'self'")
   })
 })

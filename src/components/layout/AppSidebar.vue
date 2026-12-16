@@ -37,7 +37,7 @@ const appVersion = __APP_VERSION__
               <AppLogo :size="32" />
               <div class="grid flex-1 text-left leading-tight">
                 <span class="truncate font-semibold">Cuneva</span>
-                <span class="text-muted-foreground truncate text-xs">Tauri + Vue template</span>
+                <span class="text-muted-foreground truncate text-xs">Expense tracker</span>
               </div>
             </RouterLink>
           </SidebarMenuButton>
@@ -106,7 +106,7 @@ const appVersion = __APP_VERSION__
 
     <SidebarFooter>
       <RouterLink
-        to="/settings/updates"
+        to="/settings/about"
         class="text-muted-foreground hover:text-foreground flex items-center gap-2 rounded-md px-2 py-1.5 text-xs transition-colors group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
         :title="`Version ${appVersion}`"
       >

@@ -2,9 +2,8 @@
 
 pub mod migrations;
 pub mod repo;
-pub mod seed;
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
@@ -16,7 +15,6 @@ pub const DB_FILE_NAME: &str = "cuneva.db";
 
 pub struct Database {
     conn: Mutex<Connection>,
-    path: PathBuf,
 }
 
 impl Database {
@@ -36,12 +34,7 @@ impl Database {
         );
         Ok(Self {
             conn: Mutex::new(conn),
-            path: path.to_owned(),
         })
-    }
-
-    pub fn path(&self) -> &Path {
-        &self.path
     }
 
     pub fn conn(&self) -> AppResult<MutexGuard<'_, Connection>> {
@@ -67,38 +60,25 @@ fn configure(conn: &Connection) -> rusqlite::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::NoteInput;
 
     #[test]
     fn data_survives_reopen() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("nested").join(DB_FILE_NAME);
-        let id = {
+        {
             let db = Database::open(&path).unwrap();
             let conn = db.conn().unwrap();
-            repo::kv_set(&conn, repo::Namespace::Demo, "k", "v").unwrap();
-            repo::note_create(
-                &conn,
-                &NoteInput {
-                    title: "persist me".into(),
-                    body: String::new(),
-                    pinned: false,
-                },
-            )
-            .unwrap()
-            .id
-        };
+            repo::kv_set(&conn, repo::Namespace::Settings, "k", "v").unwrap();
+        }
         let db = Database::open(&path).unwrap();
         let conn = db.conn().unwrap();
-        assert_eq!(repo::note_get(&conn, id).unwrap().title, "persist me");
         assert_eq!(
-            repo::kv_all(&conn, repo::Namespace::Demo).unwrap()[0].value,
+            repo::kv_all(&conn, repo::Namespace::Settings).unwrap()[0].value,
             "v"
         );
-        // Reopening must not re-run the seed.
         assert_eq!(
-            repo::notes_list(&conn, None).unwrap().len(),
-            seed::demo_note_count() + 1
+            migrations::current_version(&conn).unwrap(),
+            migrations::latest_version()
         );
     }
 }

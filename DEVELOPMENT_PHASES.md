@@ -1,6 +1,6 @@
 # Development phases — Cuneva
 
-Status: **approved 2026-12-15; Phase 0 complete (2026-12-16), awaiting owner review.** Use with
+Status: **approved 2026-12-15; Phase 0 accepted, Phase 1 complete (2026-12-16), awaiting owner review.** Use with
 [PROJECT_SHEET.md](PROJECT_SHEET.md) and `AGENTS.md`. Each phase ends at a gate with a completion
 report: what changed, the commands run and their real results, what is untested, and the risks.
 Work stops at every gate for the owner's go-ahead. Every phase refreshes `doc/` when it changes
@@ -60,6 +60,25 @@ Spike edits (Android manifest, data extraction rules) were made in a scratch cop
 **Gate:** All checks pass. Every route renders with labelled "coming in Phase N" empty states.
 There are no horizontal-scroll problems on mobile, the axe scan is clean, and the browser preview
 works.
+
+### Phase 1 result (2026-12-16)
+
+| Item | Result | Evidence |
+|---|---|---|
+| Showcase removed | Done | 14 page folders, demo data, demo auth, notifications demo and the native playground deleted; 34 npm packages removed; `Cargo.lock` 505 → 453 packages; clipboard-manager and global-shortcut plugins removed |
+| Navigation | Done | Main: Dashboard, Transactions, Accounts, Budget, Reports. More: Schedules, Rules, Categories, Payees, Import, Backup, Settings. The Android bottom bar shows the five Main sections plus More (drawer). |
+| Setup and unlock routes, guard | Done | `/setup` and `/unlock` render full-screen. `accessRedirect` is tested for all four states and wired into the router. The status stays `inactive` until Phase 3. |
+| CSP and capabilities | Local-only | No remote origin in the CSP (test). No shell, HTTP, clipboard, notification, global-shortcut, window-control or directory-listing permission, and no fs scope (tests). |
+| Checks in Docker | **All pass** | lint, typecheck, Vitest 7 files / 233 tests, build, `cargo fmt --check`, clippy `-D warnings`, `cargo test` 9 tests |
+| Every route renders | Pass | 21 routes (12 sections, 7 settings pages, setup, unlock, not-found) in the browser preview (`vite preview` of the build) |
+| axe scan, WCAG 2.1 A/AA | **Clean** | axe-core 4.14.1 run in the browser preview on 21 routes × light/dark at 1024, 1440 and 375 px: 0 violations. One contrast hit appeared only while the sidebar was still animating in; it does not reproduce on a settled page. |
+| Mobile overflow | None | 375 px: no horizontal overflow on any route; no bottom-bar label is truncated |
+
+**Not run in Phase 1:**
+- `bun run a11y:check` and `bun run smoke:native` against a Linux debug build. Both need a full
+  Tauri debug build, which was skipped to keep the load on this PC light. The smoke test was
+  updated for the new command set, but it has not been run.
+- No Android or Windows build was made in this phase.
 
 ## Phase 2 — Data core (Rust)
 **Work:**

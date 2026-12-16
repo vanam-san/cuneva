@@ -15,7 +15,7 @@ const child = computed(() => (slug.value ? section.value?.children?.find((c) => 
 <template>
   <div v-if="section" class="mx-auto w-full max-w-6xl space-y-6 p-4 sm:p-6 lg:p-8">
     <PageHeader
-      :title="child ? `${child.title}${section.id === 'charts' ? ' chart' : ''}` : section.title"
+      :title="child ? child.title : section.title"
       :description="section.description"
       :icon="section.icon"
     />
@@ -24,7 +24,7 @@ const child = computed(() => (slug.value ? section.value?.children?.find((c) => 
     <Card>
       <CardHeader>
         <CardTitle class="text-base">Planned capabilities</CardTitle>
-        <CardDescription>Scope from the project sheet for this section.</CardDescription>
+        <CardDescription>What this section will do, from the project sheet.</CardDescription>
       </CardHeader>
       <CardContent>
         <ul class="grid gap-2 sm:grid-cols-2">

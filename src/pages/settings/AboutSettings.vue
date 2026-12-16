@@ -4,7 +4,6 @@ import { useClipboard } from '@vueuse/core'
 import { computed } from 'vue'
 import { toast } from 'vue-sonner'
 import AppLogo from '@/components/shared/AppLogo.vue'
-import PhaseNotice from '@/components/shared/PhaseNotice.vue'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -12,7 +11,6 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useAppInfo } from '@/composables/useAppInfo'
 import { BUILD_PLATFORM } from '@/composables/usePlatform'
 
-const props = defineProps<{ variant: 'about' | 'updates' }>()
 const { info, error, loading } = useAppInfo()
 const { copy, isSupported } = useClipboard()
 
@@ -41,17 +39,19 @@ async function copyDetails() {
         <div class="flex-1">
           <h2 class="text-lg font-semibold">{{ info.name }}</h2>
           <p class="text-muted-foreground text-sm">Private, local-only expense tracker and budget.</p>
+          <p class="text-muted-foreground mt-2 text-sm">
+            The name comes from <em>cuneiform</em>, the wedge-shaped script whose oldest tablets are bookkeeping records. Cuneva keeps
+            that careful record of your money on your own device.
+          </p>
         </div>
         <Badge variant="secondary" class="font-mono text-sm">v{{ info.version }}</Badge>
       </CardContent>
     </Card>
 
-    <PhaseNotice v-if="props.variant === 'updates'" :phase="5" feature="Release checks and downloadable artifacts" />
-
     <Card>
       <CardHeader class="flex flex-row items-start justify-between gap-4">
         <div>
-          <CardTitle class="text-base">{{ props.variant === 'updates' ? 'Installed version' : 'Build information' }}</CardTitle>
+          <CardTitle class="text-base">Build information</CardTitle>
           <CardDescription>Reported at runtime; unavailable values are not guessed.</CardDescription>
         </div>
         <Button v-if="isSupported" variant="outline" size="sm" @click="copyDetails">

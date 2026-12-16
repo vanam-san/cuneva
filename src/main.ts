@@ -16,7 +16,7 @@ function startupFailed(e: unknown): void {
 }
 
 async function bootstrap() {
-  // Load persisted settings and demo state (SQLite in the Tauri app) before the
+  // Load persisted settings (SQLite in the Tauri app) before the
   // first render, so pages never flash default data. index.html shows a
   // loading indicator until the app mounts.
   await initStorage()

@@ -5,9 +5,7 @@ import { Separator } from '@/components/ui/separator'
 import { SidebarTrigger } from '@/components/ui/sidebar'
 import { useUiStore } from '@/stores/ui'
 import AppBreadcrumbs from './AppBreadcrumbs.vue'
-import NotificationCenter from './NotificationCenter.vue'
 import ThemeSwitcher from './ThemeSwitcher.vue'
-import UserMenu from './UserMenu.vue'
 
 const ui = useUiStore()
 </script>
@@ -38,9 +36,7 @@ const ui = useUiStore()
       >
         <SearchIcon class="size-[1.1rem]" />
       </button>
-      <NotificationCenter />
       <ThemeSwitcher />
-      <UserMenu />
     </div>
   </header>
 </template>

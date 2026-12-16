@@ -5,12 +5,12 @@
  *   ./scripts/docker.ps1 bun run smoke:native --no-build
  *
  * Launches the real app twice under Xvfb through tauri-driver (WebDriver) with
- * a fresh, temporary data directory, and checks that the UI mounts, migrations
- * ran, SQLite CRUD works over IPC, the tray responds, and data written in the
- * first launch is still there in the second. Screenshots go to test-results/.
+ * a fresh, temporary data directory, and checks that the UI mounts, settings
+ * storage works over IPC, removed commands and permissions are refused, the tray
+ * responds, and data written in the first launch is still there in the second.
+ * Screenshots go to test-results/.
  *
- * Not covered here: real tray clicks (no tray host), delivered notifications
- * (no notification daemon), Windows/macOS/Android.
+ * Not covered here: real tray clicks (no tray host), Windows and Android.
  */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -40,9 +40,7 @@ async function main(): Promise<number> {
 
   // withTauriDriver uses a fresh profile, so the first launch really creates the database.
   await withTauriDriver(async () => {
-    const title = `Smoke note ${Date.now()}`
-    const demoKey = 'cuneva:demo:smoke'
-    let noteId = 0
+    const key = `cuneva:smoke:${Date.now()}`
 
     // ------------------------------------------------------------ launch 1
     console.log('\nLaunch 1 (fresh profile)')
@@ -57,39 +55,40 @@ async function main(): Promise<number> {
         if (info.version !== version) throw new Error(`got ${info.version}, VERSION is ${version}`)
         return `${info.version} on ${info.os}`
       })
-      await step('migrations applied on first launch', async () => {
-        const info = await s.invoke<{ schemaVersion: number; latestVersion: number; tables: { name: string; rows: number }[]; journalMode: string }>('db_info')
-        if (info.schemaVersion !== info.latestVersion) throw new Error(`schema ${info.schemaVersion} of ${info.latestVersion}`)
-        const notes = info.tables.find((t) => t.name === 'notes')?.rows ?? 0
-        if (notes < 1) throw new Error('demo notes missing')
-        return `schema v${info.schemaVersion}, ${notes} demo notes, journal ${info.journalMode}`
+      await step('a section page shows its "Coming in Phase N" state', async () => {
+        await s.sync(`history.pushState({}, '', '/transactions'); window.dispatchEvent(new PopStateEvent('popstate'))`)
+        const text = await waitFor('phase notice', () => s.sync<string | null>(`return document.querySelector('[role="status"]')?.textContent ?? null`))
+        if (!text.includes('Coming in Phase 5')) throw new Error(`notice says: ${text.trim()}`)
+        return text.trim().slice(0, 60)
       })
-      await step('Settings → Database renders the schema version', async () => {
-        await s.sync(`document.querySelector('a[href="/settings/database"]')?.click() ?? history.pushState({}, '', '/settings/database'); window.dispatchEvent(new PopStateEvent('popstate'))`)
-        const text = await waitFor('schema version cell', () => s.sync<string | null>(`return document.querySelector('[data-testid="schema-version"]')?.textContent ?? null`))
-        return text.trim()
-      })
-      await step('SQLite CRUD over IPC', async () => {
-        const note = await s.invoke<{ id: number; title: string }>('note_create', { input: { title, body: 'written by the smoke test', pinned: true } })
-        const updated = await s.invoke<{ body: string }>('note_update', { id: note.id, input: { title, body: 'updated', pinned: true } })
-        if (updated.body !== 'updated') throw new Error('update not applied')
-        const tmp = await s.invoke<{ id: number }>('note_create', { input: { title: 'temporary', body: '', pinned: false } })
-        await s.invoke('note_delete', { id: tmp.id })
-        const found = await s.invoke<{ id: number }[]>('notes_list', { query: 'temporary' })
-        if (found.length) throw new Error('deleted note still listed')
-        noteId = note.id
-        return `note #${note.id} created, updated; temp note deleted`
+      await step('settings storage write over IPC', async () => {
+        await s.invoke('kv_set', { ns: 'settings', key, value: '{"v":1,"data":"persisted"}' })
       })
       await step('invalid input is rejected', async () => {
         try {
-          await s.invoke('note_create', { input: { title: '   ', body: '', pinned: false } })
+          await s.invoke('kv_set', { ns: 'settings', key: '', value: 'x' })
         } catch (e) {
-          return String(e).includes('invalid input') ? 'empty title refused' : `unexpected error: ${String(e)}`
+          return String(e).includes('invalid input') ? 'empty key refused' : `unexpected error: ${String(e)}`
         }
-        throw new Error('empty title was accepted')
+        throw new Error('empty key was accepted')
       })
-      await step('key/value storage write', async () => {
-        await s.invoke('kv_set', { ns: 'demo', key: demoKey, value: '{"v":1,"data":"persisted"}' })
+      await step('removed showcase commands and permissions are refused', async () => {
+        const refused: string[] = []
+        for (const [cmd, args] of [
+          ['notes_list', {}],
+          ['kv_load', { ns: 'demo' }],
+          ['plugin:clipboard-manager|read_text', {}],
+          ['plugin:notification|is_permission_granted', {}],
+        ] as const) {
+          try {
+            await s.invoke(cmd, args)
+          } catch {
+            refused.push(cmd)
+            continue
+          }
+          throw new Error(`${cmd} was allowed`)
+        }
+        return `${refused.length} refused`
       })
       await step('system tray created and menu actions work', async () => {
         if (!(await s.invoke<boolean>('tray_available'))) throw new Error('tray not created')
@@ -99,12 +98,6 @@ async function main(): Promise<number> {
         const shown = await s.invoke<boolean>('plugin:window|is_visible', { label: 'main' })
         if (!hidden || !shown) throw new Error(`hide→${hidden ? 'hidden' : 'visible'}, show→${shown ? 'visible' : 'hidden'}`)
         return 'hide and show toggled window visibility'
-      })
-      await step('notification permission query', async () => `granted=${String(await s.invoke<boolean | null>('plugin:notification|is_permission_granted'))}`)
-      await step('log file written', async () => {
-        const tail = await s.invoke<{ path: string | null; lines: string[] }>('read_recent_logs', { lines: 200 })
-        if (!tail.lines.some((l) => l.includes('database ready'))) throw new Error(`no "database ready" line in ${tail.path ?? 'no log file'}`)
-        return tail.path ?? ''
       })
       await s.screenshot('smoke-native-launch1.png')
     } finally {
@@ -118,20 +111,9 @@ async function main(): Promise<number> {
     s = await Session.start(app)
     try {
       await waitForApp(s)
-      await step('note survives restart', async () => {
-        const notes = await s.invoke<{ id: number; title: string; body: string }[]>('notes_list', { query: title })
-        const n = notes.find((x) => x.id === noteId)
-        if (!n || n.body !== 'updated') throw new Error('note missing or stale')
-        return `note #${n.id} “${n.title}”`
-      })
-      await step('key/value data survives restart', async () => {
-        const rows = await s.invoke<{ key: string; value: string }[]>('kv_load', { ns: 'demo' })
-        if (!rows.some((r) => r.key === demoKey && r.value.includes('persisted'))) throw new Error('key missing')
-      })
-      await step('demo records seeded only once', async () => {
-        const activity = await s.invoke<{ message: string }[]>('activity_list', { limit: 500 })
-        const seeded = activity.filter((a) => a.message === 'Database created with demo records').length
-        if (seeded !== 1) throw new Error(`seeded ${seeded} times`)
+      await step('settings data survives restart', async () => {
+        const rows = await s.invoke<{ key: string; value: string }[]>('kv_load', { ns: 'settings' })
+        if (!rows.some((r) => r.key === key && r.value.includes('persisted'))) throw new Error('key missing')
       })
       await step('UI storage adapter hydrated from SQLite', async () => {
         const rows = await s.invoke<{ key: string }[]>('kv_load', { ns: 'settings' })

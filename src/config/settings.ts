@@ -11,21 +11,13 @@ export type LocaleId = (typeof LOCALES)[number]['id']
 
 export const START_PAGES = [
   { path: '/', label: 'Dashboard' },
-  { path: '/components', label: 'UI Components' },
-  { path: '/charts', label: 'Charts' },
-  { path: '/kanban', label: 'Kanban' },
-  { path: '/native', label: 'Native Playground' },
+  { path: '/transactions', label: 'Transactions' },
+  { path: '/accounts', label: 'Accounts' },
+  { path: '/budget', label: 'Budget' },
+  { path: '/reports', label: 'Reports' },
 ] as const
 
 export type MotionPreference = 'system' | 'reduce' | 'full'
-
-export interface NotificationPreferences {
-  inApp: boolean
-  sound: boolean
-  desktop: boolean
-  digest: 'off' | 'daily' | 'weekly'
-  categories: Record<'builds' | 'mentions' | 'security' | 'product', boolean>
-}
 
 export interface AppSettings {
   locale: LocaleId
@@ -34,7 +26,6 @@ export interface AppSettings {
   startPage: string
   motion: MotionPreference
   confirmDeletes: boolean
-  notifications: NotificationPreferences
 }
 
 export const SETTINGS_STORAGE_KEY = 'cuneva:settings'
@@ -46,13 +37,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   startPage: '/',
   motion: 'system',
   confirmDeletes: true,
-  notifications: {
-    inApp: true,
-    sound: false,
-    desktop: false,
-    digest: 'weekly',
-    categories: { builds: true, mentions: true, security: true, product: false },
-  },
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
@@ -61,8 +45,6 @@ const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v =
 export function sanitizeSettings(raw: unknown): AppSettings {
   const v = isObject(raw) ? raw : {}
   const d = DEFAULT_SETTINGS
-  const n = isObject(v.notifications) ? v.notifications : {}
-  const c = isObject(n.categories) ? n.categories : {}
   const bool = (value: unknown, fallback: boolean) => (typeof value === 'boolean' ? value : fallback)
   return {
     locale: LOCALES.some((l) => l.id === v.locale) ? (v.locale as LocaleId) : d.locale,
@@ -71,17 +53,5 @@ export function sanitizeSettings(raw: unknown): AppSettings {
     startPage: START_PAGES.some((p) => p.path === v.startPage) ? (v.startPage as string) : d.startPage,
     motion: v.motion === 'reduce' || v.motion === 'full' || v.motion === 'system' ? v.motion : d.motion,
     confirmDeletes: bool(v.confirmDeletes, d.confirmDeletes),
-    notifications: {
-      inApp: bool(n.inApp, d.notifications.inApp),
-      sound: bool(n.sound, d.notifications.sound),
-      desktop: bool(n.desktop, d.notifications.desktop),
-      digest: n.digest === 'off' || n.digest === 'daily' || n.digest === 'weekly' ? n.digest : d.notifications.digest,
-      categories: {
-        builds: bool(c.builds, d.notifications.categories.builds),
-        mentions: bool(c.mentions, d.notifications.categories.mentions),
-        security: bool(c.security, d.notifications.categories.security),
-        product: bool(c.product, d.notifications.categories.product),
-      },
-    },
   }
 }

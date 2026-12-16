@@ -13,3 +13,17 @@ that project's history is in its own changelog.
 
 - First Cuneva build: the app shell from tauri-vue-starter under the Cuneva name, for Windows,
   Linux and Android.
+- Navigation for Cuneva: Dashboard, Transactions, Accounts, Budget and Reports, with Schedules,
+  Rules, Categories, Payees, Import, Backup and Settings under More. Sections still being built say
+  which phase brings them.
+- Setup and unlock screens (the app lock itself comes later).
+
+### Removed
+
+- The starter's sample pages (charts gallery, calendar, kanban, chat, media, editors, maps, file
+  manager, demo sign-in and native playground) and their demo data.
+
+### Security
+
+- The app no longer loads map tiles or any other remote content, and its permissions are limited
+  to opening and saving files you choose.

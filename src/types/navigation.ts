@@ -1,10 +1,10 @@
 import type { Component } from 'vue'
 
 /** Development phase in which a section's full implementation lands. */
-export type DeliveryPhase = 1 | 2 | 3 | 4 | 5 | 6
+export type DeliveryPhase = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9
 
 export interface NavLeaf {
-  /** URL segment below the parent section, e.g. `line` in `/charts/line`. */
+  /** URL segment below the parent section, e.g. `general` in `/settings/general`. */
   slug: string
   title: string
 }
@@ -13,7 +13,7 @@ export interface NavSection {
   /** Stable id; also the route name. */
   id: string
   title: string
-  /** Absolute path of the section root, e.g. `/charts`. */
+  /** Absolute path of the section root, e.g. `/budget`. */
   path: string
   icon: Component
   description: string

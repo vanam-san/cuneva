@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { type Component, defineAsyncComponent, defineComponent, h } from 'vue'
+import { useRoute } from 'vue-router'
 import 'vue-sonner/style.css'
 import CommandPalette from '@/components/layout/CommandPalette.vue'
 import ConfirmDialog from '@/components/shared/ConfirmDialog.vue'
@@ -15,6 +16,7 @@ import { useAppearanceStore } from '@/stores/appearance'
 // Instantiating the store applies the persisted theme immediately.
 const appearance = useAppearanceStore()
 const { layout } = useAdaptiveLayout()
+const route = useRoute()
 // Android back button: close overlays, then go back, then leave the app.
 useBackDismiss()
 
@@ -47,11 +49,13 @@ function asyncLayout(loader: () => Promise<Component>) {
 
 const DesktopLayout = asyncLayout(() => import('@/layouts/DesktopLayout.vue'))
 const MobileLayout = asyncLayout(() => import('@/layouts/MobileLayout.vue'))
+const BareLayout = asyncLayout(() => import('@/layouts/BareLayout.vue'))
 </script>
 
 <template>
   <TooltipProvider :delay-duration="300">
-    <MobileLayout v-if="layout === 'mobile'" />
+    <BareLayout v-if="route.meta.layout === 'bare'" />
+    <MobileLayout v-else-if="layout === 'mobile'" />
     <DesktopLayout v-else />
     <CommandPalette />
     <ConfirmDialog />

@@ -32,12 +32,10 @@ own history is in its repository.
   Adds the ten-phase plan, and a README that explains the name's origin in cuneiform
   record-keeping.
 
-## Uncommitted — Phase 0: rename to Cuneva, version 0.1.0, Windows cross-compile toolchain
+## 4303e228234c0537076fdd537a735304bcb7912a — chore: rename to Cuneva, set version 0.1.0 and add Windows cross-compile toolchain
 
-Working-tree snapshot; its commit ID is assigned when it is committed. Reconcile this entry from
-Git on the next refresh.
-
-- **Scope:** 66 paths:
+- **Date:** 2026-12-16 07:37:43 +0530
+- **Scope:** 66 files, +377 / −870:
   - 64 modified (`M`);
   - 1 renamed (`R` `src-tauri/gen/android/app/src/main/java/dev/uitemplate/tauri/MainActivity.kt` →
     `…/java/dev/vanam/cuneva/MainActivity.kt`);
@@ -67,3 +65,47 @@ Git on the next refresh.
   - One test case was adapted: the "raw name with spaces is rejected" check now uses
     `Cuneva 1.0.0_x64-setup.exe`, because the renamed `Cuneva_1.0.0_x64-setup.exe` is a valid
     name.
+
+## Uncommitted — Phase 1: remove the showcase, build the app shell
+
+Working-tree snapshot; its commit ID is assigned when it is committed. Reconcile this entry from
+Git on the next refresh.
+
+- **Scope:** 126 paths (71 deleted, 51 modified, 4 added), about +760 / −9,260 lines.
+- **Changed paths (grouped):**
+  - `D` showcase pages: `src/pages/{auth,calendar,charts,chat,components,dashboard,editors,files,forms,kanban,maps,media,native,tables}/**`,
+    `src/pages/settings/{Database,Developer,Language,Notification,Storage}Settings.vue`
+  - `D` showcase code: `src/components/{dashboard,editors,files,native,showcase}/**`,
+    `src/components/charts/ChartControls.vue`, `src/components/ui/chart/**`,
+    `src/components/layout/{UserMenu,NotificationCenter}.vue`, `src/components/shared/DemoBadge.vue`,
+    `src/data/**`, `src/lib/{demoData,markdown,random,worldMap}.ts`, `src/config/demo.ts`,
+    `src/types/editors.ts`, `src/stores/{session,notifications}.ts`,
+    `src/composables/usePersistentState.ts`, `src/__tests__/phase2.test.ts`, `src-tauri/src/database/seed.rs`
+  - `A` shell: `src/stores/access.ts`, `src/layouts/BareLayout.vue`, `src/pages/access/{Setup,Unlock}Page.vue`
+  - `M` navigation and pages: `src/config/{navigation,settings}.ts`, `src/router/*`, `src/App.vue`,
+    `src/pages/SectionPage.vue`, `src/pages/settings/{Settings,General,About}*.vue`,
+    `src/components/shared/PhaseNotice.vue`, `src/components/layout/*`
+  - `M` services: `src/services/{db,native,storage}.ts`
+  - `M` backend: `src-tauri/src/{lib.rs,commands/*,database/*,models/mod.rs}`, `src-tauri/build.rs`,
+    `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/capabilities/{default,desktop}.json`,
+    `src-tauri/tauri.conf.json`
+  - `M` dependencies: `package.json`, `bun.lock`
+  - `M` tests and scripts: `src/__tests__/{navigation,phase3,phase6,time}.test.ts`,
+    `scripts/{a11y-check.ts,a11y-allowlist.json,smoke-native.ts}`
+  - `M` docs: `doc/**`, `CHANGELOG.md`, `CONTRIBUTING.md`, `PROJECT_SHEET.md`, `DEVELOPMENT_PHASES.md`
+- **Description:**
+  - Removes every showcase page, its demo data and the demo authentication. Removes 34 npm
+    packages (FullCalendar, Leaflet, Tiptap, CodeMirror, world-atlas, unovis and others) and two
+    Rust plugins (clipboard-manager, global-shortcut). `Cargo.lock` goes from 505 to 453 packages.
+  - New navigation: Dashboard, Transactions, Accounts, Budget, Reports, then More (Schedules,
+    Rules, Categories, Payees, Import, Backup, Settings). Each section not built yet shows a
+    "Coming in Phase N" state. Settings keeps General, Appearance and About, and lists Currency,
+    Security, Data and Notifications for later phases.
+  - Adds `/setup` and `/unlock`, full-screen, and a router guard driven by
+    `accessRedirect(status, path)`. The status stays `inactive` until Phase 3.
+  - Narrows the backend to `app_info`, `kv_*` (settings only) and the tray commands. The demo seed
+    no longer runs. The `0001_init.sql` schema is unchanged; Phase 2 replaces it.
+  - CSP: removes the OpenStreetMap and asset origins, and adds `object-src 'none'`,
+    `frame-src 'none'`, `base-uri 'self'` and `form-action 'self'`. Capabilities: removes
+    clipboard, notification, global-shortcut, window-control and directory-listing permissions,
+    and the `$APPDATA/sandbox` fs scope.

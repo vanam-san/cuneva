@@ -1,62 +1,62 @@
 # Architecture
 
-Generated from the repository structure at commit `f23f933` plus the uncommitted release-tag
-workflow. Refresh when components or their relationships change.
+Generated from the repository structure at commit `4303e22` plus the uncommitted Phase 1 change
+(showcase removed, app shell built). Refresh when components or their relationships change.
 
 ```mermaid
 flowchart TB
   subgraph Frontend["Vue 3 frontend (src/) — runs in the system WebView"]
     main["main.ts<br/>await initStorage() → error handlers → Pinia + Router → mount<br/>startup failure → lib/startupError fallback screen"]
-    app["App.vue<br/>adaptive layout switch (async, with load-error fallback),<br/>Toaster, CommandPalette, ConfirmDialog"]
+    app["App.vue<br/>layout switch (async, with load-error fallback): Bare for setup/unlock,<br/>else Desktop or Mobile; Toaster, CommandPalette, ConfirmDialog"]
     subgraph Layouts["layouts/"]
       desktop["DesktopLayout<br/>SkipLink + SidebarProvider + AppSidebar + AppTopbar<br/>ErrorBoundary around the routed page"]
-      mobile["MobileLayout<br/>SkipLink + MobileTopBar + MobileDrawer + MobileBottomNav<br/>ErrorBoundary around the routed page"]
+      mobile["MobileLayout<br/>SkipLink + MobileTopBar + MobileDrawer + MobileBottomNav (5 + More)<br/>ErrorBoundary around the routed page"]
+      bare["BareLayout<br/>full-screen, no navigation (setup, unlock)"]
     end
-    chrome["components/layout/<br/>sidebar · topbar · breadcrumbs · theme · notifications<br/>UserMenu (session-aware) · CommandPalette · Mobile*"]
-    shared["components/ shared · forms · charts · dashboard · editors · showcase<br/>native (playground cards) · files (DeviceFileBrowser)"]
+    chrome["components/layout/<br/>sidebar · topbar · breadcrumbs · theme · CommandPalette · Mobile*"]
+    shared["components/ shared (PageHeader, PhaseNotice, ErrorBoundary…) · forms · charts (EChart)"]
     ui["components/ui/<br/>shadcn-vue (reka-ui) primitives"]
-    pages["pages/<br/>dashboard · charts · components · tables · forms · calendar · kanban<br/>chat · files · media · editors · maps · auth · native · settings"]
-    navcfg["config/navigation.ts<br/>single source of truth for sections"]
-    router["router/routes.ts + pages.ts<br/>routes built from navigation; section → page map"]
-    data["data/<br/>seeded demo generators + pure helpers"]
-    lib["lib/<br/>random · demoData · export (CSV, native save) · format · markdown<br/>echarts registry · cssColor · worldMap · dates"]
-    stores["stores/<br/>appearance · settings · session · notifications · ui"]
-    composables["composables/<br/>usePersistentState · useNativeAction · useConfirm · useChartTheme<br/>usePlatform · useAppInfo · useBreadcrumbs · useActiveSection<br/>useBackDismiss (Android back button)"]
+    pages["pages/<br/>SectionPage (Coming in Phase N) · settings (General, Appearance, About)<br/>access/SetupPage · access/UnlockPage · NotFoundPage"]
+    navcfg["config/navigation.ts<br/>Main: Dashboard · Transactions · Accounts · Budget · Reports<br/>More: Schedules · Rules · Categories · Payees · Import · Backup · Settings"]
+    router["router/<br/>routes built from navigation + /setup, /unlock<br/>beforeEach: accessRedirect(status, path)"]
+    lib["lib/<br/>export (CSV, native save) · format · echarts registry · cssColor · dates"]
+    stores["stores/<br/>appearance · settings · access (status: inactive until Phase 3) · ui"]
+    composables["composables/<br/>useNativeAction · useConfirm · useChartTheme · usePlatform<br/>useAppInfo · useBreadcrumbs · useActiveSection · useBackDismiss"]
     subgraph Services["services/"]
-      storage["storage.ts<br/>appStorage: in-memory cache, ordered write-back,<br/>one-time localStorage import, resetDemoData"]
-      dbsvc["db.ts<br/>typed invoke() wrappers for Rust commands"]
-      native["native.ts<br/>dialog · fs · clipboard · notification · os · window<br/>global-shortcut · log wrappers + platform gating"]
+      storage["storage.ts<br/>appStorage: in-memory cache, ordered write-back,<br/>one-time localStorage import of settings"]
+      dbsvc["db.ts<br/>typed invoke() wrappers: kv_* (settings), tray_*"]
+      native["native.ts<br/>dialog · fs (picked files) · os · log wrappers + platform gating"]
       errors["errors.ts<br/>global error handlers → log + toast<br/>chunk-load reload once per version"]
     end
   end
 
   subgraph Backend["Tauri 2 / Rust backend (src-tauri/)"]
-    rlib["lib.rs<br/>Builder: plugins, invoke handler, setup<br/>(open DB, create sandbox dir, tray on desktop)"]
-    cmds["commands/<br/>app.rs: app_info<br/>db.rs: kv_* · notes_* · activity_* · db_info/vacuum/reset<br/>system.rs: storage_info · read_recent_logs · ipc_ping · tray_*"]
-    dbmod["database/<br/>Database (Mutex&lt;Connection&gt;, WAL)<br/>migrations.rs (PRAGMA user_version) · repo.rs · seed.rs"]
-    migr["migrations/0001_init.sql<br/>settings · demo_state · notes · activity_log"]
+    rlib["lib.rs<br/>Builder: plugins, invoke handler, setup<br/>(open DB, tray on desktop)"]
+    cmds["commands/<br/>app.rs: app_info<br/>db.rs: kv_load · kv_set · kv_remove (namespace: settings)<br/>system.rs: tray_available · tray_menu_action (debug only)"]
+    dbmod["database/<br/>Database (Mutex&lt;Connection&gt;, WAL)<br/>migrations.rs (PRAGMA user_version) · repo.rs"]
+    migr["migrations/0001_init.sql<br/>starter schema; only settings is used<br/>(replaced by the Cuneva schema in Phase 2)"]
     tray["tray.rs (cfg desktop)<br/>Show / Hide / Quit"]
-    plugins["plugins: log · os · dialog · fs · persisted-scope<br/>clipboard-manager · notification · global-shortcut (desktop)"]
-    caps["capabilities/<br/>default.json (all platforms, fs scope $APPDATA/sandbox)<br/>desktop.json (windows, macOS, linux: window, shortcut, tray action)<br/>mobile.json (android, iOS: app exit for the back button)"]
+    plugins["plugins: log · os · dialog · fs · persisted-scope<br/>notification (registered, no permission until Phase 6)"]
+    caps["capabilities/<br/>default.json (all platforms: app commands, os, dialog open/save,<br/>fs read/write/stat on picked files, no fs scope)<br/>desktop.json (windows, macOS, linux: debug tray action)<br/>mobile.json (android, iOS: app exit for the back button)"]
+    csp["tauri.conf.json CSP<br/>self + IPC only; object-src/frame-src none"]
     android["gen/android/<br/>Gradle project from tauri android init<br/>release signing from keystore.properties / env"]
     buildrs["build.rs<br/>AppManifest: app commands need explicit allow-* grants"]
   end
 
   sqlite[("SQLite file<br/>$APPDATA/cuneva.db")]
-  ls[("localStorage<br/>cuneva:appearance (pre-paint)<br/>browser preview: settings + demo keys")]
-  fsys[("File system<br/>$APPDATA/sandbox + user-picked paths")]
-  osm(["OpenStreetMap tile server"])
+  ls[("localStorage<br/>cuneva:appearance (pre-paint)<br/>browser preview: settings")]
+  fsys[("File system<br/>user-picked paths only")]
 
   main --> storage & errors
   errors --> native
-  main --> app --> desktop & mobile
+  main --> app --> desktop & mobile & bare
   desktop & mobile --> chrome --> ui
-  desktop & mobile --> pages --> shared --> ui
+  desktop & mobile & bare --> pages --> shared --> ui
   navcfg --> router & chrome & pages
   router --> pages
-  pages --> data & lib & composables & stores
-  shared --> native & dbsvc
-  stores & composables --> storage
+  router --> stores
+  pages --> lib & composables & stores
+  stores --> storage
   storage --> dbsvc
   storage -- "browser preview" --> ls
   stores -- "appearance" --> ls
@@ -66,8 +66,8 @@ flowchart TB
   native -- "plugin IPC" --> plugins --> fsys
   rlib --> tray & plugins
   caps -. "permits" .-> cmds & plugins
+  csp -. "restricts" .-> Frontend
   buildrs -. "generates allow-* permissions" .-> caps
-  pages -- "Maps page: tile images" --> osm
 
   subgraph Tooling["Tooling"]
     bun["Bun 1.4.5<br/>install · scripts · vite · vitest · eslint · vue-tsc · tauri CLI"]
@@ -119,46 +119,57 @@ flowchart TB
 
 ## Responsibilities
 
-- **Navigation config** (`src/config/navigation.ts`) defines the 15 showcase sections. The router,
-  sidebar, mobile drawer, bottom bar, breadcrumbs and command palette all derive from it. Every
-  section now has a page in `src/router/pages.ts`.
-- **Persistence.** `services/storage.ts` provides `appStorage`, the storage object behind
-  `usePersistentState` (demo state, `cuneva:demo:*`) and the settings store
-  (`cuneva:settings`).
-  - **In the Tauri app:** `initStorage()` loads both SQLite key/value tables into memory before
-    the app mounts, so reads stay synchronous. Writes are coalesced per key and sent to Rust in
-    order. On first launch, data from earlier localStorage-only versions is imported once. If
-    SQLite fails, the app falls back to localStorage and reports the error in Settings → Database.
+- **Navigation config** (`src/config/navigation.ts`) defines two groups: Main (Dashboard,
+  Transactions, Accounts, Budget, Reports) and More (Schedules, Rules, Categories, Payees, Import,
+  Backup, Settings).
+  - The router, sidebar, mobile drawer, bottom bar, breadcrumbs and command palette all derive
+    from it.
+  - Each section carries the phase that delivers it. Until then the generic `SectionPage` shows a
+    "Coming in Phase N" notice (`role="status"`) and the planned features.
+  - The Android bottom bar shows the five Main sections and a More button that opens the drawer.
+- **App lock routing.** `/setup` and `/unlock` render in `BareLayout`, without navigation. A
+  `router.beforeEach` guard calls the pure `accessRedirect(status, path)` from `stores/access.ts`:
+  - `needs-setup` sends everything to `/setup`;
+  - `locked` sends everything to `/unlock`;
+  - `unlocked` sends `/setup` and `/unlock` to the dashboard;
+  - `inactive` lets everything through.
+
+  The status is `inactive` until the Rust access module arrives in Phase 3.
+- **Persistence.** `services/storage.ts` provides `appStorage`, the storage object behind the
+  settings store (`cuneva:settings`).
+  - **In the Tauri app:** `initStorage()` loads the SQLite `settings` table into memory before the
+    app mounts, so reads stay synchronous. Writes are coalesced per key and sent to Rust in order.
+    On first launch, settings from earlier localStorage-only versions are imported once. If SQLite
+    fails, the app falls back to localStorage and logs the error.
   - **In a browser:** the same keys use localStorage.
   - **Appearance** always stays in localStorage, because `index.html` reads it before first paint.
-- **Demo reset** (`resetDemoData`) flushes pending writes, then calls `db_reset_demo`. That
-  clears `demo_state`, re-seeds the demo notes and restarts the activity log, while keeping
-  settings. Finally it resets live stores.
 - **Database** (`src-tauri/src/database`). One connection runs behind a mutex, with WAL,
   foreign keys and a busy timeout.
   - **Migrations:** numbered `.sql` files are compiled in and tracked by `PRAGMA user_version`.
-    Each runs in its own transaction, and a schema newer than the build is refused.
+    Each runs in its own transaction, and a schema newer than the build is refused. The starter's
+    `0001_init.sql` is still the schema; Phase 2 replaces it with the Cuneva data model and
+    nothing seeds demo rows any more.
   - **Repository functions:** every value is bound as a parameter. Table names come only from a
-    fixed enum, and inputs are length-checked. LIKE wildcards in searches are escaped.
-- **Commands** are `async` (they run off the main thread) and return `AppError`, which is
-  serialised as a plain message.
-- **Native APIs** (`services/native.ts`) wrap the plugins. Every call either works or throws
-  `UnsupportedError` with a reason. Cards label themselves "Desktop + Android" or "Desktop only",
-  and desktop-only controls never call into the plugin on Android.
-- **Permissions.**
+    fixed enum (only `settings` now), and keys and values are length-checked.
+- **Commands** are `async` where they touch the database (they run off the main thread) and
+  return `AppError`, which is serialised as a plain message.
+- **Native APIs** (`services/native.ts`) wrap the dialog, fs, os and log plugins. Every call either
+  works or throws `UnsupportedError` with a reason, so the browser preview degrades gracefully.
+- **Permissions (local-only, least privilege).**
   - `build.rs` declares an app manifest, so every app command needs an explicit `allow-*` grant.
   - `default.json` grants explicit plugin permissions (no plugin-wide defaults except `core` and
-    `log`). It scopes file access without a dialog to `$APPDATA/sandbox/**`.
-  - Files and folders picked in dialogs are added to the scope. `persisted-scope` remembers them
-    across restarts.
-  - `desktop.json` (Windows, macOS, Linux only) grants window control, global shortcut and the
-    debug tray action.
+    `log`). There is no fs scope: files are reached only through an open or save dialog, which adds
+    the picked path to the scope, and `persisted-scope` remembers it.
+  - No shell, HTTP, clipboard, notification, global-shortcut or window-control permission is
+    granted. Tests in `src/__tests__/phase3.test.ts` enforce this.
+  - `desktop.json` (Windows, macOS, Linux only) grants the debug tray action.
 - **Exports** (`lib/export.ts`) use the native save dialog plus `fs` in the Tauri app, and a
   browser download otherwise.
 - **Security.**
-  - **Markdown preview:** raw HTML is disabled, and the output is sanitised with DOMPurify.
+  - **CSP:** `default-src`, `script-src` and `base-uri` are `'self'`; `connect-src` allows only the
+    IPC bridge; `object-src` and `frame-src` are `'none'`. No remote origin appears in any
+    directive, and a test enforces it.
   - **CSV export:** fields are escaped per RFC 4180, and formula-like values are prefixed.
-  - **Remote origins:** the only one is OpenStreetMap tiles (images only).
   - **Native code:** the tray test command refuses to run in release builds.
 - **Versioning and releases.**
   - `VERSION` is the single source of truth. `scripts/version.ts` rewrites the mirrored files as

@@ -1,5 +1,6 @@
 import type { RouteRecordRaw } from 'vue-router'
 import { NAV_SECTIONS } from '@/config/navigation'
+import { SETUP_PATH, UNLOCK_PATH } from '@/stores/access'
 import { pagesFor } from './pages'
 
 declare module 'vue-router' {
@@ -7,6 +8,8 @@ declare module 'vue-router' {
     /** Navigation section this route belongs to. */
     sectionId?: string
     title?: string
+    /** 'bare' renders the page full-screen without navigation (setup, unlock). */
+    layout?: 'bare'
   }
 }
 
@@ -41,6 +44,11 @@ export function buildRoutes(): RouteRecordRaw[] {
       })
     }
   }
+
+  routes.push(
+    { path: SETUP_PATH, name: 'setup', component: () => import('@/pages/access/SetupPage.vue'), meta: { title: 'Set up', layout: 'bare' } },
+    { path: UNLOCK_PATH, name: 'unlock', component: () => import('@/pages/access/UnlockPage.vue'), meta: { title: 'Unlock', layout: 'bare' } },
+  )
 
   routes.push({
     path: '/:pathMatch(.*)*',

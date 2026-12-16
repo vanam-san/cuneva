@@ -4,7 +4,6 @@ import { computed } from 'vue'
 import { Button } from '@/components/ui/button'
 import { useActiveSection } from '@/composables/useActiveSection'
 import { useUiStore } from '@/stores/ui'
-import NotificationCenter from './NotificationCenter.vue'
 import ThemeSwitcher from './ThemeSwitcher.vue'
 
 const ui = useUiStore()
@@ -30,7 +29,6 @@ const subtitle = computed(() => (slug.value ? section.value?.title : undefined))
       <Button variant="ghost" size="icon" class="size-11" aria-label="Search" @click="ui.commandPaletteOpen = true">
         <SearchIcon class="size-5" />
       </Button>
-      <NotificationCenter />
       <ThemeSwitcher />
     </div>
   </header>

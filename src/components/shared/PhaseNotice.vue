@@ -10,12 +10,11 @@ defineProps<{ phase: DeliveryPhase; feature?: string }>()
     role="status"
     class="border-warning/40 bg-warning/10 flex items-start gap-3 rounded-lg border border-dashed px-4 py-3 text-sm"
   >
-    <ConstructionIcon class="text-warning mt-0.5 size-4 shrink-0" />
+    <ConstructionIcon class="text-warning mt-0.5 size-4 shrink-0" aria-hidden="true" />
     <p>
-      <span class="font-medium">In development — Phase {{ phase }}.</span>{{ " " }}
+      <span class="font-medium">Coming in Phase {{ phase }}.</span>{{ " " }}
       <span class="text-muted-foreground">
-        {{ feature ?? 'This section' }} is routed and navigable; its interactive implementation lands in
-        Phase {{ phase }} of the project plan.
+        {{ feature ?? 'This section' }} is not available yet. It arrives in Phase {{ phase }} of the development plan.
       </span>
     </p>
   </div>

@@ -1,14 +1,13 @@
 import { ref } from 'vue'
 import { isTauri } from '@/composables/usePlatform'
 import { SETTINGS_STORAGE_KEY } from '@/config/settings'
-import { DEMO_STORAGE_PREFIX, resetAllDemoData } from '@/lib/demoData'
 import { db, errorMessage, type Namespace } from './db'
 
 /**
- * App storage for settings and demo state.
+ * App storage for settings.
  *
- * In the Tauri app the values live in SQLite (`settings` and `demo_state`
- * tables). `initStorage()` loads them into memory before the app mounts, so
+ * In the Tauri app the values live in SQLite (the `settings` table).
+ * `initStorage()` loads them into memory before the app mounts, so
  * reads stay synchronous; writes go to SQLite in order, coalesced per key.
  * In a plain browser (Vite dev server, tests) the same keys use localStorage.
  *
@@ -27,16 +26,14 @@ let backend: StorageBackend = 'localStorage'
 let timer: ReturnType<typeof setTimeout> | undefined
 let flushing: Promise<void> | null = null
 
-/** Reactive status for Settings → Database / Storage. */
+/** Reactive storage status (backend, last error, items imported). */
 export const storageStatus = ref<{ backend: StorageBackend; error: string | null; imported: number }>({
   backend: 'localStorage',
   error: null,
   imported: 0,
 })
 
-function namespaceFor(key: string): Namespace {
-  return key === SETTINGS_STORAGE_KEY || key.startsWith('cuneva:meta:') ? 'settings' : 'demo'
-}
+const NAMESPACE: Namespace = 'settings'
 
 function schedule() {
   clearTimeout(timer)
@@ -54,8 +51,8 @@ export async function flushStorage(): Promise<void> {
   flushing = (async () => {
     for (const [key, value] of batch) {
       try {
-        if (value === null) await db.kvRemove(namespaceFor(key), key)
-        else await db.kvSet(namespaceFor(key), key, value)
+        if (value === null) await db.kvRemove(NAMESPACE, key)
+        else await db.kvSet(NAMESPACE, key, value)
       } catch (e) {
         storageStatus.value.error = `Could not save “${key}”: ${errorMessage(e)}`
         console.error(storageStatus.value.error)
@@ -98,11 +95,11 @@ export const appStorage = {
 }
 
 function isMigratableKey(key: string): boolean {
-  return key === SETTINGS_STORAGE_KEY || key.startsWith(DEMO_STORAGE_PREFIX)
+  return key === SETTINGS_STORAGE_KEY
 }
 
 /**
- * Copy settings and demo data saved by earlier, localStorage-only versions
+ * Copy settings saved by earlier, localStorage-only versions
  * into SQLite once. Values already in SQLite win. The localStorage copies are
  * left in place (read-only from then on), so nothing is lost if the import fails.
  */
@@ -119,21 +116,20 @@ async function importLocalStorageOnce(): Promise<number> {
   }
   appStorage.setItem(IMPORT_MARKER, new Date().toISOString())
   await flushStorage()
-  if (imported) await db.activityAdd('storage', `Imported ${imported} item(s) from browser storage`).catch(() => {})
   return imported
 }
 
 /**
  * Load persisted state before the app mounts. Inside Tauri this switches to
  * SQLite; if the database cannot be read the app keeps working on localStorage
- * and reports the error in Settings → Database.
+ * and logs the error.
  */
 export async function initStorage(): Promise<StorageBackend> {
   if (!isTauri()) return backend
   try {
-    const [settings, demo] = await Promise.all([db.kvLoad('settings'), db.kvLoad('demo')])
+    const settings = await db.kvLoad('settings')
     cache.clear()
-    for (const { key, value } of [...settings, ...demo]) cache.set(key, value)
+    for (const { key, value } of settings) cache.set(key, value)
     backend = 'sqlite'
     storageStatus.value.backend = 'sqlite'
     storageStatus.value.imported = await importLocalStorageOnce()
@@ -147,21 +143,6 @@ export async function initStorage(): Promise<StorageBackend> {
 
 export function storageBackend(): StorageBackend {
   return backend
-}
-
-/**
- * Reset every demo feature. In the Tauri app this also clears the SQLite demo
- * tables and restores the demo notes; settings are kept. Returns the number of
- * stored demo items cleared.
- */
-export async function resetDemoData(): Promise<number> {
-  if (backend === 'sqlite') {
-    await flushStorage()
-    await db.resetDemo()
-  }
-  const cleared = resetAllDemoData(appStorage)
-  await flushStorage()
-  return cleared
 }
 
 /** Test hook: return to a clean, localStorage-backed state. */

@@ -1,18 +1,13 @@
-import { LogicalPosition, LogicalSize } from '@tauri-apps/api/dpi'
-import { getCurrentWindow } from '@tauri-apps/api/window'
-import { readText as clipboardRead, writeText as clipboardWrite } from '@tauri-apps/plugin-clipboard-manager'
 import { open, save, type DialogFilter } from '@tauri-apps/plugin-dialog'
-import { BaseDirectory, readDir, readFile, readTextFile, stat, writeFile, writeTextFile } from '@tauri-apps/plugin-fs'
+import { readFile, readTextFile, stat, writeFile, writeTextFile } from '@tauri-apps/plugin-fs'
 import { debug as logDebug, error as logError, info as logInfo, warn as logWarn } from '@tauri-apps/plugin-log'
-import { isPermissionGranted, requestPermission, sendNotification } from '@tauri-apps/plugin-notification'
 import { arch, family, locale, platform, type as osType, version as osVersion } from '@tauri-apps/plugin-os'
 import { IS_MOBILE_BUILD, isTauri } from '@/composables/usePlatform'
 
 /**
  * Thin, typed wrappers over Tauri plugins. Every function either works in the
  * current environment or throws `UnsupportedError` with a readable reason, so
- * callers can show a message instead of crashing (for example desktop-only
- * window controls on Android, or any native call in the browser preview).
+ * callers can show a message instead of crashing (for example any native call in the browser preview).
  */
 
 export type Support = 'all' | 'desktop'
@@ -90,44 +85,6 @@ export async function pickFile(filters?: DialogFilter[]): Promise<PickedFile | n
   return typeof path === 'string' ? { path, name: baseName(path) } : null
 }
 
-/** Pick a folder; it and its subfolders become readable (and remembered across restarts). */
-export async function pickDirectory(): Promise<string | null> {
-  assertSupported('Folder picker', 'all')
-  const path = await open({ directory: true, recursive: true, multiple: false })
-  return typeof path === 'string' ? path : null
-}
-
-export interface DirItem {
-  name: string
-  path: string
-  isDirectory: boolean
-  size: number | null
-  modified: string | null
-}
-
-function join(dir: string, name: string): string {
-  const sep = dir.includes('\\') && !dir.includes('/') ? '\\' : '/'
-  return dir.endsWith(sep) ? `${dir}${name}` : `${dir}${sep}${name}`
-}
-
-export async function listDirectory(dir: string): Promise<DirItem[]> {
-  assertSupported('Folder listing', 'all')
-  const entries = await readDir(dir)
-  return Promise.all(
-    entries
-      .filter((e) => !e.isSymlink)
-      .map(async (e) => {
-        const path = join(dir, e.name)
-        try {
-          const info = await stat(path)
-          return { name: e.name, path, isDirectory: e.isDirectory, size: e.isDirectory ? null : info.size, modified: info.mtime ? info.mtime.toISOString() : null }
-        } catch {
-          return { name: e.name, path, isDirectory: e.isDirectory, size: null, modified: null }
-        }
-      }),
-  )
-}
-
 export const MAX_PREVIEW_BYTES = 10 * 1024 * 1024
 
 export async function readBytes(path: string): Promise<Uint8Array> {
@@ -157,124 +114,6 @@ export async function saveAs(defaultName: string, data: Uint8Array | string, fil
   else await writeFile(path, data)
   void log('info', `Saved ${baseName(path)}`)
   return path
-}
-
-/** Files in the app's private sandbox folder (`$APPDATA/sandbox`), no dialog needed. */
-export const sandbox = {
-  dir: 'sandbox',
-  async write(name: string, text: string): Promise<void> {
-    assertSupported('Sandbox files', 'all')
-    await writeTextFile(`sandbox/${name}`, text, { baseDir: BaseDirectory.AppData })
-  },
-  async read(name: string): Promise<string> {
-    assertSupported('Sandbox files', 'all')
-    return readTextFile(`sandbox/${name}`, { baseDir: BaseDirectory.AppData })
-  },
-  async list(): Promise<string[]> {
-    assertSupported('Sandbox files', 'all')
-    return (await readDir('sandbox', { baseDir: BaseDirectory.AppData })).filter((e) => e.isFile).map((e) => e.name)
-  },
-}
-
-// ---------------------------------------------------------------- clipboard
-
-export async function copyText(text: string): Promise<void> {
-  if (isTauri()) return clipboardWrite(text)
-  if (!navigator.clipboard) throw new UnsupportedError('Clipboard', 'is not available in this browser')
-  return navigator.clipboard.writeText(text)
-}
-
-export async function pasteText(): Promise<string> {
-  if (isTauri()) return (await clipboardRead()) ?? ''
-  if (!navigator.clipboard?.readText) throw new UnsupportedError('Clipboard reading', 'is not available in this browser')
-  return navigator.clipboard.readText()
-}
-
-// ---------------------------------------------------------------- notifications
-
-export type NotifyResult = 'sent' | 'denied'
-
-export async function notify(title: string, body: string): Promise<NotifyResult> {
-  if (!isTauri()) {
-    if (typeof Notification === 'undefined') throw new UnsupportedError('Notifications', 'are not available in this browser')
-    const perm = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission
-    if (perm !== 'granted') return 'denied'
-    new Notification(title, { body })
-    return 'sent'
-  }
-  let granted = await isPermissionGranted()
-  if (!granted) granted = (await requestPermission()) === 'granted'
-  if (!granted) return 'denied'
-  sendNotification({ title, body })
-  return 'sent'
-}
-
-// ---------------------------------------------------------------- window (desktop)
-
-export const windowControls = {
-  async minimize() {
-    assertSupported('Window controls', 'desktop')
-    await getCurrentWindow().minimize()
-  },
-  async toggleMaximize() {
-    assertSupported('Window controls', 'desktop')
-    await getCurrentWindow().toggleMaximize()
-  },
-  async close() {
-    assertSupported('Window controls', 'desktop')
-    await getCurrentWindow().close()
-  },
-  async setSize(width: number, height: number) {
-    assertSupported('Window resizing', 'desktop')
-    await getCurrentWindow().setSize(new LogicalSize(width, height))
-  },
-  async setPosition(x: number, y: number) {
-    assertSupported('Window positioning', 'desktop')
-    await getCurrentWindow().setPosition(new LogicalPosition(x, y))
-  },
-  async center() {
-    assertSupported('Window positioning', 'desktop')
-    await getCurrentWindow().center()
-  },
-  /** Current logical size and position. */
-  async geometry() {
-    assertSupported('Window geometry', 'desktop')
-    const w = getCurrentWindow()
-    const factor = await w.scaleFactor()
-    const [size, pos, maximized] = await Promise.all([w.innerSize(), w.outerPosition(), w.isMaximized()])
-    return {
-      width: Math.round(size.toLogical(factor).width),
-      height: Math.round(size.toLogical(factor).height),
-      x: Math.round(pos.toLogical(factor).x),
-      y: Math.round(pos.toLogical(factor).y),
-      maximized,
-    }
-  },
-}
-
-// ---------------------------------------------------------------- global shortcuts (desktop)
-
-export async function registerShortcut(accelerator: string, onPress: () => void): Promise<void> {
-  assertSupported('Global shortcuts', 'desktop')
-  const gs = await import('@tauri-apps/plugin-global-shortcut')
-  if (await gs.isRegistered(accelerator)) await gs.unregister(accelerator)
-  await gs.register(accelerator, (event) => {
-    if (event.state === 'Pressed') onPress()
-  })
-}
-
-export async function unregisterShortcut(accelerator: string): Promise<void> {
-  if (!isSupported('desktop')) return
-  const gs = await import('@tauri-apps/plugin-global-shortcut')
-  await gs.unregister(accelerator)
-}
-
-export async function focusWindow(): Promise<void> {
-  if (!isSupported('desktop')) return
-  const w = getCurrentWindow()
-  await w.unminimize()
-  await w.show()
-  await w.setFocus()
 }
 
 // ---------------------------------------------------------------- logging

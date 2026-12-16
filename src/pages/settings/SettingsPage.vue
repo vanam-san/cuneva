@@ -9,12 +9,7 @@ import { useActiveSection } from '@/composables/useActiveSection'
 import type { DeliveryPhase } from '@/types/navigation'
 import AboutSettings from './AboutSettings.vue'
 import AppearanceSettings from './AppearanceSettings.vue'
-import DatabaseSettings from './DatabaseSettings.vue'
-import DeveloperSettings from './DeveloperSettings.vue'
 import GeneralSettings from './GeneralSettings.vue'
-import LanguageSettings from './LanguageSettings.vue'
-import NotificationSettings from './NotificationSettings.vue'
-import StorageSettings from './StorageSettings.vue'
 
 const settings = findSection('settings')!
 const { slug } = useActiveSection()
@@ -23,15 +18,10 @@ const current = computed(() => settings.children?.find((c) => c.slug === slug.va
 const implemented: Record<string, { component: Component; props?: Record<string, unknown> }> = {
   general: { component: GeneralSettings },
   appearance: { component: AppearanceSettings },
-  notifications: { component: NotificationSettings },
-  language: { component: LanguageSettings },
-  about: { component: AboutSettings, props: { variant: 'about' } },
-  updates: { component: AboutSettings, props: { variant: 'updates' } },
-  database: { component: DatabaseSettings },
-  storage: { component: StorageSettings },
-  developer: { component: DeveloperSettings },
+  about: { component: AboutSettings },
 }
-const pendingPhase: Record<string, DeliveryPhase> = {}
+/** Settings pages that arrive in a later phase. */
+const pendingPhase: Record<string, DeliveryPhase> = { currency: 7, security: 3, data: 4, notifications: 6 }
 </script>
 
 <template>
@@ -62,7 +52,7 @@ const pendingPhase: Record<string, DeliveryPhase> = {}
         />
         <div v-else-if="current" class="space-y-4">
           <h2 class="text-lg font-semibold">{{ current.title }}</h2>
-          <PhaseNotice :phase="pendingPhase[current.slug] ?? 2" :feature="`${current.title} settings`" />
+          <PhaseNotice :phase="pendingPhase[current.slug] ?? 9" :feature="`${current.title} settings`" />
         </div>
       </div>
     </div>
