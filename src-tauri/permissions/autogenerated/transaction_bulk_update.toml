@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-transaction-bulk-update"
+description = "Enables the transaction_bulk_update command without any pre-configured scope."
+commands.allow = ["transaction_bulk_update"]
+
+[[permission]]
+identifier = "deny-transaction-bulk-update"
+description = "Denies the transaction_bulk_update command without any pre-configured scope."
+commands.deny = ["transaction_bulk_update"]

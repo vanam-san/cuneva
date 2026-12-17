@@ -1043,26 +1043,113 @@ pub(crate) mod tests {
         v.access().unlock(OLD_PW).unwrap();
     }
 
-    /// The golden fixture: a backup made in the Linux test container, committed, and restored
-    /// by every later build (PROJECT_SHEET §5). Regenerate only for a new format or schema
-    /// version: `cargo test -- --ignored make_golden_fixture`.
+    /// The golden fixtures: backups made in the Linux test container, committed, and restored
+    /// by every later build (PROJECT_SHEET §5). One per schema version; an older one is never
+    /// regenerated. `golden-v1` is schema 1 (Phase 4) and is restored, then migrated.
     pub(crate) const GOLDEN: &str = concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/tests/fixtures/golden-v1.cunevabak"
     );
+    /// Schema 2 (Phase 5): `fill` plus an imported bank statement (an import batch, import
+    /// references and a saved CSV mapping). Regenerate only for a new schema version:
+    /// `cargo test -- --ignored make_golden_fixture`.
+    pub(crate) const GOLDEN_V2: &str = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/golden-v2.cunevabak"
+    );
+    const GOLDEN_V2_STATEMENT: &[u8] = include_bytes!("../../tests/fixtures/import/in-bank.csv");
+
+    fn bank_id(conn: &Connection) -> String {
+        conn.query_row("SELECT id FROM accounts WHERE name = 'Bank'", [], |r| {
+            r.get(0)
+        })
+        .unwrap()
+    }
 
     #[test]
-    #[ignore = "writes the committed golden fixture"]
+    #[ignore = "writes the committed golden fixture for the current schema"]
     fn make_golden_fixture() {
+        use crate::import::{ImportOptions, ledger};
         let dir = tempfile::tempdir().unwrap();
         let mut conn = Connection::open(dir.path().join("golden.db")).unwrap();
         crate::database::configure(&conn).unwrap();
         crate::database::prepare(&mut conn, "linux").unwrap();
         fill(&mut conn);
-        let out = Path::new(GOLDEN);
+        let bank = bank_id(&conn);
+        let options = ImportOptions::default();
+        let preview =
+            ledger::preview(&conn, &bank, "in-bank.csv", GOLDEN_V2_STATEMENT, &options).unwrap();
+        let include: Vec<usize> = preview
+            .rows
+            .iter()
+            .filter(|r| r.include)
+            .map(|r| r.index)
+            .collect();
+        ledger::commit(
+            &mut conn,
+            &bank,
+            "in-bank.csv",
+            GOLDEN_V2_STATEMENT,
+            &options,
+            &include,
+        )
+        .unwrap();
+        let out = Path::new(GOLDEN_V2);
         fs::create_dir_all(out.parent().unwrap()).unwrap();
         let _ = fs::remove_file(out);
         write_backup(&conn, dir.path(), out, "0.1.0", "linux").unwrap();
+    }
+
+    #[test]
+    fn golden_v2_fixture_restores() {
+        use crate::import::{ImportOptions, ledger};
+        let bytes = fs::read(GOLDEN_V2).expect("tests/fixtures/golden-v2.cunevabak is committed");
+        let staged = stage_bytes(&bytes).unwrap();
+        assert_eq!(staged.manifest.platform, "linux");
+        assert_eq!(staged.manifest.schema_version, 2);
+        assert_eq!(
+            (staged.summary.accounts, staged.summary.transactions),
+            (3, 12)
+        );
+        let dir = tempfile::tempdir().unwrap();
+        let db = file_db(dir.path());
+        let store = BackupStore::open(&dir.path().join("backups")).unwrap();
+        restore(&db, &store, &staged, 1).unwrap();
+        let conn = db.conn().unwrap();
+        let bank = bank_id(&conn);
+        let balance = balances::accounts(&conn, None)
+            .unwrap()
+            .into_iter()
+            .find(|b| b.account_id == bank)
+            .unwrap()
+            .balance
+            .minor();
+        // `fill`'s Bank balance plus the statement: in 1,25,312.75, out 8,055.00.
+        assert_eq!(
+            balance,
+            5_000_000 - 100_000 - 200_000 + 12_531_275 - 805_500
+        );
+        let (batches, refs, mappings): (i64, i64, i64) = conn
+            .query_row(
+                "SELECT (SELECT count(*) FROM import_batches WHERE row_count = 6),
+                        (SELECT count(DISTINCT import_ref) FROM transactions),
+                        (SELECT count(*) FROM import_mappings)",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .unwrap();
+        assert_eq!((batches, refs, mappings), (1, 6, 1));
+        // The restored file still recognises the statement as imported.
+        let again = ledger::preview(
+            &conn,
+            &bank,
+            "in-bank.csv",
+            GOLDEN_V2_STATEMENT,
+            &ImportOptions::default(),
+        )
+        .unwrap();
+        assert_eq!((again.new_count, again.duplicate_count), (0, 6));
+        assert!(transactions::violations(&conn).unwrap().is_empty());
     }
 
     #[test]

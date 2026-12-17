@@ -141,7 +141,7 @@ export const NAV_GROUPS: NavGroup[] = [
         icon: FileUpIcon,
         phase: 5,
         description: 'Bring in bank statements and export your transactions.',
-        features: ['CSV with saved column mapping', 'OFX/QFX and QIF', 'Preview and duplicate detection', 'Undo an import', 'Export to CSV, XLSX and JSON'],
+        features: ['CSV with saved column mapping', 'OFX/QFX, QIF, CAMT.053 and MT940', 'Preview and duplicate detection', 'Undo an import', 'Export to CSV, XLSX and JSON'],
       },
       {
         id: 'backup',

@@ -1,0 +1,37 @@
+!Account
+NEveryday
+TBank
+^
+!Type:Bank
+D3/ 1'26
+T-1,234.56
+PCity Grocer
+MWeekly shop
+LFood:Groceries
+^
+D03/15/2026
+T2,500.00
+PEmployer Inc
+CX
+N1001
+^
+D3/20'26
+T-300.00
+PHome Store
+SHome
+$-100.00
+SGarden
+$-200.00
+^
+D3/31'26
+T-50.00
+L[Savings]
+^
+!Type:Invst
+D3/31'26
+NBuy
+YACME
+I10
+Q5
+T50.00
+^

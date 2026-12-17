@@ -207,8 +207,63 @@ export interface TransactionFilter {
   search?: string
   minAmount?: Minor
   maxAmount?: Minor
+  cleared?: ClearedState
+  importBatchId?: string
+  /** 1–5000 rows; default 500. */
   limit?: number
   offset?: number
+  /** Keyset paging: rows after this one in newest-first order. */
+  before?: PageCursor
+}
+
+export interface PageCursor {
+  date: string
+  id: string
+}
+
+/** Count and totals per currency of the rows a filter matches. */
+export interface TransactionSummary {
+  currency: string
+  count: number
+  income: Minor
+  /** Negative. */
+  expense: Minor
+  /** Net of transfer sides in the matched rows. */
+  transfers: Minor
+}
+
+/** One change applied to many transactions. Unset fields are left alone. */
+export interface BulkUpdate {
+  ids: string[]
+  /** Plain transactions only; splits and transfers are skipped. */
+  categoryId?: string | null
+  clearCategory?: boolean
+  payeeId?: string | null
+  clearPayee?: boolean
+  cleared?: ClearedState | null
+  addTagIds?: string[]
+  removeTagIds?: string[]
+}
+
+export interface BulkResult {
+  changed: number
+  skipped: number
+}
+
+export interface ReconcileInput {
+  accountId: string
+  statementDate: string
+  statementBalance: Minor
+}
+
+export interface ReconcileResult {
+  reconciled: number
+  clearedBalance: Minor
+}
+
+export interface PayeeMergeInput {
+  targetId: string
+  sourceIds: string[]
 }
 
 export interface BudgetEntry {
@@ -342,6 +397,9 @@ export interface LedgerBackend {
   payeeCreate(input: PayeeInput): Promise<Payee>
   payeeUpdate(id: string, input: PayeeInput): Promise<Payee>
   payeeDelete(id: string): Promise<void>
+  payeeMerge(input: PayeeMergeInput): Promise<Payee>
+  /** The payee's default category, else the one most used on its recent transactions. */
+  payeeUsualCategory(id: string): Promise<string | null>
 
   tagList(): Promise<Tag[]>
   tagCreate(input: TagInput): Promise<Tag>
@@ -355,6 +413,10 @@ export interface LedgerBackend {
   transactionDelete(id: string): Promise<void>
   transferCreate(input: TransferInput): Promise<[Transaction, Transaction]>
   transferUpdate(transferId: string, input: TransferInput): Promise<[Transaction, Transaction]>
+  transactionSummary(filter?: TransactionFilter): Promise<TransactionSummary[]>
+  transactionBulkUpdate(change: BulkUpdate): Promise<BulkResult>
+  transactionBulkDelete(ids: string[]): Promise<BulkResult>
+  accountReconcile(input: ReconcileInput): Promise<ReconcileResult>
 
   balanceAccounts(asOf?: string): Promise<AccountBalance[]>
   balanceTotals(asOf?: string): Promise<CurrencyTotal[]>

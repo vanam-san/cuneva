@@ -422,10 +422,10 @@ describe('a11y:check route coverage', () => {
     for (const r of buildRoutes()) {
       if (r.path.includes(':pathMatch')) continue
       if (r.redirect) continue
-      if (r.path.includes(':slug')) {
-        const prefix = r.path.replace('/:slug', '')
-        expect([...scanned].some((p) => p.startsWith(`${prefix}/`))).toBe(true)
-      } else expect(scanned.has(r.path)).toBe(true)
+      if (r.path.includes(':slug') || r.path.includes(':id')) {
+        const prefix = r.path.replace(/\/:(slug|id)$/, '')
+        expect([...scanned].some((p) => p.startsWith(`${prefix}/`)), r.path).toBe(true)
+      } else expect(scanned.has(r.path), r.path).toBe(true)
     }
     expect(scanned.has('/this-page-does-not-exist')).toBe(true)
   })

@@ -1,7 +1,7 @@
 # Project sheet — Cuneva (local-only, Android)
 
 Status: **approved 2026-12-15; Phases 0–1 accepted, Phase 2 complete. Scope changed to Android only on 2026-12-16
-(D10); Phase 3 accepted 2026-12-16.** Phases are in
+(D10); Phase 3 accepted 2026-12-16; Phase 4 accepted 2026-12-17; Phase 5 complete 2026-12-17, awaiting acceptance.** Phases are in
 [DEVELOPMENT_PHASES.md](DEVELOPMENT_PHASES.md). Agent rules: `AGENTS.md` (inherited from the
 starter) plus the global baseline <https://github.com/vanam-san/agents.md/blob/main/AGENTS.md>.
 
@@ -99,7 +99,7 @@ This covers a malformed restored file as well as bugs.
 | Schedules | Bills and income that recur; upcoming list; post now or skip; auto-post on app open |
 | Reports | Spending by category, income vs. expense, cash flow, net worth over time, trends; date-range filter; export to PNG or CSV |
 | Dashboard | This month's spending vs. budget, balances, upcoming schedules, recent transactions |
-| Import and export | Import **CSV** (column mapping saved per account), **OFX/QFX** and **QIF**: date and amount formats, preview, duplicate detection, rules applied, undo by batch. Export transactions as **CSV, XLSX and JSON**. Exchange rates can be imported from a CSV file, for example a downloaded RBI or ECB reference-rate file. The file is loaded by hand; nothing is fetched. |
+| Import and export | Import **CSV** (column mapping saved per account), **OFX/QFX**, **QIF**, **CAMT.053** and **MT940** (D18): international date and number formats, text encodings and currency checks, preview, duplicate detection (D15), rules applied (Phase 6, D17), undo by batch. Export transactions as **CSV, XLSX and JSON**. Exchange rates can be imported from a CSV file, for example a downloaded RBI or ECB reference-rate file. The file is loaded by hand; nothing is fetched. |
 | Currency | **INR is the default base currency**, formatted in Indian style (₹1,23,456.78). Other currencies (USD, EUR, GBP, AED, SGD and so on, from the ISO 4217 list) can be switched on in Settings. |
 | Foreign-currency entry | **Per transaction:** pick a currency, enter the amount and the exchange rate. The app shows the converted INR (or account-currency) amount and saves both. Example: $50 at 83.20 = ₹4,160.00. The rate defaults to the latest one saved for that currency and can be edited. |
 | Foreign-currency accounts | An account can hold another currency, such as a USD wallet. Transfers between currencies ask for the rate or for both amounts. |
@@ -244,6 +244,13 @@ Visual Studio. Every check and build runs through `scripts/docker.ps1`.
 | D9 | Keyboard-first register and command palette | **Decided 2026-12-16:** not in v1.0. The wide layout stays for tablets; quick-add is the fast-entry path. |
 | D10 | Platforms | **Decided 2026-12-16:** Android only. Windows and Linux are dropped; their build setup is removed in Phase 8. |
 | D11 | App lock details (Phase 3) | **Decided 2026-12-16:** Argon2id 64 MiB / t=3 / p=1; auto-lock settings stored device-local in `access.json`; UI preferences (theme, language) stay readable while locked, all financial data is gated; auto-lock after 5 min idle; background lock on with a 30 s grace period. |
+| D12 | XLSX export | **Decided 2026-12-17 (Phase 5):** a small XLSX writer on the `zip` crate already used for backups; `calamine` only as a dev-dependency to read the files back in tests. |
+| D13 | CSV reading | **Decided 2026-12-17 (Phase 5):** the `csv` crate. |
+| D14 | Virtual list | **Decided 2026-12-17 (Phase 5):** `@tanstack/vue-virtual`. |
+| D15 | Import duplicates | **Decided 2026-12-17 (Phase 5):** sure duplicate = same bank reference (`import_ref`), never imported again; possible duplicate = same account and amount within ±3 days, shown and left out unless chosen. |
+| D16 | Speed targets | **Decided 2026-12-17 (Phase 5):** with 10,000 transactions, first rows under 500 ms, search under 300 ms, scrolling at 50 fps or better. Built for about half of each; checked on the emulator in Phase 5 and on a real phone in Phase 8. |
+| D17 | Rules on import | **Decided 2026-12-17:** rules run on import from Phase 6, when the rules engine arrives. |
+| D18 | European statements | **Decided 2026-12-17:** CAMT.053 (ISO 20022 XML) and MT940 (SWIFT) import are in Phase 5, with the international number, date, encoding and currency handling. |
 
 
 ## 10. Name check: "Cuneva" (checked 2026-12-15, web search only; not legal advice)

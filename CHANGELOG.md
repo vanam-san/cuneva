@@ -28,6 +28,18 @@ that project's history is in its own changelog.
   not. An encrypted backup opens only with that password.
 - Optional automatic daily backups on the device (the newest 7 are kept), and a reminder to export
   a copy elsewhere because uninstalling the app deletes them.
+- Accounts: a list with your net worth, a page for each account with its balance and
+  transactions, archiving, and reconciling against a bank statement balance.
+- Transactions: a fast list that stays smooth with thousands of entries (two columns on tablets),
+  day, week and month views, search and filters, and editing or deleting many at once.
+- Quick add: a + button with a large amount pad; picking a payee fills in its usual category.
+- Transfers between accounts and transactions split across several categories.
+- Categories, payees and tags can be added, renamed, hidden or deleted, and two payees can be
+  merged into one.
+- Import bank statements in CSV, OFX/QFX, QIF, CAMT.053 and MT940, including European and Indian
+  number and date formats. You see every row before importing, already imported rows are
+  skipped, and an import can be undone.
+- Export your transactions to CSV, Excel (XLSX) or JSON.
 
 ### Removed
 

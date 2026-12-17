@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-import-undo"
+description = "Enables the import_undo command without any pre-configured scope."
+commands.allow = ["import_undo"]
+
+[[permission]]
+identifier = "deny-import-undo"
+description = "Denies the import_undo command without any pre-configured scope."
+commands.deny = ["import_undo"]

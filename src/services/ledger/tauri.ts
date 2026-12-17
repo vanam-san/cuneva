@@ -33,6 +33,8 @@ export const tauriLedger: LedgerBackend = {
   payeeCreate: (input) => invoke('payee_create', { input }),
   payeeUpdate: (id, input) => invoke('payee_update', { id, input }),
   payeeDelete: (id) => invoke('payee_delete', { id }),
+  payeeMerge: (input) => invoke('payee_merge', { input }),
+  payeeUsualCategory: (id) => invoke('payee_usual_category', { id }),
 
   tagList: () => invoke('tag_list'),
   tagCreate: (input) => invoke('tag_create', { input }),
@@ -46,6 +48,10 @@ export const tauriLedger: LedgerBackend = {
   transactionDelete: (id) => invoke('transaction_delete', { id }),
   transferCreate: (input) => invoke('transfer_create', { input }),
   transferUpdate: (transferId, input) => invoke('transfer_update', { transferId, input }),
+  transactionSummary: (filter = {}) => invoke('transaction_summary', { filter }),
+  transactionBulkUpdate: (change) => invoke('transaction_bulk_update', { change }),
+  transactionBulkDelete: (ids) => invoke('transaction_bulk_delete', { ids }),
+  accountReconcile: (input) => invoke('account_reconcile', { input }),
 
   balanceAccounts: (asOf) => invoke('balance_accounts', { asOf: asOf ?? null }),
   balanceTotals: (asOf) => invoke('balance_totals', { asOf: asOf ?? null }),

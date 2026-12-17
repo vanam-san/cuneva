@@ -1,7 +1,7 @@
 # Development phases — Cuneva
 
 Status: **approved 2026-12-15; Phases 0–1 accepted, Phase 2 complete (2026-12-16); Phase 3 accepted
-(2026-12-16); Phase 4 complete (2026-12-16), awaiting acceptance.** Use with
+(2026-12-16); Phase 4 accepted (2026-12-17); Phase 5 complete (2026-12-17), awaiting acceptance.** Use with
 [PROJECT_SHEET.md](PROJECT_SHEET.md) and `AGENTS.md`. Each phase ends at a gate with a completion
 report: what changed, the commands run and their real results, what is untested, and the risks.
 Work stops at every gate for the owner's go-ahead. Every phase refreshes `doc/` when it changes
@@ -196,7 +196,7 @@ works.
 - Manual: export on the emulator → clear the app's data → restore with a new password, with
   matching counts and balances; and the golden fixture restored on the emulator.
 
-### Phase 4 result (2026-12-16)
+### Phase 4 result (2026-12-16, accepted 2026-12-17)
 
 | Item | Result | Evidence |
 |---|---|---|
@@ -234,16 +234,49 @@ works.
   (No keyboard-first register or command palette in v1.0, D9.)
 - Ledger-integrity triggers: split sums, transfer pairs.
 - Category, payee and tag management, including payee merge.
-- Import: CSV (mapping saved per account), OFX/QFX and QIF. Date and number formats, preview,
-  duplicate detection, undo by batch.
+- Import: CSV (mapping saved per account), OFX/QFX, QIF, CAMT.053 and MT940 (D18). International
+  date and number formats, text encodings and currency checks; preview, duplicate detection, undo
+  by batch.
 - Export: CSV, XLSX and JSON.
 
 **Gate:**
 - Component and Rust tests pass.
 - 10,000 transactions stay responsive on the emulator (measured).
-- Import fixtures for CSV, OFX and QIF give exact counts and amounts.
+- Import fixtures for CSV, OFX/QFX, QIF, CAMT.053 and MT940 give exact counts and amounts.
 - The triggers reject bad splits and bad transfers.
 - Exported XLSX and JSON files read back correctly.
+
+### Phase 5 result (2026-12-17)
+
+| Item | Result | Evidence |
+|---|---|---|
+| Migration 0002 | Additive | `import_ref` column and index on `transactions`; `import_batches` rebuilt to allow the sources csv, ofx, qif, camt053 and mt940 (foreign keys off for the rebuild, then `foreign_key_check`); `import_mappings` (CSV mapping per account); the date indexes become `(date, id)` and `(account_id, date, id)` so the keyset pages need no temporary sort. Nothing is dropped or renamed. |
+| Golden fixtures | v1 still restores; **v2 added** | `golden-v2.cunevabak` (19,478 bytes, schema 2) holds an import, its batch, refs and saved mapping; the test restores it and a re-import of the same statement finds 0 new and 6 already imported. The v1 plain and encrypted fixtures restore and migrate as before. |
+| Accounts | Done | List with net worth per currency (assets minus liabilities), budget and off-budget sections, archived toggle; detail page with balance, cleared balance and register; create, edit, archive, restore, delete (refused with transactions); reconcile against a statement balance (refused with the difference when the cleared balance does not match; locks the cleared rows). |
+| Register | Done | Virtual card list (`@tanstack/vue-virtual`, D14) on the page scroller, two columns at 768 px and wider; keyset pages of 200; totals from one SQL summary query; all / day / week / month views with previous and next; search (150 ms pause), filters (account, category, payee, tag, cleared, dates, amounts); select mode with bulk edit (category, payee, cleared state, tags) and bulk delete; export of what is shown. A refresh keeps the current rows on screen; the spinner is for the first load only. |
+| Quick-add and editor | Done | Floating + button with an amount pad; expense, income or transfer; payee typed or picked, and a known payee fills in its usual category (its default, else its most used one among the last 50); splits with a running remainder; tags; cleared state; delete. Converting a plain transaction into a transfer or back is not offered (delete and re-enter). |
+| Triggers | Hold on every new path | Bulk update, bulk delete, reconcile, payee merge, import commit and undo go through the same tables and triggers; Rust tests show bad split sums, one-sided transfers, same-account transfers and edits to reconciled rows are refused, and `ledger_violations` stays empty after each path. |
+| Categories, payees, tags | Done | Groups and categories (create, rename, hide, delete), tags; payees with usual category, delete, and merge (its transactions, schedules and rules move to the kept payee). |
+| Import (D13, D15, D18) | CSV, OFX/QFX, QIF, CAMT.053, MT940 | Format, encoding (UTF-8 with or without BOM, UTF-16 by BOM, Windows-1252 fallback), separator (comma, semicolon, tab, pipe), date order and decimal mark are detected and shown, and each can be changed. Numbers `1,234.56`, `1.234,56`, `1 234,56` (NBSP, narrow NBSP), `1'234.56`; negatives as `-1,00`, `1,00-`, `(1.00)` or DR/CR; symbols and codes stripped; more decimals than the currency allows are refused. A statement in another currency than the account is refused; foreign rows are flagged. Bad lines are skipped one by one with a reason. Sure duplicate: same `import_ref`; possible duplicate: same amount within ±3 days, left out unless chosen. One SQL transaction per import; undo by batch asks again when rows are reconciled. CAMT.053 is read with `quick-xml` (already in the lock through Tauri). Files are read in Rust from the picker's `content://` URI, capped at 20 MiB. |
+| Import fixtures | **Exact** | 8 committed fixtures in `src-tauri/tests/fixtures/import/` (kept byte for byte by `.gitattributes`): Indian bank CSV (6 rows, 3 skipped), German CSV in Windows-1252, French CSV in UTF-16, US OFX in USD, Indian card QFX, Quicken QIF, SEPA CAMT.053 in EUR (1 skipped), MT940 in EUR. Each test checks the count, money in and money out to the paisa or cent, re-import as duplicates and undo. |
+| Export (D12) | CSV, XLSX, JSON | CSV (RFC 4180, cells starting with `= + - @` guarded) and XLSX (hand-written on `zip`) have one row per ledger line, so a split gives one row per part; JSON keeps splits nested. Read back in Rust tests (XLSX with `calamine`, a dev-dependency) and on the emulator. Written in Rust to the place the user picks. |
+| Speed (D16) in Rust | Indexed | `EXPLAIN QUERY PLAN` test: the register queries use the `(date, id)` indexes and no temporary sort. Ignored timing test on 10,000 rows (debug build): first page 0.8 ms, account page 0.6 ms, search 5.8 ms, summary 5.5 ms. |
+| Emulator run | **33/35 pass** | Android 17 x86_64 debug APK in the `android-emulator` container (capped at 7 GB), driven through DevTools, adb and uiautomator (`test-results/phase5-emulator.ts`). 10,000 transactions over three accounts. **First rows: 72–247 ms** (median of 6 about 130 ms; target 500). **Search: 187–203 ms** including the 150 ms pause (target 300); queries alone 8–20 ms. Quick-add through the pad; transfer; split; bad split and same-account transfer refused; bulk edit; reconcile (wrong balance refused with the difference); `in-bank.csv` picked in the system picker → preview 6 new and 3 skipped → imported, amounts exact → undone through the confirmation dialog; CSV, XLSX and JSON saved through the system dialog and read back (10,004 transactions; 10,005 rows in CSV and XLSX because of one split); rotation keeps the page; two columns at tablet width; no WebView errors. 9 screenshots (local, `test-results/phase5-emulator/`, not committed). |
+| Scrolling (D16) | **Not verified** | Target 50 fps. The emulator draws in software (swiftshader): a static page with no app code reached 38 fps with about 66% janky frames, so 50 fps cannot be shown here. The register measured 31–35 fps over two runs with touch swipes and kept about 32 rows in the page after scrolling 20,000 px. Moved to the real-phone check in Phase 8. |
+| Fixed during the run | 3 | The shared confirmation dialog answered "no" to every confirmation (the action button closed the dialog before its click was seen; from the starter, now covered by a test that clicks the real buttons). Picked files showed the folder path (`raw:/storage/…/in-bank.csv`); now only the file name. Search hid the list and totals while loading; now the rows stay on screen. |
+| New packages | 3 crates, 1 npm | `csv` 1.4.0 (+ `csv-core`), `quick-xml` 0.42.0 (already in the lock), `calamine` 0.40.0 (dev only); `Cargo.lock` 483 → 497. `@tanstack/vue-virtual` 3.13.60. |
+| Checks in Docker | **All pass** | lint, typecheck, Vitest 12 files / 310 tests, build, `cargo fmt --check`, clippy `-D warnings`, `cargo test` 156 tests (3 ignored: two fixture generators and the timing test) |
+
+**Not run in Phase 5:**
+- Scrolling at 50 fps is unverified (software-rendered emulator); first rows and search were
+  measured on a debug build, which is slower than release.
+- No real phone (ARM64). Phase 8 adds a speed check on one.
+- On the emulator, only the Indian CSV went through the system picker; the other seven formats are
+  covered by Rust fixture tests. Category, payee and tag screens, payee merge, the day, week and
+  month views and the CSV column mapping screen are covered by Rust and Vitest tests and the
+  browser preview, not by the emulator run.
+- Import fixtures are made by hand in each bank's published layout; no real bank files were
+  supplied, so a bank's variant of a format may still need a fix.
 
 ## Phase 6 — Rules and schedules
 **Work:**
@@ -296,6 +329,8 @@ mobile. Currency tests cover the cases below.
 - Checks and tests run in the Linux container.
 - Android: the emulator runs in the `android-emulator` container.
 - The restore matrix (emulator ↔ phone, golden fixture → Android) is recorded with evidence.
+- Speed on a real ARM64 phone with 10,000 transactions (D16): first rows under 500 ms, search
+  under 300 ms and scrolling at 50 fps or better, measured on a release build.
 - Anything not verified is listed.
 
 ## Phase 9 — Quality, docs and release 1.0.0
@@ -329,3 +364,5 @@ for `APPROVE PR`.
 | A backup with a newer schema restored into an older app | Refused with a clear message. Migrations only move forward. |
 | Users think restore merges two devices | The UI says restore **replaces** the data. Merge is out of scope. |
 | Large Docker images (about 5 GB for Android) | Built once and cached in Docker volumes. |
+| The emulator draws in software, so scrolling speed cannot be judged there | Phase 5 recorded a static-page baseline next to the register; the 50 fps target is checked on a real phone in Phase 8. |
+| Bank files differ from the published formats | Every detected setting can be changed in the preview; bad lines are skipped with a reason; fixtures from real (anonymised) statements are added when the owner supplies them. |

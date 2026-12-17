@@ -53,7 +53,7 @@ pub(crate) fn check_location(location: &str, data_dir: &Path, android: bool) -> 
     Ok(())
 }
 
-fn open_location(app: &AppHandle, location: &str, write: bool) -> AppResult<File> {
+pub(crate) fn open_location(app: &AppHandle, location: &str, write: bool) -> AppResult<File> {
     let data_dir = app.path().app_data_dir()?;
     check_location(location, &data_dir, cfg!(target_os = "android"))?;
     let Ok(path) = FilePath::from_str(location);

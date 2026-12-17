@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-account-reconcile"
+description = "Enables the account_reconcile command without any pre-configured scope."
+commands.allow = ["account_reconcile"]
+
+[[permission]]
+identifier = "deny-account-reconcile"
+description = "Denies the account_reconcile command without any pre-configured scope."
+commands.deny = ["account_reconcile"]

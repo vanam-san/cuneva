@@ -29,6 +29,16 @@ export function buildRoutes(): RouteRecordRaw[] {
       routes.push({ path: section.path, name: section.id, component: pages.index, meta })
     }
 
+    if (pages.detail && !section.children?.length) {
+      routes.push({
+        path: `${section.path}/:id`,
+        name: `${section.id}-detail`,
+        component: pages.detail,
+        props: (route) => ({ id: route.params.id }),
+        meta,
+      })
+    }
+
     if (section.children?.length) {
       const slugs = new Set(section.children.map((c) => c.slug))
       routes.push({

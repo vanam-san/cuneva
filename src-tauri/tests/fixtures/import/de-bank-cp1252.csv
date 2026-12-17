@@ -1,0 +1,5 @@
+Buchungstag;Valutadatum;Auftraggeber/Empfänger;Verwendungszweck;Betrag;Währung
+02.01.2026;02.01.2026;Bäckerei Müller;Brötchen;-12,50;EUR
+15.01.2026;15.01.2026;Arbeitgeber GmbH;Gehalt Januar;3.250,00;EUR
+20.01.2026;20.01.2026;Stadtwerke;Strom € Abschlag;-1.234,56;EUR
+31.01.2026;31.01.2026;Bank;Kontoführung;-4,90;EUR

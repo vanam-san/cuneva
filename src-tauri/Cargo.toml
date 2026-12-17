@@ -44,8 +44,13 @@ x25519-dalek = { version = "3.0.0", features = ["static_secrets"] }
 hkdf = "0.13.0"
 chacha20poly1305 = { version = "0.11.0", default-features = false, features = ["alloc"] }
 zeroize = "1.9.2"
+# Statement import (Phase 5): CSV files, and CAMT.053 XML statements (quick-xml is already in
+# the lock through Tauri, so it adds no package).
+csv = "1.4.0"
+quick-xml = { version = "0.42.0", default-features = false }
 
 [dev-dependencies]
+calamine = "0.40.0"
 tempfile = "3.27.0"
 
 # Argon2 is far too slow unoptimised; debug builds (including the emulator APK) optimise it

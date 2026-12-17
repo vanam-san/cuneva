@@ -68,6 +68,7 @@ Produces only the NSIS installer; WiX (MSI) needs Windows.
 | cn | 0.5.2 | Class merging (shadcn) |
 | @lucide/vue | 1.91.0 | Icons |
 | vue-sonner | 2.1.0 | Toasts |
+| @tanstack/vue-virtual | 3.13.60 | Virtual transaction list (D14). Brings @tanstack/virtual-core 3.20.0 |
 | echarts | 6.1.0 | Charts (modules registered in `src/lib/echarts.ts`); kept for the Phase 7 reports, no page uses it yet |
 | vue-echarts | 8.4.0 | Vue wrapper for ECharts |
 | vee-validate, @vee-validate/zod | 4.15.1 | Form state and validation. Not used by the Phase 3 forms, which share their password rules with Rust (`services/access.ts`); still unused by any page |
@@ -126,9 +127,12 @@ Produces only the NSIS installer; WiX (MSI) needs Windows.
 | hkdf | 0.13.0 | HKDF-SHA256 from the X25519 shared secret to the file key. Brings hmac 0.13.0 |
 | chacha20poly1305 | 0.11.0 | XChaCha20-Poly1305 for encrypted backups; `default-features = false`, feature `alloc`. Brings aead 0.6.1, cipher 0.5.2, poly1305 0.9.1, universal-hash 0.6.1, inout 0.2.6, cmov 0.5.4, ctutils 0.4.9 (chacha20 0.10.2 was already in the lock) |
 | zeroize | 1.9.2 | Wipes derived key bytes; already in the lock through zip |
+| csv | 1.4.0 | Reading CSV bank statements (D13); `default-features` kept. Brings csv-core 0.1.13 and ryu 1.0.23 |
+| quick-xml | 0.42.0 | Reading CAMT.053 XML statements; `default-features = false`. Already in the lock through Tauri, so it adds no package |
+| calamine (dev) | 0.40.0 | Reads exported XLSX files back in tests only (D12). Brings atoi_simd, cfb, codepage, core_detect, debug_unsafe, encoding_rs, fast-float2, multiversion_no_op, simdutf8 and zopfli, none of them in the app build |
 | tempfile (dev) | 3.27.0 | Temporary directories in Rust tests |
 
-`Cargo.lock` holds 483 packages in total (453 before Phase 3; argon2 added 11; in Phase 4 zip added 5 and backup encryption 14), including transitive dependencies (e.g. wry 0.58.2,
+`Cargo.lock` holds 497 packages in total (453 before Phase 3; argon2 added 11; in Phase 4 zip added 5 and backup encryption 14; in Phase 5 csv added 3 and the dev-only calamine 11), including transitive dependencies (e.g. wry 0.58.2,
 tao 0.38.0). Crate resolution respects `rust-version = "1.92"`; the npm plugin packages are kept
 on the same major.minor as their crates, which the Tauri CLI checks.
 
@@ -173,3 +177,7 @@ frontend mirror (`src/lib/money.ts`) uses the built-in `BigInt`.
 
 - After Phase 1, `dist/` is about 1.3 MB. The largest chunk is the app entry: 293 kB minified
   (103 kB gzip). No page imports ECharts yet, so it is not in the bundle until Phase 7.
+- Phase 5 adds no runtime XLSX library: the export writes the workbook XML itself and packs it
+  with the `zip` crate already used for backups (D12). The register page (with the virtual list)
+  is a separate lazy chunk, `TransactionRegister`, about 83 kB minified (24 kB gzip); the app
+  entry is 309 kB (108 kB gzip).

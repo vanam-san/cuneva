@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-payee-usual-category"
+description = "Enables the payee_usual_category command without any pre-configured scope."
+commands.allow = ["payee_usual_category"]
+
+[[permission]]
+identifier = "deny-payee-usual-category"
+description = "Denies the payee_usual_category command without any pre-configured scope."
+commands.deny = ["payee_usual_category"]

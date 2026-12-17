@@ -11,9 +11,10 @@ use crate::database::repo::{
 };
 use crate::error::AppResult;
 use crate::models::{
-    Account, AccountBalance, AccountInput, Category, CategoryGroup, CategoryGroupInput,
-    CategoryInput, Currency, CurrencyTotal, ExchangeRate, ExchangeRateInput, MetaInfo, Payee,
-    PayeeInput, Tag, TagInput, Transaction, TransactionFilter, TransactionInput, TransferInput,
+    Account, AccountBalance, AccountInput, BulkResult, BulkUpdate, Category, CategoryGroup,
+    CategoryGroupInput, CategoryInput, Currency, CurrencyTotal, ExchangeRate, ExchangeRateInput,
+    MetaInfo, Payee, PayeeInput, PayeeMergeInput, ReconcileInput, ReconcileResult, Tag, TagInput,
+    Transaction, TransactionFilter, TransactionInput, TransactionSummary, TransferInput,
 };
 
 type Db<'a> = State<'a, Vault>;
@@ -220,6 +221,39 @@ pub fn transfer_update(
     input: TransferInput,
 ) -> AppResult<[Transaction; 2]> {
     transactions::update_transfer(&mut *db.conn()?, &transfer_id, &input)
+}
+
+#[tauri::command(async)]
+pub fn transaction_summary(
+    db: Db<'_>,
+    filter: TransactionFilter,
+) -> AppResult<Vec<TransactionSummary>> {
+    transactions::summary(&*db.conn()?, &filter)
+}
+
+#[tauri::command(async)]
+pub fn transaction_bulk_update(db: Db<'_>, change: BulkUpdate) -> AppResult<BulkResult> {
+    transactions::bulk_update(&mut *db.conn()?, &change)
+}
+
+#[tauri::command(async)]
+pub fn transaction_bulk_delete(db: Db<'_>, ids: Vec<String>) -> AppResult<BulkResult> {
+    transactions::bulk_delete(&mut *db.conn()?, &ids)
+}
+
+#[tauri::command(async)]
+pub fn account_reconcile(db: Db<'_>, input: ReconcileInput) -> AppResult<ReconcileResult> {
+    transactions::reconcile(&mut *db.conn()?, &input)
+}
+
+#[tauri::command(async)]
+pub fn payee_merge(db: Db<'_>, input: PayeeMergeInput) -> AppResult<Payee> {
+    payees::merge(&mut *db.conn()?, &input)
+}
+
+#[tauri::command(async)]
+pub fn payee_usual_category(db: Db<'_>, id: String) -> AppResult<Option<String>> {
+    payees::usual_category(&*db.conn()?, &id)
 }
 
 // -------------------------------------------------------------------------- balances

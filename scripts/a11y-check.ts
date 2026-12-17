@@ -53,14 +53,23 @@ const VIEWPORTS = [
   { name: 'mobile', width: 375, height: 812 },
 ]
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']
+/** Sections with a `/<section>/:id` record page (src/router/pages.ts `detail`). */
+export const DETAIL_SECTIONS = ['accounts']
+/** A well-formed id no record has. */
+export const MISSING_RECORD = '00000000-0000-7000-8000-000000000000'
 const BLOCKING: Impact[] = ['serious', 'critical']
 
-/** Every route of the app: each section and child page, the setup and unlock screens, and the not-found page. */
+/**
+ * Every route of the app: each section and child page, one record page per section that has
+ * them (the browser preview has no records, so it shows its not-found state), the setup and
+ * unlock screens, and the not-found page.
+ */
 export function allRoutes(): string[] {
   const routes: string[] = []
   for (const s of NAV_SECTIONS) {
     if (s.id !== 'settings') routes.push(s.path)
     for (const c of s.children ?? []) routes.push(`${s.path === '/' ? '' : s.path}/${c.slug}`)
+    if (DETAIL_SECTIONS.includes(s.id)) routes.push(`${s.path}/${MISSING_RECORD}`)
   }
   routes.push('/setup', '/unlock', '/this-page-does-not-exist')
   return routes

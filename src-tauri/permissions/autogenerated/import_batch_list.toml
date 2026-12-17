@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-import-batch-list"
+description = "Enables the import_batch_list command without any pre-configured scope."
+commands.allow = ["import_batch_list"]
+
+[[permission]]
+identifier = "deny-import-batch-list"
+description = "Denies the import_batch_list command without any pre-configured scope."
+commands.deny = ["import_batch_list"]

@@ -12,16 +12,50 @@ pub struct Migration {
     pub version: i64,
     pub name: &'static str,
     pub sql: &'static str,
+    /// Run with foreign keys off, for a migration that rebuilds a referenced table (SQLite's
+    /// 12-step `ALTER TABLE` procedure). `PRAGMA foreign_key_check` must pass before commit.
+    pub rebuilds_tables: bool,
 }
 
-pub const MIGRATIONS: &[Migration] = &[Migration {
-    version: 1,
-    name: "init",
-    sql: include_str!("../../migrations/0001_init.sql"),
-}];
+pub const MIGRATIONS: &[Migration] = &[
+    Migration {
+        version: 1,
+        name: "init",
+        sql: include_str!("../../migrations/0001_init.sql"),
+        rebuilds_tables: false,
+    },
+    Migration {
+        version: 2,
+        name: "import",
+        sql: include_str!("../../migrations/0002_import.sql"),
+        rebuilds_tables: true,
+    },
+];
 
 pub fn latest_version() -> i64 {
     MIGRATIONS.last().map_or(0, |m| m.version)
+}
+
+/// One migration and its version bump in one transaction.
+fn apply(conn: &mut Connection, migration: &Migration) -> AppResult<()> {
+    let tx = conn.transaction()?;
+    tx.execute_batch(migration.sql)?;
+    if migration.rebuilds_tables {
+        let broken: i64 =
+            tx.query_row("SELECT count(*) FROM pragma_foreign_key_check", [], |r| {
+                r.get(0)
+            })?;
+        if broken > 0 {
+            return Err(crate::error::AppError::Invalid(format!(
+                "migration {:04}_{} would break {broken} reference(s)",
+                migration.version, migration.name
+            )));
+        }
+    }
+    // PRAGMA does not accept bound parameters; the value is a compile-time integer.
+    tx.pragma_update(None, "user_version", migration.version)?;
+    tx.commit()?;
+    Ok(())
 }
 
 pub fn current_version(conn: &Connection) -> rusqlite::Result<i64> {
@@ -39,11 +73,17 @@ pub fn migrate(conn: &mut Connection) -> AppResult<Vec<i64>> {
         )));
     }
     for migration in MIGRATIONS.iter().filter(|m| m.version > current) {
-        let tx = conn.transaction()?;
-        tx.execute_batch(migration.sql)?;
-        // PRAGMA does not accept bound parameters; the value is a compile-time integer.
-        tx.pragma_update(None, "user_version", migration.version)?;
-        tx.commit()?;
+        // `foreign_keys` cannot change inside a transaction, so it is switched around it.
+        let keys_on: bool = conn.pragma_query_value(None, "foreign_keys", |r| r.get(0))?;
+        let switch = migration.rebuilds_tables && keys_on;
+        if switch {
+            conn.pragma_update(None, "foreign_keys", "OFF")?;
+        }
+        let result = apply(conn, migration);
+        if switch {
+            conn.pragma_update(None, "foreign_keys", "ON")?;
+        }
+        result?;
         log::info!(
             "applied migration {:04}_{}",
             migration.version,
@@ -71,10 +111,75 @@ mod tests {
     fn migrate_is_idempotent() {
         let mut conn = Connection::open_in_memory().unwrap();
         let first = migrate(&mut conn).unwrap();
-        assert_eq!(first, vec![1]);
+        assert_eq!(first, vec![1, 2]);
         assert_eq!(current_version(&conn).unwrap(), latest_version());
         let second = migrate(&mut conn).unwrap();
         assert!(second.is_empty());
+    }
+
+    /// Migration 2 rebuilds `import_batches`. With foreign keys on, dropping the old table
+    /// would null `transactions.import_batch_id`, and for a transfer row the ledger trigger
+    /// would abort. The runner switches keys off, so links on plain and transfer rows survive.
+    #[test]
+    fn migration_2_keeps_import_links() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        conn.pragma_update(None, "foreign_keys", "ON").unwrap();
+        let tx = conn.transaction().unwrap();
+        tx.execute_batch(MIGRATIONS[0].sql).unwrap();
+        tx.pragma_update(None, "user_version", 1).unwrap();
+        tx.commit().unwrap();
+        let a = "00000000-0000-7000-8000-00000000000a";
+        let b = "00000000-0000-7000-8000-00000000000b";
+        let batch = "00000000-0000-7000-8000-0000000000ba";
+        let pair = "00000000-0000-7000-8000-0000000000aa";
+        conn.execute_batch(&format!(
+            "INSERT INTO accounts (id, name, type, currency, opening_date)
+                  VALUES ('{a}', 'A', 'checking', 'INR', '2026-01-01'),
+                         ('{b}', 'B', 'cash', 'INR', '2026-01-01');
+             INSERT INTO import_batches (id, account_id, source, row_count)
+                  VALUES ('{batch}', '{a}', 'ofx', 3);
+             INSERT INTO transactions (id, account_id, date, amount, import_batch_id)
+                  VALUES ('00000000-0000-7000-8000-000000000001', '{a}', '2026-01-02', -500, '{batch}');
+             INSERT INTO ledger_edits (group_id) VALUES ('{pair}');
+             INSERT INTO transactions (id, account_id, date, amount, transfer_id, import_batch_id)
+                  VALUES ('00000000-0000-7000-8000-000000000002', '{a}', '2026-01-03', -700, '{pair}', '{batch}'),
+                         ('00000000-0000-7000-8000-000000000003', '{b}', '2026-01-03', 700, '{pair}', '{batch}');
+             DELETE FROM ledger_edits;"
+        ))
+        .unwrap();
+
+        assert_eq!(migrate(&mut conn).unwrap(), vec![2]);
+        let linked: i64 = conn
+            .query_row(
+                "SELECT count(*) FROM transactions WHERE import_batch_id = ?1",
+                [batch],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(linked, 3);
+        let keys_on: bool = conn
+            .pragma_query_value(None, "foreign_keys", |r| r.get(0))
+            .unwrap();
+        assert!(keys_on, "foreign keys are switched back on");
+        let fk_problems: i64 = conn
+            .query_row("SELECT count(*) FROM pragma_foreign_key_check", [], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert_eq!(fk_problems, 0);
+        // The new formats are accepted; anything else is not.
+        conn.execute(
+            "INSERT INTO import_batches (id, account_id, source) VALUES (?1, ?2, 'camt053')",
+            ["00000000-0000-7000-8000-0000000000bb", a],
+        )
+        .unwrap();
+        assert!(
+            conn.execute(
+                "INSERT INTO import_batches (id, account_id, source) VALUES (?1, ?2, 'xls')",
+                ["00000000-0000-7000-8000-0000000000bc", a],
+            )
+            .is_err()
+        );
     }
 
     #[test]
@@ -105,6 +210,7 @@ mod tests {
             "rules",
             "schedules",
             "import_batches",
+            "import_mappings",
             "audit_log",
             "ledger_edits",
         ] {

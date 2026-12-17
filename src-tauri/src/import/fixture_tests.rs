@@ -1,0 +1,422 @@
+//! Gate tests: every statement fixture in `tests/fixtures/import/` imports with exactly the
+//! hand-counted number of transactions and totals, is recognised as already imported the
+//! second time, and undoes cleanly.
+
+use rusqlite::{Connection, params};
+
+use super::ledger::{self, RowStatus};
+use super::{DateOrder, Format, ImportOptions};
+use crate::database::repo::transactions::tests::{account, category};
+use crate::database::repo::{meta, payees, transactions};
+use crate::database::test_conn;
+use crate::models::{ClearedState, PayeeInput, TransactionFilter};
+
+struct Fixture {
+    file: &'static str,
+    bytes: &'static [u8],
+    currency: &'static str,
+    format: Format,
+    count: usize,
+    /// Sum of money in, in minor units.
+    income: i64,
+    /// Sum of money out, in minor units (negative).
+    expense: i64,
+    skipped: usize,
+}
+
+macro_rules! fixture {
+    ($file:literal, $currency:literal, $format:expr, $count:literal, $income:literal, $expense:literal, $skipped:literal) => {
+        Fixture {
+            file: $file,
+            bytes: include_bytes!(concat!("../../tests/fixtures/import/", $file)),
+            currency: $currency,
+            format: $format,
+            count: $count,
+            income: $income,
+            expense: $expense,
+            skipped: $skipped,
+        }
+    };
+}
+
+/// Counts and totals worked out by hand from each file.
+fn fixtures() -> Vec<Fixture> {
+    vec![
+        // Indian bank CSV: preamble, debit/credit columns, Indian grouping, DD/MM/YY, footer.
+        // In 125,000.00 + 312.75; out 456.00 + 5,000.00 + 1,299.50 + 1,299.50.
+        fixture!(
+            "in-bank.csv",
+            "INR",
+            Format::Csv,
+            6,
+            12_531_275,
+            -805_500,
+            3
+        ),
+        // German CSV in Windows-1252: `;`, `1.234,56`, DD.MM.YYYY, umlauts and €.
+        // In 3,250.00; out 12.50 + 1,234.56 + 4.90.
+        fixture!(
+            "de-bank-cp1252.csv",
+            "EUR",
+            Format::Csv,
+            4,
+            325_000,
+            -125_196,
+            0
+        ),
+        // French CSV in UTF-16LE: `;`, `2 450,00` with no-break spaces.
+        // In 2,450.00; out 87.40 + 1,100.00 + 2.00.
+        fixture!(
+            "fr-bank-utf16.csv",
+            "EUR",
+            Format::Csv,
+            4,
+            245_000,
+            -118_940,
+            0
+        ),
+        // OFX 1.02 (SGML), USD. In 2,500.00; out 45.67 + 1,200.00 + 9.99 + 3.50.
+        fixture!("us-bank.ofx", "USD", Format::Ofx, 5, 250_000, -125_916, 0),
+        // QFX / OFX 2.2 (XML) card statement, INR. In 500.00; out 1,499.00 + 250.00.
+        fixture!("in-card.qfx", "INR", Format::Ofx, 3, 50_000, -174_900, 0),
+        // QIF bank section (an investment section is left out). In 2,500.00;
+        // out 1,234.56 + 300.00 + 50.00.
+        fixture!("quicken.qif", "INR", Format::Qif, 4, 250_000, -158_456, 0),
+        // CAMT.053.001.02, EUR. In 2,500.00 + 10.00 (reversed debit); out 1,234.56;
+        // one pending entry skipped.
+        fixture!(
+            "eu-sepa.camt053.xml",
+            "EUR",
+            Format::Camt053,
+            3,
+            251_000,
+            -123_456,
+            1
+        ),
+        // MT940 with SWIFT envelope, EUR. In 2,500.00; out 12.50 + 1.00.
+        fixture!("eu-bank.mt940", "EUR", Format::Mt940, 3, 250_000, -1_350, 0),
+    ]
+}
+
+fn totals(conn: &Connection, batch: &str) -> (usize, i64, i64) {
+    conn.query_row(
+        "SELECT count(*),
+                coalesce(sum(CASE WHEN amount > 0 THEN amount END), 0),
+                coalesce(sum(CASE WHEN amount < 0 THEN amount END), 0)
+           FROM transactions WHERE import_batch_id = ?1",
+        [batch],
+        |r| Ok((r.get::<_, i64>(0)? as usize, r.get(1)?, r.get(2)?)),
+    )
+    .unwrap()
+}
+
+fn included(preview: &ledger::ImportPreview) -> Vec<usize> {
+    preview
+        .rows
+        .iter()
+        .filter(|r| r.include)
+        .map(|r| r.index)
+        .collect()
+}
+
+#[test]
+fn every_fixture_imports_exact_counts_and_amounts() {
+    for f in fixtures() {
+        let mut conn = test_conn();
+        let acct = account(&conn, "Statement", f.currency, true);
+        let options = ImportOptions::default();
+
+        let preview = ledger::preview(&conn, &acct, f.file, f.bytes, &options)
+            .unwrap_or_else(|e| panic!("{}: {e}", f.file));
+        assert_eq!(preview.format, f.format, "{}", f.file);
+        assert!(!preview.currency_mismatch, "{}", f.file);
+        assert_eq!(
+            preview.new_count, f.count,
+            "{}: {:?}",
+            f.file, preview.skipped
+        );
+        assert_eq!(
+            preview.skipped.len(),
+            f.skipped,
+            "{}: {:?}",
+            f.file,
+            preview.skipped
+        );
+        let previewed: i64 = preview.rows.iter().map(|r| r.amount.minor()).sum();
+        assert_eq!(previewed, f.income + f.expense, "{}", f.file);
+
+        let result = ledger::commit(
+            &mut conn,
+            &acct,
+            f.file,
+            f.bytes,
+            &options,
+            &included(&preview),
+        )
+        .unwrap_or_else(|e| panic!("{}: {e}", f.file));
+        assert_eq!(result.imported, f.count, "{}", f.file);
+        assert_eq!(
+            totals(&conn, &result.batch_id),
+            (f.count, f.income, f.expense),
+            "{}",
+            f.file
+        );
+        assert!(transactions::violations(&conn).unwrap().is_empty());
+
+        // The same file again: everything is already there.
+        let again = ledger::preview(&conn, &acct, f.file, f.bytes, &options).unwrap();
+        assert_eq!(again.new_count, 0, "{}", f.file);
+        assert_eq!(again.duplicate_count, f.count, "{}", f.file);
+        assert!(
+            ledger::commit(
+                &mut conn,
+                &acct,
+                f.file,
+                f.bytes,
+                &options,
+                &included(&again)
+            )
+            .is_err(),
+            "{}: nothing new to import",
+            f.file
+        );
+
+        // Undo removes exactly this batch.
+        // Confirmed: the QIF marks a record reconciled (the ask is tested below).
+        let undo = ledger::undo(&mut conn, &result.batch_id, true).unwrap();
+        assert_eq!(undo.deleted as usize, f.count, "{}", f.file);
+        assert_eq!(totals(&conn, &result.batch_id), (0, 0, 0), "{}", f.file);
+        let batch = &ledger::batches(&conn, Some(&acct)).unwrap()[0];
+        assert!(batch.undone_at.is_some());
+        assert_eq!(batch.remaining, 0);
+        assert!(
+            ledger::undo(&mut conn, &result.batch_id, false).is_err(),
+            "only once"
+        );
+        // After an undo the file imports again as new.
+        let fresh = ledger::preview(&conn, &acct, f.file, f.bytes, &options).unwrap();
+        assert_eq!(fresh.new_count, f.count, "{}", f.file);
+    }
+}
+
+#[test]
+fn imported_text_and_dates_are_exact() {
+    let mut conn = test_conn();
+    let acct = account(&conn, "Girokonto", "EUR", true);
+    let f = include_bytes!("../../tests/fixtures/import/de-bank-cp1252.csv");
+    let p = ledger::preview(&conn, &acct, "de.csv", f, &ImportOptions::default()).unwrap();
+    assert_eq!(p.encoding, super::Encoding::Windows1252);
+    assert_eq!(p.date_order, DateOrder::Dmy);
+    assert_eq!(p.rows[0].payee.as_deref(), Some("Bäckerei Müller"));
+    assert_eq!(p.rows[0].notes, "Brötchen");
+    assert_eq!(p.rows[2].notes, "Strom € Abschlag");
+    assert_eq!(p.rows[3].date, "2026-01-31");
+    ledger::commit(
+        &mut conn,
+        &acct,
+        "de.csv",
+        f,
+        &ImportOptions::default(),
+        &included(&p),
+    )
+    .unwrap();
+    let list = transactions::list(
+        &conn,
+        &TransactionFilter {
+            account_id: Some(acct.clone()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(list.len(), 4);
+    assert!(list.iter().all(|t| t.cleared == ClearedState::Cleared));
+    let names: Vec<String> = payees::list(&conn)
+        .unwrap()
+        .into_iter()
+        .map(|p| p.name)
+        .collect();
+    assert!(names.contains(&"Bäckerei Müller".to_string()), "{names:?}");
+
+    // MT940 structured details.
+    let acct2 = account(&conn, "Rekening", "EUR", true);
+    let mt = include_bytes!("../../tests/fixtures/import/eu-bank.mt940");
+    let p = ledger::preview(&conn, &acct2, "x.sta", mt, &ImportOptions::default()).unwrap();
+    assert_eq!(p.rows[0].payee.as_deref(), Some("EnergieLeverancier BV"));
+    assert_eq!(p.rows[0].notes, "Stroom maart klantnr 991");
+    assert_eq!(p.rows[1].payee.as_deref(), Some("Werkgever B.V."));
+    assert_eq!(p.rows[2].notes, "KOSTEN BETAALPAKKET");
+}
+
+#[test]
+fn csv_mapping_is_saved_and_reused_per_account() {
+    let mut conn = test_conn();
+    let acct = account(&conn, "Savings", "INR", true);
+    let f = include_bytes!("../../tests/fixtures/import/in-bank.csv");
+    assert!(ledger::saved_mapping(&conn, &acct).unwrap().is_none());
+    let p = ledger::preview(&conn, &acct, "a.csv", f, &ImportOptions::default()).unwrap();
+    ledger::commit(
+        &mut conn,
+        &acct,
+        "a.csv",
+        f,
+        &ImportOptions::default(),
+        &included(&p),
+    )
+    .unwrap();
+    let saved = ledger::saved_mapping(&conn, &acct).unwrap().unwrap();
+    assert_eq!(saved.headers[0], "Date");
+    assert_eq!(
+        (saved.date, saved.debit, saved.credit),
+        (Some(0), Some(4), Some(5))
+    );
+    let again = ledger::preview(&conn, &acct, "a.csv", f, &ImportOptions::default()).unwrap();
+    assert_eq!(
+        again.csv.unwrap().mapping_source,
+        super::csv::MappingSource::Saved
+    );
+}
+
+#[test]
+fn possible_duplicates_and_payee_categories() {
+    let mut conn = test_conn();
+    let acct = account(&conn, "Card", "INR", true);
+    let food = category(&conn, 4);
+    payees::create(
+        &conn,
+        &PayeeInput {
+            name: "chai & snacks".into(),
+            default_category_id: Some(food.clone()),
+        },
+    )
+    .unwrap();
+    // Entered by hand two days after the card's date, same amount.
+    let mut manual = transactions::tests::plain(&acct, "2026-02-13", -25_000);
+    manual.notes = "tea".into();
+    transactions::create(&mut conn, &manual).unwrap();
+
+    let f = include_bytes!("../../tests/fixtures/import/in-card.qfx");
+    let p = ledger::preview(&conn, &acct, "c.qfx", f, &ImportOptions::default()).unwrap();
+    let chai = p.rows.iter().find(|r| r.amount.minor() == -25_000).unwrap();
+    assert_eq!(chai.status, RowStatus::Possible);
+    assert_eq!(chai.match_date.as_deref(), Some("2026-02-13"));
+    assert!(!chai.include, "left out unless chosen");
+    assert_eq!((p.new_count, p.possible_count), (2, 1));
+
+    // The user includes it anyway.
+    let mut include = included(&p);
+    include.push(chai.index);
+    let r = ledger::commit(
+        &mut conn,
+        &acct,
+        "c.qfx",
+        f,
+        &ImportOptions::default(),
+        &include,
+    )
+    .unwrap();
+    assert_eq!(r.imported, 3);
+    assert_eq!(
+        r.payees_created, 1,
+        "Flipkart once; the chai payee already existed"
+    );
+    let imported_chai: Option<String> = conn
+        .query_row(
+            "SELECT category_id FROM transactions WHERE import_batch_id = ?1 AND amount = -25000",
+            [&r.batch_id],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(
+        imported_chai,
+        Some(food),
+        "the payee's usual category is used"
+    );
+}
+
+#[test]
+fn currency_mismatch_is_refused() {
+    let mut conn = test_conn();
+    let acct = account(&conn, "Rupees", "INR", true);
+    let f = include_bytes!("../../tests/fixtures/import/us-bank.ofx");
+    let p = ledger::preview(&conn, &acct, "us.ofx", f, &ImportOptions::default()).unwrap();
+    assert!(p.currency_mismatch);
+    assert!(p.rows.iter().all(|r| !r.include));
+    let all: Vec<usize> = (0..p.rows.len()).collect();
+    assert!(
+        ledger::commit(
+            &mut conn,
+            &acct,
+            "us.ofx",
+            f,
+            &ImportOptions::default(),
+            &all
+        )
+        .is_err()
+    );
+    let n: i64 = conn
+        .query_row("SELECT count(*) FROM transactions", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(n, 0);
+}
+
+#[test]
+fn undo_asks_before_removing_reconciled_rows() {
+    let mut conn = test_conn();
+    let acct = account(&conn, "Card", "INR", true);
+    let f = include_bytes!("../../tests/fixtures/import/quicken.qif");
+    let p = ledger::preview(&conn, &acct, "q.qif", f, &ImportOptions::default()).unwrap();
+    let r = ledger::commit(
+        &mut conn,
+        &acct,
+        "q.qif",
+        f,
+        &ImportOptions::default(),
+        &included(&p),
+    )
+    .unwrap();
+    // The QIF marks one record `X` (reconciled).
+    let first = ledger::undo(&mut conn, &r.batch_id, false).unwrap();
+    assert_eq!(first.needs_confirmation, Some(1));
+    assert_eq!(first.deleted, 0);
+    assert_eq!(totals(&conn, &r.batch_id).0, 4, "nothing removed yet");
+    let second = ledger::undo(&mut conn, &r.batch_id, true).unwrap();
+    assert_eq!(second.deleted, 4);
+    let actions: Vec<String> = conn
+        .prepare("SELECT action FROM audit_log ORDER BY created_at, id")
+        .unwrap()
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(actions, vec!["import", "import_undone"]);
+    let _ = meta::has_user_data(&conn);
+}
+
+#[test]
+fn identical_lines_without_references_stay_separate() {
+    // Two equal coffees on one day: both import, and both are found again next time.
+    let mut conn = test_conn();
+    let acct = account(&conn, "Cash", "INR", true);
+    let csv = b"Date,Payee,Amount\n2026-03-01,Cafe,-120.00\n2026-03-01,Cafe,-120.00\n";
+    let p = ledger::preview(&conn, &acct, "c.csv", csv, &ImportOptions::default()).unwrap();
+    assert_eq!(p.new_count, 2);
+    ledger::commit(
+        &mut conn,
+        &acct,
+        "c.csv",
+        csv,
+        &ImportOptions::default(),
+        &included(&p),
+    )
+    .unwrap();
+    let again = ledger::preview(&conn, &acct, "c.csv", csv, &ImportOptions::default()).unwrap();
+    assert_eq!(again.duplicate_count, 2);
+    let n: i64 = conn
+        .query_row(
+            "SELECT count(DISTINCT import_ref) FROM transactions WHERE account_id = ?1",
+            params![acct],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(n, 2);
+}

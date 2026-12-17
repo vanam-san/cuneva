@@ -385,8 +385,87 @@ pub struct TransactionFilter {
     /// Signed bounds on the amount, inclusive.
     pub min_amount: Option<Money>,
     pub max_amount: Option<Money>,
+    pub cleared: Option<ClearedState>,
+    pub import_batch_id: Option<String>,
     pub limit: Option<u32>,
     pub offset: Option<u32>,
+    /// Keyset paging: rows strictly after this one in the list order (newest first).
+    pub before: Option<PageCursor>,
+}
+
+/// A position in the transaction list: the last row of the previous page.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PageCursor {
+    pub date: String,
+    pub id: String,
+}
+
+/// Totals of the transactions matching a filter, for one currency. Transfers are kept apart
+/// from income and expense.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TransactionSummary {
+    pub currency: String,
+    pub count: i64,
+    /// Money in, transfers excluded (positive).
+    pub income: Money,
+    /// Money out, transfers excluded (negative).
+    pub expense: Money,
+    /// Net of transfer sides.
+    pub transfers: Money,
+}
+
+/// One change applied to several transactions. Only the fields given are changed.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct BulkUpdate {
+    pub ids: Vec<String>,
+    /// Set this category (plain transactions only; transfers and splits are skipped).
+    pub category_id: Option<String>,
+    /// Remove the category (plain transactions only).
+    pub clear_category: bool,
+    pub payee_id: Option<String>,
+    pub clear_payee: bool,
+    pub cleared: Option<ClearedState>,
+    pub add_tag_ids: Vec<String>,
+    pub remove_tag_ids: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BulkResult {
+    /// Transactions changed (or deleted).
+    pub changed: u32,
+    /// Transactions where a requested change does not apply (for example a category on a
+    /// transfer) or that no longer exist.
+    pub skipped: u32,
+}
+
+/// Reconcile an account against a statement: when the cleared balance on `statement_date`
+/// equals `statement_balance`, every cleared transaction up to that date becomes reconciled.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReconcileInput {
+    pub account_id: String,
+    pub statement_date: String,
+    pub statement_balance: Money,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReconcileResult {
+    pub reconciled: u32,
+    pub cleared_balance: Money,
+}
+
+/// Merge `source_ids` into `target_id`: their transactions, schedules and rules move to the
+/// target, then they are deleted.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PayeeMergeInput {
+    pub target_id: String,
+    pub source_ids: Vec<String>,
 }
 
 // ---------------------------------------------------------------------------- budget

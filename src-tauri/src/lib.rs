@@ -3,7 +3,9 @@ mod backup;
 mod commands;
 mod database;
 mod error;
+mod export;
 mod ids;
+mod import;
 mod models;
 mod money;
 #[cfg(desktop)]
@@ -95,6 +97,17 @@ pub fn run() {
             commands::ledger::transaction_delete,
             commands::ledger::transfer_create,
             commands::ledger::transfer_update,
+            commands::ledger::transaction_summary,
+            commands::ledger::transaction_bulk_update,
+            commands::ledger::transaction_bulk_delete,
+            commands::ledger::account_reconcile,
+            commands::ledger::payee_merge,
+            commands::ledger::payee_usual_category,
+            commands::import::import_preview,
+            commands::import::import_commit,
+            commands::import::import_undo,
+            commands::import::import_batch_list,
+            commands::import::transaction_export,
             commands::ledger::balance_accounts,
             commands::ledger::balance_totals,
             commands::planning::budget_month,

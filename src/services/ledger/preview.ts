@@ -1,9 +1,11 @@
-import { convertMinor, isMinor, normalizeRate } from '@/lib/money'
+import { convertMinor, formatMinor, isMinor, normalizeRate } from '@/lib/money'
 import type {
   Account,
   AccountBalance,
   AccountInput,
   BudgetEntry,
+  BulkResult,
+  BulkUpdate,
   Category,
   CategoryGroup,
   Currency,
@@ -21,6 +23,7 @@ import type {
   Transaction,
   TransactionFilter,
   TransactionInput,
+  TransactionSummary,
   TransferInput,
 } from './types'
 import { LIABILITY_TYPES } from './types'
@@ -302,8 +305,34 @@ function toSchedule(input: ScheduleInput, id: string): Schedule {
   }
 }
 
+/** Newest first by (date, id), comparing code units like SQLite, so keyset paging lines up. */
+/** Top-level rows matching every filter field except paging. */
+function matching(s: Store, filter: TransactionFilter): Transaction[] {
+  const search = filter.search?.trim().toLowerCase()
+  const payeeName = (id: string | null) => (id ? (s.payees.find((p) => p.id === id)?.name.toLowerCase() ?? '') : '')
+  return s.transactions.filter(
+    (t) =>
+      (!filter.accountId || t.accountId === filter.accountId) &&
+      (!filter.categoryId || t.categoryId === filter.categoryId || t.splits.some((p) => p.categoryId === filter.categoryId)) &&
+      (!filter.payeeId || t.payeeId === filter.payeeId) &&
+      (!filter.tagId || t.tagIds.includes(filter.tagId)) &&
+      (!filter.fromDate || t.date >= filter.fromDate) &&
+      (!filter.toDate || t.date <= filter.toDate) &&
+      (filter.minAmount == null || t.amount >= filter.minAmount) &&
+      (filter.maxAmount == null || t.amount <= filter.maxAmount) &&
+      (!filter.cleared || t.cleared === filter.cleared) &&
+      (!filter.importBatchId || t.importBatchId === filter.importBatchId) &&
+      (!search || t.notes.toLowerCase().includes(search) || payeeName(t.payeeId).includes(search)),
+  )
+}
+
+function checkBulk(ids: string[]): void {
+  if (!ids.length || ids.length > 5000) fail('choose 1–5000 transactions')
+}
+
 function sortTransactions(list: Transaction[]): Transaction[] {
-  return list.sort((a, b) => (a.date === b.date ? b.id.localeCompare(a.id) : b.date.localeCompare(a.date)))
+  const desc = (a: string, b: string) => (a < b ? 1 : a > b ? -1 : 0)
+  return list.sort((a, b) => desc(a.date, b.date) || desc(a.id, b.id))
 }
 
 export const previewLedger: LedgerBackend = {
@@ -460,6 +489,37 @@ export const previewLedger: LedgerBackend = {
       s.payees = s.payees.filter((p) => p.id !== id)
       s.transactions.forEach((t) => t.payeeId === id && (t.payeeId = null))
     }),
+  payeeMerge: (input) =>
+    mutate((s) => {
+      const target = find(s.payees, input.targetId, 'payee')
+      const sources = [...new Set(input.sourceIds)]
+      if (!sources.length || sources.length > 100) fail('choose 1–100 payees to merge')
+      if (sources.includes(target.id)) fail('a payee cannot be merged into itself')
+      const merged = sources.map((id) => find(s.payees, id, 'payee'))
+      const move = (id: string | null) => (id && sources.includes(id) ? target.id : id)
+      for (const t of s.transactions) {
+        t.payeeId = move(t.payeeId)
+        t.splits.forEach((p) => (p.payeeId = move(p.payeeId)))
+      }
+      s.schedules.forEach((x) => (x.payeeId = move(x.payeeId)))
+      s.rules.forEach((r) => r.actions.forEach((a) => a.action === 'setPayee' && (a.payeeId = move(a.payeeId)!)))
+      target.defaultCategoryId ??= merged.find((p) => p.defaultCategoryId)?.defaultCategoryId ?? null
+      s.payees = s.payees.filter((p) => !sources.includes(p.id))
+      return target
+    }),
+  payeeUsualCategory: (id) =>
+    read((s) => {
+      const payee = find(s.payees, id, 'payee')
+      if (payee.defaultCategoryId) return payee.defaultCategoryId
+      const recent = sortTransactions(s.transactions.filter((t) => t.payeeId === id && t.categoryId && !t.transferId)).slice(0, 50)
+      const counts = new Map<string, { n: number; last: string }>()
+      for (const t of recent) {
+        const c = counts.get(t.categoryId!) ?? { n: 0, last: '' }
+        counts.set(t.categoryId!, { n: c.n + 1, last: c.last > t.date ? c.last : t.date })
+      }
+      const best = [...counts].sort(([a, x], [b, y]) => y.n - x.n || (y.last > x.last ? 1 : y.last < x.last ? -1 : 0) || a.localeCompare(b))[0]
+      return best?.[0] ?? null
+    }),
 
   tagList: () => read((s) => [...s.tags].sort((a, b) => a.name.localeCompare(b.name))),
   tagCreate: (input) =>
@@ -487,19 +547,8 @@ export const previewLedger: LedgerBackend = {
 
   transactionList: (filter: TransactionFilter = {}) =>
     read((s) => {
-      const search = filter.search?.trim().toLowerCase()
-      const payeeName = (id: string | null) => (id ? (s.payees.find((p) => p.id === id)?.name.toLowerCase() ?? '') : '')
-      const rows = s.transactions.filter(
-        (t) =>
-          (!filter.accountId || t.accountId === filter.accountId) &&
-          (!filter.categoryId || t.categoryId === filter.categoryId || t.splits.some((p) => p.categoryId === filter.categoryId)) &&
-          (!filter.payeeId || t.payeeId === filter.payeeId) &&
-          (!filter.tagId || t.tagIds.includes(filter.tagId)) &&
-          (!filter.fromDate || t.date >= filter.fromDate) &&
-          (!filter.toDate || t.date <= filter.toDate) &&
-          (filter.minAmount == null || t.amount >= filter.minAmount) &&
-          (filter.maxAmount == null || t.amount <= filter.maxAmount) &&
-          (!search || t.notes.toLowerCase().includes(search) || payeeName(t.payeeId).includes(search)),
+      const rows = matching(s, filter).filter(
+        (t) => !filter.before || t.date < filter.before.date || (t.date === filter.before.date && t.id < filter.before.id),
       )
       const offset = filter.offset ?? 0
       return sortTransactions(rows).slice(offset, offset + Math.min(Math.max(filter.limit ?? 500, 1), 5000))
@@ -537,6 +586,93 @@ export const previewLedger: LedgerBackend = {
       const pair = buildTransfer(s, input, [sides[0]!.id, sides[1]!.id], transferId)
       s.transactions = [...s.transactions.filter((t) => t.transferId !== transferId), ...pair]
       return pair
+    }),
+
+  transactionSummary: (filter: TransactionFilter = {}) =>
+    read((s) => {
+      const rows = matching(s, filter)
+      const totals = new Map<string, TransactionSummary>()
+      for (const t of rows) {
+        const code = find(s.accounts, t.accountId, 'account').currency
+        const sum = totals.get(code) ?? { currency: code, count: 0, income: 0, expense: 0, transfers: 0 }
+        sum.count++
+        if (t.transferId) sum.transfers += t.amount
+        else if (t.amount > 0) sum.income += t.amount
+        else sum.expense += t.amount
+        totals.set(code, sum)
+      }
+      return [...totals.values()].sort((a, b) => a.currency.localeCompare(b.currency))
+    }),
+  transactionBulkUpdate: (change: BulkUpdate) =>
+    mutate((s) => {
+      checkBulk(change.ids)
+      if (change.categoryId) find(s.categories, change.categoryId, 'category')
+      if (change.payeeId) find(s.payees, change.payeeId, 'payee')
+      for (const id of [...(change.addTagIds ?? []), ...(change.removeTagIds ?? [])]) find(s.tags, id, 'tag')
+      const result: BulkResult = { changed: 0, skipped: 0 }
+      for (const id of new Set(change.ids)) {
+        const t = s.transactions.find((x) => x.id === id)
+        if (!t) {
+          result.skipped++
+          continue
+        }
+        const wantsCategory = change.clearCategory || change.categoryId
+        const plain = !t.transferId && t.splits.length === 0
+        let changed = false
+        if (wantsCategory && plain) {
+          t.categoryId = change.clearCategory ? null : (change.categoryId ?? null)
+          changed = true
+        }
+        if (change.clearPayee || change.payeeId) {
+          t.payeeId = change.clearPayee ? null : (change.payeeId ?? null)
+          changed = true
+        }
+        if (change.cleared) {
+          const sides = t.transferId ? s.transactions.filter((x) => x.transferId === t.transferId) : [t]
+          sides.forEach((x) => (x.cleared = change.cleared!))
+          changed = true
+        }
+        if (change.addTagIds?.length || change.removeTagIds?.length) {
+          const tags = new Set(t.tagIds)
+          change.addTagIds?.forEach((x) => tags.add(x))
+          change.removeTagIds?.forEach((x) => tags.delete(x))
+          t.tagIds = [...tags].sort()
+          changed = true
+        }
+        if (changed) result.changed++
+        else if (wantsCategory) result.skipped++
+      }
+      return result
+    }),
+  transactionBulkDelete: (ids) =>
+    mutate((s) => {
+      checkBulk(ids)
+      const result: BulkResult = { changed: 0, skipped: 0 }
+      for (const id of new Set(ids)) {
+        const t = s.transactions.find((x) => x.id === id)
+        if (!t) {
+          result.skipped++
+          continue
+        }
+        s.transactions = s.transactions.filter((x) => x.id !== id && (!t.transferId || x.transferId !== t.transferId))
+        result.changed++
+      }
+      return result
+    }),
+  accountReconcile: (input) =>
+    mutate((s) => {
+      const account = find(s.accounts, input.accountId, 'account')
+      checkDate(input.statementDate, 'statement date')
+      checkMinor(input.statementBalance, 'statement balance')
+      const rows = s.transactions.filter((t) => t.accountId === account.id && t.date <= input.statementDate && t.cleared !== 'uncleared')
+      const clearedBalance = account.openingBalance + rows.reduce((sum, t) => sum + t.amount, 0)
+      if (clearedBalance !== input.statementBalance) {
+        const decimals = currency(s, account.currency).decimals
+        fail(`not saved: the cleared balance is ${formatMinor(clearedBalance, decimals)} but the statement says ${formatMinor(input.statementBalance, decimals)} (difference ${formatMinor(input.statementBalance - clearedBalance, decimals)}); mark the missing transactions as cleared first`)
+      }
+      const open = rows.filter((t) => t.cleared === 'cleared')
+      open.forEach((t) => (t.cleared = 'reconciled'))
+      return { reconciled: open.length, clearedBalance }
     }),
 
   balanceAccounts: (asOf) => read((s) => balances(s, asOf).map(({ type: _type, ...b }) => b)),

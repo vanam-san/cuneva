@@ -1,7 +1,7 @@
 # Architecture
 
-Generated from the repository structure at commit `8e7b3ff` (Phase 3) plus the uncommitted Phase 4
-change (portable backup and restore). Refresh when components or their relationships change.
+Generated from the repository structure at commit `c9c1853` (Phase 4) plus the uncommitted Phase 5
+change (accounts, register, categories and payees, statement import, export). Refresh when components or their relationships change.
 
 > **Android only (2026-12-16).** The tray, desktop capability, Windows cross-compile image and
 > desktop CI/release jobs below are inherited from the starter and are removed in Phase 8.
@@ -17,21 +17,23 @@ flowchart TB
       bare["BareLayout<br/>full-screen, no navigation (setup, unlock)"]
     end
     chrome["components/layout/<br/>sidebar · topbar · breadcrumbs · theme · CommandPalette · Mobile*"]
-    shared["components/ shared (PageHeader, PhaseNotice, ErrorBoundary…) · forms · charts (EChart)"]
+    shared["components/ shared (PageHeader, PhaseNotice, ErrorBoundary, ConfirmDialog…) · forms · charts (EChart)"]
+    ledgerui["components/ledger/<br/>TransactionRegister: keyset pages of 200, SQL summary,<br/>@tanstack/vue-virtual on #main-content (2 columns ≥ 768 px), views, filters, bulk<br/>TransactionEditor (quick-add, transfer, splits) · AmountPad · TransactionRow<br/>BulkEditDialog · CategorySelect · AccountDialog"]
     ui["components/ui/<br/>shadcn-vue (reka-ui) primitives"]
-    pages["pages/<br/>SectionPage (Coming in Phase N) · settings (General, Appearance, Security, About)<br/>access/SetupPage (wizard: start fresh or restore) · access/UnlockPage (retry countdown)<br/>backup/BackupPage (export · restore · backups on this device) · NotFoundPage"]
+    pages["pages/<br/>SectionPage (Coming in Phase N) · settings (General, Appearance, Security, About)<br/>transactions · accounts (list, :id detail + reconcile) · categories · payees (merge)<br/>import (wizard, history, undo, export)<br/>access/SetupPage (wizard: start fresh or restore) · access/UnlockPage (retry countdown)<br/>backup/BackupPage (export · restore · backups on this device) · NotFoundPage"]
     navcfg["config/navigation.ts<br/>Main: Dashboard · Transactions · Accounts · Budget · Reports<br/>More: Schedules · Rules · Categories · Payees · Import · Backup · Settings"]
     router["router/<br/>routes built from navigation + /setup, /unlock<br/>beforeEach: accessRedirect(status, path)"]
-    lib["lib/<br/>export (CSV, native save) · format · echarts registry · cssColor · dates"]
-    stores["stores/<br/>appearance · settings · ui<br/>access: mirrors the Rust lock (needs-setup · locked · unlocked;<br/>inactive in a plain browser) · onLock listeners"]
+    lib["lib/<br/>export (CSV, native save) · format · echarts registry · cssColor · dates<br/>register.ts: periods, day groups, amount pad, amount parsing · accounts.ts"]
+    stores["stores/<br/>appearance · settings · ui<br/>ledger: accounts, balances, groups, payees, tags, currencies, formatMoney (no floats)<br/>access: mirrors the Rust lock (needs-setup · locked · unlocked;<br/>inactive in a plain browser) · onLock listeners"]
     composables["composables/<br/>useNativeAction · useConfirm · useChartTheme · usePlatform<br/>useAppInfo · useBreadcrumbs · useActiveSection · useBackDismiss · useAppLock<br/>useBackupDuties: automatic backup after unlock (when on) · export reminder"]
     subgraph Services["services/"]
       storage["storage.ts<br/>appStorage: in-memory cache, ordered write-back,<br/>one-time localStorage import of settings"]
       dbsvc["db.ts<br/>typed invoke() wrappers: kv_* (settings), tray_*"]
-      ledgersvc["ledger/<br/>LedgerBackend interface (types.ts)<br/>tauri.ts: 48 typed invoke() wrappers<br/>preview.ts: localStorage stand-in, labelled preview data"]
+      ledgersvc["ledger/<br/>LedgerBackend interface (types.ts)<br/>tauri.ts: 54 typed invoke() wrappers<br/>preview.ts: localStorage stand-in, labelled preview data"]
       money["lib/money.ts<br/>minor units ↔ text, exact rates,<br/>BigInt half-even conversion"]
       accesssvc["access.ts<br/>8 typed access_* wrappers · NFC password normalisation<br/>error prefixes (locked · wrong password · retry later)"]
       native["native.ts<br/>dialog · fs (picked files) · os · log wrappers + platform gating<br/>withSystemDialog(): pauses the background lock<br/>pickLocation / saveLocation: picker answer (content:// URI) for Rust"]
+      statementsvc["statements.ts<br/>import_preview · import_commit · import_undo · import_batch_list<br/>transaction_export (picked location, Rust reads and writes the file)"]
       backupsvc["backup.ts<br/>11 typed backup_* / access_setup_restore wrappers<br/>file name, sizes, flush settings before a restore, reload after"]
       errors["errors.ts<br/>global error handlers → log + toast<br/>Locked error → unlock screen, no toast<br/>chunk-load reload once per version"]
     end
@@ -39,13 +41,15 @@ flowchart TB
 
   subgraph Backend["Tauri 2 / Rust backend (src-tauri/)"]
     rlib["lib.rs<br/>Builder: plugins, invoke handler, setup<br/>(open DB + Access → manage Vault, tray on desktop)"]
-    cmds["commands/<br/>app.rs: app_info<br/>access.rs: status · setup_options · setup · unlock · lock · touch<br/>· change_password · set_auto_lock (8 commands)<br/>db.rs: kv_load · kv_set · kv_remove (namespace: settings; prefs_conn, ungated)<br/>ledger.rs: meta · currency · rate · account · category · payee · tag<br/>· transaction · transfer · balance (37 commands, Vault::conn, gated)<br/>planning.rs: budget · rule · schedule (11 commands, gated)<br/>backup.rs: status · list · auto · export · export_local · inspect · restore<br/>· restore_local · set_encryption · set_auto · access_setup_restore (11 commands)<br/>files opened with FsExt (content:// → fd); locations checked<br/>system.rs: tray_available · tray_menu_action (debug only)"]
+    cmds["commands/<br/>app.rs: app_info<br/>access.rs: status · setup_options · setup · unlock · lock · touch<br/>· change_password · set_auto_lock (8 commands)<br/>db.rs: kv_load · kv_set · kv_remove (namespace: settings; prefs_conn, ungated)<br/>ledger.rs: meta · currency · rate · account · category · payee · tag<br/>· transaction · transfer · balance · summary · bulk update/delete<br/>· reconcile · payee merge / usual category (43 commands, Vault::conn, gated)<br/>import.rs: import_preview · import_commit · import_undo · import_batch_list<br/>· transaction_export (5 commands, gated; files via FsExt, 20 MiB cap)<br/>planning.rs: budget · rule · schedule (11 commands, gated)<br/>backup.rs: status · list · auto · export · export_local · inspect · restore<br/>· restore_local · set_encryption · set_auto · access_setup_restore (11 commands)<br/>files opened with FsExt (content:// → fd); locations checked<br/>system.rs: tray_available · tray_menu_action (debug only)"]
     backupmod["backup/<br/>write_backup: VACUUM INTO → integrity → SHA-256 → manifest → ZIP<br/>stage: copy → decrypt if sealed → entries, limits, checksum, schema, tables, db_id<br/>restore: safety backup → Database::replace_with (rollback)<br/>crypt.rs: Argon2id → X25519 key pair; X25519 + HKDF-SHA256 + XChaCha20-Poly1305 (64 KiB STREAM)<br/>store.rs: auto (switch, keep 7) · safety (keep 3) · state.json (settings, public key)"]
+    importmod["import/<br/>text.rs: encodings (UTF-8/BOM, UTF-16, Windows-1252), numbers, dates, currencies<br/>csv.rs (csv crate) · ofx.rs (OFX/QFX) · qif.rs · camt.rs (quick-xml) · mt940.rs<br/>ledger.rs: preview (sure / possible duplicates), commit in one transaction, undo by batch"]
+    exportmod["export/<br/>one row per ledger line: CSV (RFC 4180, formula guard) · xlsx.rs (zip)<br/>JSON with nested splits"]
     accessmod["access/<br/>Vault = Database + Access; conn() → Locked unless unlocked<br/>Access: lock state, idle expiry, retry waits (30 s → 15 min)<br/>verifier.rs: Argon2id 64 MiB/t3/p1, PHC, rehash on unlock<br/>store.rs: access.json, tmp → fsync → rename"]
     dbmod["database/<br/>Database (Mutex&lt;Connection&gt;, WAL, foreign keys)<br/>open: repair an interrupted restore → move a pre-release file aside → migrate → seed → ledger check<br/>replace_with: close → rename aside → swap in → reopen + migrate, else put back<br/>migrations.rs (PRAGMA user_version)"]
     repo["database/repo/<br/>one module per entity; bound parameters only<br/>transactions.rs: in_group() opens, writes and closes<br/>a split or transfer as one checked group"]
     core["money.rs: Money (i64 minor units, ±2^53−1, checked)<br/>Rate (exact decimal) · convert (half-even)<br/>ids.rs: UUIDv7 · date and month checks<br/>models/ledger.rs: typed DTOs (camelCase)"]
-    migr["migrations/0001_init.sql<br/>Cuneva schema (PROJECT_SHEET §3) · ISO 4217 seed (INR base)<br/>ledger_edits + ledger_violations view + 7 integrity triggers"]
+    migr["migrations/0001_init.sql<br/>Cuneva schema (PROJECT_SHEET §3) · ISO 4217 seed (INR base)<br/>ledger_edits + ledger_violations view + 7 integrity triggers<br/>0002_import.sql: import_ref, import_batches (5 sources), import_mappings,<br/>(date, id) register indexes"]
     tray["tray.rs (cfg desktop)<br/>Show / Hide / Quit"]
     plugins["plugins: log · os · dialog · fs · persisted-scope<br/>notification (registered, no permission until Phase 6)"]
     caps["capabilities/<br/>default.json (all platforms: app commands, os, dialog open/save,<br/>fs read/write/stat on picked files, no fs scope)<br/>desktop.json (windows, macOS, linux: debug tray action)<br/>mobile.json (android, iOS: app exit for the back button)"]
@@ -59,13 +63,17 @@ flowchart TB
   ls[("localStorage<br/>cuneva:appearance (pre-paint)<br/>browser preview: settings")]
   fsys[("File system<br/>user-picked paths only")]
   backupsdir[("$APPDATA/backups/<br/>auto/ · safety/ · state.json (switches, public backup key)<br/>(app-private, deleted on uninstall)")]
-  userfile[("User's .cunevabak<br/>content:// URI from the system picker")]
+  userfile[("User's .cunevabak, statements and exports<br/>content:// URI from the system picker")]
 
   main --> storage & errors
   errors --> native
   main --> app --> desktop & mobile & bare
   desktop & mobile --> chrome --> ui
   desktop & mobile & bare --> pages --> shared --> ui
+  pages --> ledgerui --> ui
+  ledgerui --> stores & ledgersvc & lib
+  pages --> statementsvc -- "invoke (IPC)" --> rlib
+  statementsvc --> native
   navcfg --> router & chrome & pages
   router --> pages
   router --> stores
@@ -89,6 +97,8 @@ flowchart TB
   backupmod --> backupsdir
   cmds -- "FsExt open" --> userfile
   cmds --> repo --> dbmod
+  cmds --> importmod --> repo
+  cmds --> exportmod --> repo
   repo --> core
   migr --> dbmod
   native -- "plugin IPC" --> plugins --> fsys
@@ -270,7 +280,8 @@ flowchart TB
     tracked in `sessionStorage`, so it can never loop.
 - **Accessibility checks.** `scripts/a11y-check.ts` reuses the WebDriver harness of the smoke
   test, injects axe-core into the real WebKitGTK webview and scans every route from
-  `config/navigation.ts` at desktop and mobile widths in both themes. Serious and critical
+  `config/navigation.ts` (plus one record page per section with `/:id` pages, such as
+  `/accounts/:id`) at desktop and mobile widths in both themes. Serious and critical
   findings fail; third-party exceptions live in `scripts/a11y-allowlist.json` with reasons.
 - **Backup and restore (Phase 4).** A `.cunevabak` is a ZIP with `manifest.json` (format,
   versions, `db_id`, time, platform, SHA-256) and `data.sqlite` (a `VACUUM INTO` snapshot).
@@ -295,3 +306,29 @@ flowchart TB
     restored file. `useBackupDuties` makes the daily automatic backup after unlock (Rust skips it
     unless the switch is on) and shows the export reminder once per start, but not right after a
     restore, whose message it would cover.
+- **Register and ledger UI (Phase 5).** `stores/ledger.ts` caches accounts, balances, category
+  groups, payees, tags and currencies; `changed()` reloads them and bumps `revision`, which every
+  register watches.
+  - `TransactionRegister` builds a filter (views, search with a 150 ms pause, filters), asks Rust
+    for one keyset page of 200 (`before = {date, id}`) and the totals (`transaction_summary`) in
+    parallel, and loads the next page near the end. The rows are grouped by day into lines (two
+    cards per line at 768 px and wider) and drawn by `@tanstack/vue-virtual` on the layout's
+    `#main-content` scroller. A refresh keeps the current rows on screen.
+  - The register queries are covered by the `(date, id)` and `(account_id, date, id)` indexes
+    from migration 0002; an `EXPLAIN QUERY PLAN` test keeps them free of temporary sorts.
+  - Every write path (create, update, bulk update and delete, reconcile, payee merge, import,
+    undo) changes split and transfer rows through `in_group`/`in_groups`, so the integrity
+    triggers and the `ledger_violations` check run on each.
+  - In a plain browser the preview backend (`services/ledger/preview.ts`, localStorage) is used and
+    labelled as preview data; import and export need the app.
+- **Statement import and export (Phase 5).** The picker's `content://` URI goes to Rust; the file
+  is read there (20 MiB cap) and never crosses the IPC bridge.
+  - `import/text.rs` decodes the bytes and reads numbers, dates and currencies; the format module
+    (`csv`, `ofx`, `qif`, `camt`, `mt940`) turns them into rows with a reason for each skipped
+    line. Everything detected comes back in the preview and can be overridden through
+    `ImportOptions`.
+  - `import/ledger.rs` marks sure duplicates (same `import_ref`) and possible ones (same amount
+    within ±3 days), saves the CSV mapping per account, writes the chosen rows and the batch in one
+    SQL transaction, and undoes a batch (asking again when rows are reconciled).
+  - `export/` writes CSV, XLSX or JSON for the register's filter to the place the user picked, and
+    records an `export` entry in the audit log.

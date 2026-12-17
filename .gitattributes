@@ -42,3 +42,6 @@ Dockerfile  text eol=lf
 bun.lock               linguist-generated=true -diff
 src-tauri/Cargo.lock   linguist-generated=true -diff
 src-tauri/gen/**       linguist-generated=true
+
+# Bank statement fixtures are kept byte for byte (CRLF, UTF-16, Windows-1252), as banks send them
+src-tauri/tests/fixtures/import/** -text

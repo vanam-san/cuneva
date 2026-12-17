@@ -12,7 +12,8 @@ use super::{NOW, check_notes, currencies, decode, in_tx, optional};
 use crate::error::{AppError, AppResult};
 use crate::ids::{check_date, check_id, check_opt_id, new_id};
 use crate::models::{
-    ClearedState, ForeignAmount, Split, Transaction, TransactionFilter, TransactionInput,
+    BulkResult, BulkUpdate, ClearedState, ForeignAmount, PageCursor, ReconcileInput,
+    ReconcileResult, Split, Transaction, TransactionFilter, TransactionInput, TransactionSummary,
     TransferInput,
 };
 use crate::money::{Money, Rate, convert};
@@ -49,6 +50,36 @@ pub(crate) fn in_group<T>(
     conn.execute("DELETE FROM ledger_edits WHERE group_id = ?1", [group_id])?;
     Ok(out)
 }
+
+/// Like [`in_group`] for several groups at once (bulk edits, reconcile, payee merge): every
+/// group is opened, `write` runs, then each is checked and closed.
+pub(crate) fn in_groups<T>(
+    conn: &Connection,
+    group_ids: &[String],
+    write: impl FnOnce() -> AppResult<T>,
+) -> AppResult<T> {
+    let mut open =
+        conn.prepare_cached("INSERT OR IGNORE INTO ledger_edits (group_id) VALUES (?1)")?;
+    for id in group_ids {
+        open.execute([id])?;
+    }
+    let out = write()?;
+    let mut check =
+        conn.prepare_cached("SELECT problem FROM ledger_violations WHERE group_id = ?1 LIMIT 1")?;
+    let mut close = conn.prepare_cached("DELETE FROM ledger_edits WHERE group_id = ?1")?;
+    for id in group_ids {
+        if let Some(problem) = optional(check.query_row([id], |r| r.get::<_, String>(0)))? {
+            return Err(AppError::Conflict(describe_violation(&problem)));
+        }
+        close.execute([id])?;
+    }
+    Ok(out)
+}
+
+/// The ledger group a stored row belongs to (its transfer, its split, or itself as a split
+/// parent), or `None` for a plain row. SQL expression over alias `t`.
+pub(crate) const GROUP_OF: &str =
+    "coalesce(t.transfer_id, t.parent_id, CASE WHEN t.is_parent = 1 THEN t.id END)";
 
 fn describe_violation(problem: &str) -> String {
     match problem {
@@ -208,13 +239,22 @@ pub fn get(conn: &Connection, id: &str) -> AppResult<Transaction> {
     Ok(complete(conn, vec![row])?.remove(0))
 }
 
-/// Top-level transactions matching `filter`, newest first.
-pub fn list(conn: &Connection, filter: &TransactionFilter) -> AppResult<Vec<Transaction>> {
-    let mut sql = format!(
-        "SELECT {COLUMNS} FROM transactions t LEFT JOIN payees p ON p.id = t.payee_id
-          WHERE t.parent_id IS NULL"
+/// The `FROM … WHERE …` part shared by [`list`], [`summary`] and export: top-level rows
+/// (`t`, with payee `p`) matching `filter`. Paging (limit, offset, cursor) is not applied.
+pub(crate) fn filter_sql(filter: &TransactionFilter) -> AppResult<(String, Vec<Value>)> {
+    let mut sql = String::from(
+        " FROM transactions t LEFT JOIN payees p ON p.id = t.payee_id WHERE t.parent_id IS NULL",
     );
     let mut args: Vec<Value> = Vec::new();
+    if let Some(state) = filter.cleared {
+        sql.push_str(" AND t.cleared = ?");
+        args.push(Value::Text(state.as_str().into()));
+    }
+    if let Some(id) = &filter.import_batch_id {
+        check_id(id, "import")?;
+        sql.push_str(" AND t.import_batch_id = ?");
+        args.push(Value::Text(id.clone()));
+    }
     if let Some(id) = &filter.account_id {
         check_id(id, "account")?;
         sql.push_str(" AND t.account_id = ?");
@@ -274,16 +314,101 @@ pub fn list(conn: &Connection, filter: &TransactionFilter) -> AppResult<Vec<Tran
         args.push(Value::Text(pattern.clone()));
         args.push(Value::Text(pattern));
     }
-    let limit = filter.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
-    sql.push_str(" ORDER BY t.date DESC, t.id DESC LIMIT ? OFFSET ?");
-    args.push(Value::Integer(i64::from(limit)));
-    args.push(Value::Integer(i64::from(filter.offset.unwrap_or(0))));
+    Ok((sql, args))
+}
 
+/// Top-level transactions matching `filter`, newest first. Page with `before` (keyset, fast
+/// at any depth) or `offset`.
+pub fn list(conn: &Connection, filter: &TransactionFilter) -> AppResult<Vec<Transaction>> {
+    let (sql, args) = list_sql(filter)?;
     let rows: Vec<(Transaction, bool)> = conn
         .prepare(&sql)?
         .query_map(params_from_iter(args), transaction_row)?
         .collect::<Result<_, _>>()?;
     complete(conn, rows)
+}
+
+/// The SQL and arguments of one `list` page.
+fn list_sql(filter: &TransactionFilter) -> AppResult<(String, Vec<Value>)> {
+    let (from, mut args) = filter_sql(filter)?;
+    let mut sql = format!("SELECT {COLUMNS}{from}");
+    if let Some(cursor) = &filter.before {
+        check_date(&cursor.date, "page date")?;
+        check_id(&cursor.id, "page")?;
+        sql.push_str(" AND (t.date < ? OR (t.date = ? AND t.id < ?))");
+        args.push(Value::Text(cursor.date.clone()));
+        args.push(Value::Text(cursor.date.clone()));
+        args.push(Value::Text(cursor.id.clone()));
+    }
+    let limit = filter.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
+    sql.push_str(" ORDER BY t.date DESC, t.id DESC LIMIT ? OFFSET ?");
+    args.push(Value::Integer(i64::from(limit)));
+    args.push(Value::Integer(i64::from(filter.offset.unwrap_or(0))));
+    Ok((sql, args))
+}
+
+/// Every top-level transaction matching `filter` (its paging ignored), newest first, read in
+/// pages so memory use stays bounded per query. Used by export.
+pub fn list_all(conn: &Connection, filter: &TransactionFilter) -> AppResult<Vec<Transaction>> {
+    let mut page = TransactionFilter {
+        limit: Some(MAX_LIMIT),
+        offset: None,
+        before: None,
+        ..filter.clone()
+    };
+    let mut out = Vec::new();
+    loop {
+        let rows = list(conn, &page)?;
+        let done = rows.len() < MAX_LIMIT as usize;
+        if let Some(last) = rows.last() {
+            page.before = Some(PageCursor {
+                date: last.date.clone(),
+                id: last.id.clone(),
+            });
+        }
+        out.extend(rows);
+        if done {
+            return Ok(out);
+        }
+    }
+}
+
+/// Count and totals per currency for the rows matching `filter` (paging ignored).
+pub fn summary(
+    conn: &Connection,
+    filter: &TransactionFilter,
+) -> AppResult<Vec<TransactionSummary>> {
+    let (from, args) = filter_sql(filter)?;
+    let sql = format!(
+        "SELECT a.currency, count(*),
+                coalesce(sum(CASE WHEN t.transfer_id IS NULL AND t.amount > 0 THEN t.amount END), 0),
+                coalesce(sum(CASE WHEN t.transfer_id IS NULL AND t.amount < 0 THEN t.amount END), 0),
+                coalesce(sum(CASE WHEN t.transfer_id IS NOT NULL THEN t.amount END), 0)
+           {from_rest}
+          GROUP BY a.currency ORDER BY a.currency",
+        from_rest = from.replacen(
+            " FROM transactions t",
+            " FROM transactions t JOIN accounts a ON a.id = t.account_id",
+            1
+        )
+    );
+    let raw: Vec<(String, i64, i64, i64, i64)> = conn
+        .prepare(&sql)?
+        .query_map(params_from_iter(args), |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
+        })?
+        .collect::<Result<_, _>>()?;
+    raw.into_iter()
+        .map(|(currency, count, income, expense, transfers)| {
+            Ok(TransactionSummary {
+                currency,
+                count,
+                income: Money::new(income)?,
+                expense: Money::new(expense)?,
+                transfers: Money::new(transfers)?,
+            })
+        })
+        .collect()
 }
 
 fn escape_like(text: &str) -> String {
@@ -602,31 +727,246 @@ pub fn update(conn: &mut Connection, id: &str, input: &TransactionInput) -> AppR
 
 /// Delete a transaction. A split goes with its parts and a transfer with both sides.
 pub fn delete(conn: &mut Connection, id: &str) -> AppResult<()> {
-    in_tx(conn, |tx| {
-        let row = row_brief(tx, id)?;
-        if row.parent_id.is_some() {
-            return Err(AppError::Invalid(
-                "this is part of a split; edit or delete the whole split".into(),
-            ));
-        }
-        if let Some(transfer_id) = row.transfer_id {
-            in_group(tx, &transfer_id, || {
-                tx.execute(
-                    "DELETE FROM transactions WHERE transfer_id = ?1",
-                    [&transfer_id],
-                )?;
-                Ok(())
-            })
-        } else if row.is_parent {
-            in_group(tx, id, || {
-                tx.execute("DELETE FROM transactions WHERE parent_id = ?1", [id])?;
-                tx.execute("DELETE FROM transactions WHERE id = ?1", [id])?;
-                Ok(())
-            })
-        } else {
-            tx.execute("DELETE FROM transactions WHERE id = ?1", [id])?;
+    in_tx(conn, |tx| delete_one(tx, id))
+}
+
+/// [`delete`] inside a caller's transaction.
+pub(crate) fn delete_one(conn: &Connection, id: &str) -> AppResult<()> {
+    let row = row_brief(conn, id)?;
+    if row.parent_id.is_some() {
+        return Err(AppError::Invalid(
+            "this is part of a split; edit or delete the whole split".into(),
+        ));
+    }
+    if let Some(transfer_id) = row.transfer_id {
+        in_group(conn, &transfer_id, || {
+            conn.execute(
+                "DELETE FROM transactions WHERE transfer_id = ?1",
+                [&transfer_id],
+            )?;
             Ok(())
+        })
+    } else if row.is_parent {
+        in_group(conn, id, || {
+            conn.execute("DELETE FROM transactions WHERE parent_id = ?1", [id])?;
+            conn.execute("DELETE FROM transactions WHERE id = ?1", [id])?;
+            Ok(())
+        })
+    } else {
+        conn.execute("DELETE FROM transactions WHERE id = ?1", [id])?;
+        Ok(())
+    }
+}
+
+// ------------------------------------------------------------------------- bulk changes
+
+/// Most transactions in one bulk change.
+pub const MAX_BULK: usize = 5000;
+
+fn check_bulk_ids(ids: &[String]) -> AppResult<()> {
+    if ids.is_empty() || ids.len() > MAX_BULK {
+        return Err(AppError::Invalid(format!(
+            "select 1–{MAX_BULK} transactions"
+        )));
+    }
+    ids.iter().try_for_each(|id| check_id(id, "transaction"))
+}
+
+/// Delete several transactions in one go (all or nothing). Choosing both sides of a transfer
+/// is fine: the second is counted as skipped. Parts of a split are skipped; delete the split.
+pub fn bulk_delete(conn: &mut Connection, ids: &[String]) -> AppResult<BulkResult> {
+    check_bulk_ids(ids)?;
+    in_tx(conn, |tx| {
+        let mut result = BulkResult::default();
+        for id in ids {
+            match row_brief(tx, id) {
+                Ok(row) if row.parent_id.is_none() => {
+                    delete_one(tx, id)?;
+                    result.changed += 1;
+                }
+                Ok(_) | Err(AppError::NotFound(_)) => result.skipped += 1,
+                Err(e) => return Err(e),
+            }
         }
+        super::meta::audit(
+            tx,
+            "bulk_delete",
+            &format!("{} deleted, {} skipped", result.changed, result.skipped),
+        )?;
+        Ok(result)
+    })
+}
+
+/// Apply one change to several top-level transactions (all or nothing).
+///
+/// * Category: plain transactions only. Transfers and splits keep theirs and count as skipped.
+/// * Payee and cleared state: any row; a split's parts follow its cleared state.
+/// * Tags: any row.
+pub fn bulk_update(conn: &mut Connection, change: &BulkUpdate) -> AppResult<BulkResult> {
+    check_bulk_ids(&change.ids)?;
+    check_opt_id(change.category_id.as_deref(), "category")?;
+    check_opt_id(change.payee_id.as_deref(), "payee")?;
+    check_tags(&change.add_tag_ids)?;
+    check_tags(&change.remove_tag_ids)?;
+    if change.category_id.is_some() && change.clear_category {
+        return Err(AppError::Invalid(
+            "either set a category or remove it, not both".into(),
+        ));
+    }
+    if change.payee_id.is_some() && change.clear_payee {
+        return Err(AppError::Invalid(
+            "either set a payee or remove it, not both".into(),
+        ));
+    }
+    let category = change.category_id.is_some() || change.clear_category;
+    let payee = change.payee_id.is_some() || change.clear_payee;
+    let anything = category
+        || payee
+        || change.cleared.is_some()
+        || !change.add_tag_ids.is_empty()
+        || !change.remove_tag_ids.is_empty();
+    if !anything {
+        return Err(AppError::Invalid("choose what to change".into()));
+    }
+
+    in_tx(conn, |tx| {
+        let mut result = BulkResult::default();
+        let mut rows: Vec<(String, RowBrief)> = Vec::with_capacity(change.ids.len());
+        for id in &change.ids {
+            match row_brief(tx, id) {
+                Ok(row) if row.parent_id.is_none() => rows.push((id.clone(), row)),
+                Ok(_) | Err(AppError::NotFound(_)) => result.skipped += 1,
+                Err(e) => return Err(e),
+            }
+        }
+        let groups: Vec<String> = rows
+            .iter()
+            .filter_map(|(id, r)| {
+                r.transfer_id
+                    .clone()
+                    .or_else(|| r.is_parent.then(|| id.clone()))
+            })
+            .collect();
+        in_groups(tx, &groups, || {
+            let mut set_category = tx.prepare_cached(&format!(
+                "UPDATE transactions SET category_id = ?2, updated_at = {NOW} WHERE id = ?1"
+            ))?;
+            let mut set_payee = tx.prepare_cached(&format!(
+                "UPDATE transactions SET payee_id = ?2, updated_at = {NOW} WHERE id = ?1"
+            ))?;
+            let mut set_cleared = tx.prepare_cached(&format!(
+                "UPDATE transactions SET cleared = ?2, updated_at = {NOW}
+                  WHERE id = ?1 OR parent_id = ?1"
+            ))?;
+            let mut add_tag = tx.prepare_cached(
+                "INSERT OR IGNORE INTO transaction_tags (transaction_id, tag_id) VALUES (?1, ?2)",
+            )?;
+            let mut remove_tag = tx.prepare_cached(
+                "DELETE FROM transaction_tags WHERE transaction_id = ?1 AND tag_id = ?2",
+            )?;
+            for (id, row) in &rows {
+                let plain = row.transfer_id.is_none() && !row.is_parent;
+                let mut skipped = false;
+                if category {
+                    if plain {
+                        set_category.execute(params![id, change.category_id])?;
+                    } else {
+                        skipped = true;
+                    }
+                }
+                if payee {
+                    set_payee.execute(params![id, change.payee_id])?;
+                }
+                if let Some(state) = change.cleared {
+                    set_cleared.execute(params![id, state.as_str()])?;
+                }
+                for tag in &change.add_tag_ids {
+                    add_tag.execute([id, tag])?;
+                }
+                for tag in &change.remove_tag_ids {
+                    remove_tag.execute([id, tag])?;
+                }
+                if skipped {
+                    result.skipped += 1;
+                } else {
+                    result.changed += 1;
+                }
+            }
+            Ok(())
+        })?;
+        super::meta::audit(
+            tx,
+            "bulk_edit",
+            &format!("{} changed, {} skipped", result.changed, result.skipped),
+        )?;
+        Ok(result)
+    })
+}
+
+/// Reconcile an account against a bank statement. See [`ReconcileInput`].
+pub fn reconcile(conn: &mut Connection, input: &ReconcileInput) -> AppResult<ReconcileResult> {
+    let account = account_brief(conn, &input.account_id)?;
+    check_date(&input.statement_date, "statement date")?;
+    in_tx(conn, |tx| {
+        let (opening, cleared): (Money, i64) = tx.query_row(
+            "SELECT a.opening_balance,
+                    coalesce((SELECT sum(t.amount) FROM transactions t
+                               WHERE t.account_id = a.id AND t.parent_id IS NULL
+                                 AND t.cleared <> 'uncleared' AND t.date <= ?2), 0)
+               FROM accounts a WHERE a.id = ?1",
+            params![input.account_id, input.statement_date],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
+        let cleared_balance = opening.checked_add(Money::new(cleared)?)?;
+        if cleared_balance != input.statement_balance {
+            let difference = input.statement_balance.checked_sub(cleared_balance)?;
+            return Err(AppError::Conflict(format!(
+                "the cleared balance is {} but the statement says {} (difference {}); \
+                 mark the missing transactions as cleared first",
+                cleared_balance.format(account.decimals),
+                input.statement_balance.format(account.decimals),
+                difference.format(account.decimals),
+            )));
+        }
+        let groups: Vec<String> = tx
+            .prepare(&format!(
+                "SELECT DISTINCT {GROUP_OF} FROM transactions t
+                  WHERE t.account_id = ?1 AND t.cleared = 'cleared' AND t.date <= ?2
+                    AND {GROUP_OF} IS NOT NULL"
+            ))?
+            .query_map(params![input.account_id, input.statement_date], |r| {
+                r.get(0)
+            })?
+            .collect::<Result<_, _>>()?;
+        let reconciled = in_groups(tx, &groups, || {
+            let top = tx.query_row(
+                "SELECT count(*) FROM transactions
+                  WHERE account_id = ?1 AND cleared = 'cleared' AND date <= ?2
+                    AND parent_id IS NULL",
+                params![input.account_id, input.statement_date],
+                |r| r.get::<_, u32>(0),
+            )?;
+            tx.execute(
+                &format!(
+                    "UPDATE transactions SET cleared = 'reconciled', updated_at = {NOW}
+                      WHERE account_id = ?1 AND cleared = 'cleared' AND date <= ?2"
+                ),
+                params![input.account_id, input.statement_date],
+            )?;
+            Ok(top)
+        })?;
+        super::meta::audit(
+            tx,
+            "reconcile",
+            &format!(
+                "account {}: {reconciled} reconciled up to {}",
+                input.account_id, input.statement_date
+            ),
+        )?;
+        Ok(ReconcileResult {
+            reconciled,
+            cleared_balance,
+        })
     })
 }
 
@@ -1435,5 +1775,480 @@ pub(crate) mod tests {
             )
             .is_err()
         );
+    }
+
+    // ------------------------------------------------------------- Phase 5: paging, bulk
+
+    #[test]
+    fn keyset_paging_walks_every_row_once() {
+        let mut conn = test_conn();
+        let cash = account(&conn, "Cash", "INR", true);
+        for day in 1..=9 {
+            for _ in 0..3 {
+                create(&mut conn, &plain(&cash, &format!("2026-01-0{day}"), -100)).unwrap();
+            }
+        }
+        let mut seen = Vec::new();
+        let mut filter = TransactionFilter {
+            limit: Some(4),
+            ..Default::default()
+        };
+        loop {
+            let page = list(&conn, &filter).unwrap();
+            if page.is_empty() {
+                break;
+            }
+            let last = page.last().unwrap();
+            filter.before = Some(PageCursor {
+                date: last.date.clone(),
+                id: last.id.clone(),
+            });
+            seen.extend(page.into_iter().map(|t| t.id));
+        }
+        let all: Vec<String> = list(&conn, &TransactionFilter::default())
+            .unwrap()
+            .into_iter()
+            .map(|t| t.id)
+            .collect();
+        assert_eq!(seen, all, "same rows, same order, no repeats");
+        assert_eq!(
+            list_all(&conn, &TransactionFilter::default())
+                .unwrap()
+                .len(),
+            27
+        );
+    }
+
+    #[test]
+    fn summary_keeps_transfers_apart() {
+        let mut conn = test_conn();
+        let cash = account(&conn, "Cash", "INR", true);
+        let bank = account(&conn, "Bank", "INR", true);
+        let usd = account(&conn, "Wallet", "USD", false);
+        create(&mut conn, &plain(&bank, "2026-01-01", 100_000)).unwrap();
+        create(&mut conn, &plain(&bank, "2026-01-02", -25_050)).unwrap();
+        create(&mut conn, &plain(&cash, "2026-01-03", -1_000)).unwrap();
+        create(&mut conn, &plain(&usd, "2026-01-03", -1_234)).unwrap();
+        create_transfer(&mut conn, &transfer(&bank, &cash, 5_000)).unwrap();
+
+        let all = summary(&conn, &TransactionFilter::default()).unwrap();
+        assert_eq!(all.len(), 2);
+        let inr = &all[0];
+        assert_eq!(inr.currency, "INR");
+        assert_eq!(inr.count, 5);
+        assert_eq!(inr.income, m(100_000));
+        assert_eq!(inr.expense, m(-26_050));
+        assert_eq!(inr.transfers, m(0), "both sides of an INR transfer");
+        assert_eq!(all[1].currency, "USD");
+        assert_eq!(all[1].expense, m(-1_234));
+
+        let bank_only = summary(
+            &conn,
+            &TransactionFilter {
+                account_id: Some(bank.clone()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(bank_only[0].count, 3);
+        assert_eq!(bank_only[0].transfers, m(-5_000));
+    }
+
+    #[test]
+    fn bulk_update_respects_splits_and_transfers() {
+        let mut conn = test_conn();
+        let cash = account(&conn, "Cash", "INR", true);
+        let bank = account(&conn, "Bank", "INR", true);
+        let food = category(&conn, 4);
+        let rent = category(&conn, 5);
+        let tag = tags::create(
+            &conn,
+            &TagInput {
+                name: "work".into(),
+                color: None,
+            },
+        )
+        .unwrap();
+        let p1 = create(&mut conn, &plain(&cash, "2026-01-01", -100)).unwrap();
+        let mut s = plain(&bank, "2026-01-02", -300);
+        s.splits = vec![
+            part(-100, Some(food.clone())),
+            part(-200, Some(rent.clone())),
+        ];
+        let split = create(&mut conn, &s).unwrap();
+        let [from, _to] = create_transfer(&mut conn, &transfer(&bank, &cash, 700)).unwrap();
+
+        let ids = vec![p1.id.clone(), split.id.clone(), from.id.clone()];
+        let result = bulk_update(
+            &mut conn,
+            &BulkUpdate {
+                ids: ids.clone(),
+                category_id: Some(rent.clone()),
+                cleared: Some(ClearedState::Cleared),
+                add_tag_ids: vec![tag.id.clone()],
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            result,
+            BulkResult {
+                changed: 1,
+                skipped: 2
+            },
+            "the category applies only to the plain row"
+        );
+        assert_eq!(get(&conn, &p1.id).unwrap().category_id, Some(rent.clone()));
+        let split_after = get(&conn, &split.id).unwrap();
+        assert_eq!(split_after.category_id, None);
+        assert_eq!(split_after.splits[0].category_id, Some(food));
+        assert_eq!(split_after.cleared, ClearedState::Cleared);
+        let parts_cleared: i64 = conn
+            .query_row(
+                "SELECT count(*) FROM transactions WHERE parent_id = ?1 AND cleared = 'cleared'",
+                [&split.id],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(parts_cleared, 2, "split parts follow the parent");
+        assert_eq!(get(&conn, &from.id).unwrap().cleared, ClearedState::Cleared);
+        for id in &ids {
+            assert_eq!(get(&conn, id).unwrap().tag_ids, vec![tag.id.clone()]);
+        }
+        assert!(violations(&conn).unwrap().is_empty());
+
+        // A split part's id is not a top-level transaction: skipped.
+        let part_id = split_after.splits[0].id.clone();
+        let r = bulk_update(
+            &mut conn,
+            &BulkUpdate {
+                ids: vec![part_id],
+                cleared: Some(ClearedState::Uncleared),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            r,
+            BulkResult {
+                changed: 0,
+                skipped: 1
+            }
+        );
+
+        // Nothing to change, or contradictory changes, are refused.
+        assert!(matches!(
+            bulk_update(
+                &mut conn,
+                &BulkUpdate {
+                    ids: ids.clone(),
+                    ..Default::default()
+                }
+            ),
+            Err(AppError::Invalid(_))
+        ));
+        assert!(matches!(
+            bulk_update(
+                &mut conn,
+                &BulkUpdate {
+                    ids,
+                    category_id: Some(rent.clone()),
+                    clear_category: true,
+                    ..Default::default()
+                }
+            ),
+            Err(AppError::Invalid(_))
+        ));
+    }
+
+    #[test]
+    fn bulk_delete_removes_groups_whole() {
+        let mut conn = test_conn();
+        let cash = account(&conn, "Cash", "INR", true);
+        let bank = account(&conn, "Bank", "INR", true);
+        let p1 = create(&mut conn, &plain(&cash, "2026-01-01", -100)).unwrap();
+        let mut s = plain(&bank, "2026-01-02", -300);
+        s.splits = vec![part(-100, None), part(-200, None)];
+        let split = create(&mut conn, &s).unwrap();
+        let [from, to] = create_transfer(&mut conn, &transfer(&bank, &cash, 700)).unwrap();
+        let keep = create(&mut conn, &plain(&cash, "2026-01-05", -1)).unwrap();
+
+        let r = bulk_delete(&mut conn, &[p1.id, split.id, from.id, to.id.clone()]).unwrap();
+        assert_eq!(
+            r,
+            BulkResult {
+                changed: 3,
+                skipped: 1
+            },
+            "the transfer's other side went with it"
+        );
+        assert_eq!(row_count(&conn), 1);
+        assert_eq!(
+            list(&conn, &TransactionFilter::default()).unwrap()[0].id,
+            keep.id
+        );
+        assert!(violations(&conn).unwrap().is_empty());
+        assert!(matches!(
+            bulk_delete(&mut conn, &[]),
+            Err(AppError::Invalid(_))
+        ));
+    }
+
+    #[test]
+    fn reconcile_needs_a_matching_cleared_balance() {
+        let mut conn = test_conn();
+        let bank = account(&conn, "Bank", "INR", true);
+        let cash = account(&conn, "Cash", "INR", true);
+        let mut a = plain(&bank, "2026-01-01", 50_000);
+        a.cleared = ClearedState::Cleared;
+        create(&mut conn, &a).unwrap();
+        let mut s = plain(&bank, "2026-01-05", -3_000);
+        s.splits = vec![part(-1_000, None), part(-2_000, None)];
+        s.cleared = ClearedState::Cleared;
+        let split = create(&mut conn, &s).unwrap();
+        let mut t = transfer(&bank, &cash, 7_000);
+        t.cleared = ClearedState::Cleared;
+        let [from, to] = create_transfer(&mut conn, &t).unwrap();
+        let open = create(&mut conn, &plain(&bank, "2026-01-06", -999)).unwrap();
+        let later = {
+            let mut l = plain(&bank, "2026-04-01", -1);
+            l.cleared = ClearedState::Cleared;
+            create(&mut conn, &l).unwrap()
+        };
+
+        // Opening balance (accounts::tests::input) plus the cleared rows up to 31 March.
+        let opening = accounts::get(&conn, &bank).unwrap().opening_balance.minor();
+        let expected = opening + 50_000 - 3_000 - 7_000;
+        let wrong = reconcile(
+            &mut conn,
+            &ReconcileInput {
+                account_id: bank.clone(),
+                statement_date: "2026-03-31".into(),
+                statement_balance: m(expected + 999),
+            },
+        );
+        match wrong {
+            Err(AppError::Conflict(msg)) => assert!(msg.contains("difference"), "{msg}"),
+            other => panic!("expected a conflict, got {other:?}"),
+        }
+
+        let ok = reconcile(
+            &mut conn,
+            &ReconcileInput {
+                account_id: bank.clone(),
+                statement_date: "2026-03-31".into(),
+                statement_balance: m(expected),
+            },
+        )
+        .unwrap();
+        assert_eq!(ok.reconciled, 3);
+        assert_eq!(
+            get(&conn, &split.id).unwrap().cleared,
+            ClearedState::Reconciled
+        );
+        assert_eq!(
+            get(&conn, &from.id).unwrap().cleared,
+            ClearedState::Reconciled
+        );
+        assert_eq!(
+            get(&conn, &to.id).unwrap().cleared,
+            ClearedState::Cleared,
+            "other account untouched"
+        );
+        assert_eq!(
+            get(&conn, &open.id).unwrap().cleared,
+            ClearedState::Uncleared
+        );
+        assert_eq!(
+            get(&conn, &later.id).unwrap().cleared,
+            ClearedState::Cleared,
+            "after the statement date"
+        );
+        let parts: i64 = conn
+            .query_row(
+                "SELECT count(*) FROM transactions WHERE parent_id = ?1 AND cleared = 'reconciled'",
+                [&split.id],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(parts, 2);
+        assert!(violations(&conn).unwrap().is_empty());
+    }
+
+    /// 10,000 transactions over three years in two accounts, with payees and categories, as
+    /// one bulk insert (the D16 speed check's data set).
+    pub(crate) fn ten_thousand(conn: &mut Connection) -> (String, String) {
+        let bank = account(conn, "Bank", "INR", true);
+        let card = account(conn, "Card", "INR", true);
+        let cats: Vec<String> = (0..8).map(|i| category(conn, i)).collect();
+        let tx = conn.transaction().unwrap();
+        let payees: Vec<String> = (0..60)
+            .map(|i| {
+                let id = crate::ids::new_id();
+                tx.execute(
+                    "INSERT INTO payees (id, name) VALUES (?1, ?2)",
+                    params![id, format!("Payee {i:02}")],
+                )
+                .unwrap();
+                id
+            })
+            .collect();
+        {
+            let mut insert = tx
+                .prepare(
+                    "INSERT INTO transactions (id, account_id, date, amount, payee_id, category_id, notes, cleared)
+                     VALUES (?1, ?2, date('2024-01-01', ?3), ?4, ?5, ?6, ?7, ?8)",
+                )
+                .unwrap();
+            for i in 0..10_000i64 {
+                insert
+                    .execute(params![
+                        crate::ids::new_id(),
+                        if i % 3 == 0 { &card } else { &bank },
+                        format!("+{} days", i * 1095 / 10_000),
+                        -((i * 7919) % 500_000) - 100,
+                        payees[(i % 60) as usize],
+                        cats[(i % 8) as usize],
+                        format!(
+                            "note {i} {}",
+                            if i % 97 == 0 { "groceries" } else { "misc" }
+                        ),
+                        if i % 5 == 0 { "uncleared" } else { "cleared" },
+                    ])
+                    .unwrap();
+            }
+        }
+        tx.commit().unwrap();
+        (bank, card)
+    }
+
+    fn plan(conn: &Connection, filter: &TransactionFilter) -> String {
+        let (sql, args) = list_sql(filter).unwrap();
+        conn.prepare(&format!("EXPLAIN QUERY PLAN {sql}"))
+            .unwrap()
+            .query_map(params_from_iter(args), |r| r.get::<_, String>(3))
+            .unwrap()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap()
+            .join(" | ")
+    }
+
+    #[test]
+    fn register_queries_use_indexes() {
+        let mut conn = test_conn();
+        let (bank, _) = ten_thousand(&mut conn);
+        conn.execute_batch("ANALYZE").unwrap();
+        let cursor = Some(PageCursor {
+            date: "2025-06-01".into(),
+            id: "01900000-0000-7000-8000-000000000000".into(),
+        });
+        let cases = [
+            (
+                "all, newest first",
+                TransactionFilter::default(),
+                "idx_transactions_date",
+            ),
+            (
+                "one account, next page",
+                TransactionFilter {
+                    account_id: Some(bank.clone()),
+                    before: cursor.clone(),
+                    ..Default::default()
+                },
+                "idx_transactions_account_date",
+            ),
+            (
+                "one month",
+                TransactionFilter {
+                    from_date: Some("2025-03-01".into()),
+                    to_date: Some("2025-03-31".into()),
+                    ..Default::default()
+                },
+                "idx_transactions_date",
+            ),
+        ];
+        for (name, filter, index) in cases {
+            let plan = plan(&conn, &filter);
+            assert!(plan.contains(index), "{name}: {plan}");
+            assert!(
+                !plan.contains("TEMP B-TREE"),
+                "{name} sorts without a temp table: {plan}"
+            );
+        }
+        // A payee or category filter must use its index, not read the whole table.
+        for filter in [
+            TransactionFilter {
+                payee_id: conn
+                    .query_row("SELECT id FROM payees LIMIT 1", [], |r| r.get(0))
+                    .unwrap(),
+                ..Default::default()
+            },
+            TransactionFilter {
+                tag_id: Some(crate::ids::new_id()),
+                ..Default::default()
+            },
+        ] {
+            let plan = plan(&conn, &filter);
+            assert!(
+                plan.contains("USING INDEX") || plan.contains("COVERING INDEX"),
+                "{plan}"
+            );
+        }
+    }
+
+    /// Prints the time of the register's queries on 10,000 rows (debug build). Run with
+    /// `cargo test --lib -- --ignored --nocapture register_speed`.
+    #[test]
+    #[ignore = "timing report, not a pass/fail check"]
+    fn register_speed() {
+        let mut conn = test_conn();
+        let (bank, _) = ten_thousand(&mut conn);
+        conn.execute_batch("ANALYZE").unwrap();
+        let time = |name: &str, f: &dyn Fn() -> usize| {
+            let start = std::time::Instant::now();
+            let n = f();
+            println!(
+                "{name}: {n} rows in {:.1} ms",
+                start.elapsed().as_secs_f64() * 1000.0
+            );
+        };
+        let page = |filter: TransactionFilter| {
+            list(
+                &conn,
+                &TransactionFilter {
+                    limit: Some(200),
+                    ..filter
+                },
+            )
+            .unwrap()
+            .len()
+        };
+        time("first page", &|| page(TransactionFilter::default()));
+        time("account page", &|| {
+            page(TransactionFilter {
+                account_id: Some(bank.clone()),
+                ..Default::default()
+            })
+        });
+        time("search 'groceries'", &|| {
+            page(TransactionFilter {
+                search: Some("groceries".into()),
+                ..Default::default()
+            })
+        });
+        time("uncleared", &|| {
+            page(TransactionFilter {
+                cleared: Some(ClearedState::Uncleared),
+                ..Default::default()
+            })
+        });
+        time("summary, all", &|| {
+            summary(&conn, &TransactionFilter::default()).unwrap().len()
+        });
+        time("export list, all", &|| {
+            list_all(&conn, &TransactionFilter::default())
+                .unwrap()
+                .len()
+        });
     }
 }
