@@ -8,8 +8,8 @@ Built with **Tauri 2, Rust, Vue 3, TypeScript, Tailwind CSS 4 and shadcn-vue**, 
 the only JavaScript runtime. It started from
 [tauri-vue-starter](https://github.com/vanam-san/tauri-vue-starter).
 
-> **Status:** Phase 3 (app lock and first-run setup) accepted; Phase 4 (backup and restore)
-> is next. Most features below are planned, not built yet. See
+> **Status:** Phase 4 (backup and restore) complete and awaiting acceptance; Phase 5 (accounts,
+> transactions, categories, import) is next. Most features below are planned, not built yet. See
 > [DEVELOPMENT_PHASES.md](DEVELOPMENT_PHASES.md) for progress and
 > [PROJECT_SHEET.md](PROJECT_SHEET.md) for the full scope.
 
@@ -40,8 +40,8 @@ tablets did: locally, in your own hands.
 - **Portable backups** (`.cunevabak`) that restore on any Android device. Restoring an old backup
   on a fresh install lets you set a **new** admin password.
 
-> The admin password locks the app; it does not encrypt your data. Keep backup files somewhere
-> safe.
+> The admin password locks the app; it does not encrypt your data. Backups can be encrypted with
+> a separate backup password; keep that password somewhere safe, because it cannot be recovered.
 
 ## Development
 

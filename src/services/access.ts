@@ -74,6 +74,8 @@ const PREFIXES = {
   locked: 'locked:',
   'wrong-password': 'wrong password:',
   'retry-later': 'retry later:',
+  'backup-password-needed': 'backup password needed:',
+  'wrong-backup-password': 'wrong backup password:',
 } as const
 
 export type AccessErrorKind = keyof typeof PREFIXES

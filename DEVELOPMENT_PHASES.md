@@ -1,7 +1,7 @@
 # Development phases — Cuneva
 
 Status: **approved 2026-12-15; Phases 0–1 accepted, Phase 2 complete (2026-12-16); Phase 3 accepted
-(2026-12-16).** Use with
+(2026-12-16); Phase 4 complete (2026-12-16), awaiting acceptance.** Use with
 [PROJECT_SHEET.md](PROJECT_SHEET.md) and `AGENTS.md`. Each phase ends at a gate with a completion
 report: what changed, the commands run and their real results, what is untested, and the risks.
 Work stops at every gate for the owner's go-ahead. Every phase refreshes `doc/` when it changes
@@ -164,7 +164,8 @@ works.
 
 **Not run in Phase 3:**
 - On the emulator, the file picker was not opened, so "choosing a file does not lock the app" is
-  covered only by Vitest. Nothing in Phase 3 opens a picker yet; Phase 4's manual test covers it.
+  covered only by Vitest. Nothing in Phase 3 opens a picker yet; Phase 4's manual test covers it
+  (done: see the Phase 4 result).
 - No real phone (ARM64) run; Argon2 on a phone may be slower or faster than on the emulator.
 - `bun run a11y:check` (waits for Phase 9) and `bun run smoke:native` (Linux; dropped with the
   Android-only scope).
@@ -179,10 +180,11 @@ works.
 - Restore pipeline: stage → validate → safety backup → atomic swap → migrate → roll back on failure.
 - Open and save through the Storage Access Framework (`content://`).
 - Automatic daily backups in app-private storage, keeping 7, plus safety backups, and a reminder
-  to export a copy (D8).
+  to export a copy (D8). Optional encryption with a separate backup password (D5, brought in
+  during Phase 4).
 - **Fresh-install restore** forces a new admin password. Restore on an existing install requires
   the current password.
-- Backup history UI. A warning that backups are not encrypted.
+- Backup history UI. A warning before backups are made unencrypted.
 
 **Gate:**
 - Rust tests: the round trip is lossless; the app rejects a corrupt ZIP, a bad checksum, a foreign
@@ -193,6 +195,34 @@ works.
   tests.
 - Manual: export on the emulator → clear the app's data → restore with a new password, with
   matching counts and balances; and the golden fixture restored on the emulator.
+
+### Phase 4 result (2026-12-16)
+
+| Item | Result | Evidence |
+|---|---|---|
+| `.cunevabak` export | Done | `VACUUM INTO` snapshot → `integrity_check` → SHA-256 → `manifest.json` (the §5 keys, nothing else) → ZIP with exactly `manifest.json` and `data.sqlite` (Deflate). Written to a work folder, then copied to the place the user picked. |
+| Validation | Done | Format name and version, exactly two entries, size limits (1 GiB file, 2 GiB data), SHA-256, `integrity_check`, the 17 required tables, schema ≤ the app's ("update the app first"), manifest schema and `db_id` match the data, no broken references. |
+| Restore pipeline | Atomic, rolls back | Safety backup (when there is data) → checkpoint and close → rename `cuneva.db` → `cuneva.db.restore-old`, staged file → `cuneva.db` → reopen and migrate. Any failure puts the old file back and reopens it. A restore cut off between the renames is repaired at the next start. |
+| Password rules | Done | Fresh install: the new password is checked first and set after the restore (the old one never works). Existing install: the current password is asked again; wrong tries count and wait as on the unlock screen; the password stays. |
+| Files from the picker | `content://` read and written in Rust | The picker's URI goes to Rust, which opens it through the fs plugin (`FsExt::open` → file descriptor), so backups never cross the IPC bridge as bytes. Other locations are refused: on Android only `content://`, elsewhere absolute paths outside the app's data folder. No extension filter on Android, where it would hide the file. |
+| Encryption (D5) | Done, a switch | Set a backup password once (twice, at least 8 characters); Argon2id (64 MiB, 3 passes, 1 lane) makes an X25519 key pair and only the public key, salt and cost go to `backups/state.json`. Every backup made while the switch is on (export, automatic, safety, "Save a copy" of a plain kept one) is sealed with ephemeral X25519 + HKDF-SHA256 + XChaCha20-Poly1305 in 64 KiB STREAM chunks with the header as associated data (PROJECT_SHEET §5). Off needs a one-time "anyone with the file can read it" tick; back on reuses the password; "Change backup password" affects later backups only. Restore asks the backup password first; a wrong one is told apart from a damaged file. The first export or turning on automatic backups asks for the choice first. |
+| Automatic and safety backups | Done | Automatic backups are a switch, off by default. `backups/auto` (one after unlock when the last is 24 h old, keep 7) and `backups/safety` (before each restore, keep 3) in app-private storage. Unfinished work folders are removed at start. |
+| Export reminder | Done | When there is data and no export in 30 days: a banner on the Backup page and one toast per app start elsewhere. |
+| UI | Backup page, wizard restore | Backup page: settings (Encrypt backups, Change backup password, Automatic daily backups), export (Encrypted / Not encrypted badge), restore from a file (backup password if encrypted, summary, admin password), backups on this device (Encrypted badge, restore, save a copy). Setup wizard: Restore from a backup → backup password if encrypted → summary → new password. After a restore the app reloads and says what it restored; the export reminder waits so it does not cover that, and its toast closes when the Backup page opens (the page shows it as a banner). A file that is not a backup gets one plain sentence (details only in the log), and old error toasts close when a new file is chosen. |
+| Golden fixtures | Committed | `src-tauri/tests/fixtures/golden-v1.cunevabak` (17,445 bytes), made in the Linux container by the ignored test `make_golden_fixture`; `golden_fixture_restores` checks counts, balances and Unicode text. `golden-v1-encrypted.cunevabak` (17,585 bytes: 124-byte header + the same ZIP + one 16-byte tag), made by the ignored `make_golden_encrypted_fixture` with the backup password "golden backup password"; a test checks it opens only with that password and decrypts to the plain fixture byte for byte. |
+| New crates | 7 direct, 19 packages | `zip` 9.9.0 (Deflate only), `sha2` 0.11.3 (already in the lock), `flate2` 1.1.11 with `rust_backend` (already in the lock; named because Android had no Deflate backend); for encryption `x25519-dalek` 3.0.0, `hkdf` 0.13.0, `chacha20poly1305` 0.11.0, `zeroize` 1.9.2 (already in the lock). `Cargo.lock` 464 → 483. |
+| Emulator run | **46/46 pass** | Android 17 x86_64 in the `android-emulator` container (capped at 7 GB, inside the 20 GB WSL limit), driven through DevTools and adb, with the system picker driven by uiautomator: automatic backups off by default and none made; the first export asks for the choice; backup password set; the exported file starts with the `CUNEVA-ENCRYPTED` magic; `state.json` holds the public key and not the password; the app stayed unlocked while the picker was open; `pm clear` → the wizard asks the backup password (wrong one refused, nothing shown before it) → summary → new admin password → balances, counts and Unicode match, old password refused, the reminder did not cover the restored message; automatic backups switched on → an encrypted automatic backup; a damaged file refused in plain words with no ZIP detail; the encrypted golden fixture refused with another backup password, then restored over existing data (wrong admin password refused) with matching balances and an encrypted safety backup kept; no leftovers. **Argon2id key step on the emulator: 189–909 ms** (16 timings over two runs; the second run, on the final build, 228–623 ms). 13 screenshots (local, `test-results/phase4-emulator/`, not committed). |
+| Emulator run, unencrypted | **44/44 pass** | Same container and final build (`test-results/phase4-plain.ts`): "Continue without encryption" stays disabled until the tick; no backup password is asked; "Backup saved" and a "Not encrypted" badge; the file is a plain ZIP and `state.json` holds no key; `pm clear` → the wizard shows the summary straight away (Encrypted: No) → new admin password → balances, counts and Unicode match, old password refused; encryption switched off in the UI ("Stop encrypting backups?", blocked until the tick); automatic backups on → an unencrypted automatic backup after unlock, and no second one that day; the plain golden fixture goes straight to the confirmation, a wrong admin password is refused, balances match and an unencrypted safety backup is kept; no Encrypted badges; no leftovers. 8 screenshots (local, `test-results/phase4-plain/`). |
+| Checks in Docker | **All pass** | lint, typecheck, Vitest 10 files / 289 tests, build, `cargo fmt --check`, clippy `-D warnings`, `cargo test` 107 tests (2 ignored: the fixture generators) |
+
+**Not run in Phase 4:**
+- No real phone (ARM64); the phone ↔ emulator restore matrix is a Phase 8 gate item.
+- The Argon2id timing comes from an x86_64 emulator on a desktop CPU, not a phone; a mid-range
+  phone may be slower.
+- Restoring a backup kept on the device ("Restore" in the list), "Save a copy" and "Change backup
+  password" are covered by Rust and Vitest tests, not by the emulator runs.
+- Automatic backups are made after unlocking, not on a timer: Android gives an app no background
+  scheduler without WorkManager, so a device that is never unlocked gets none.
 
 ## Phase 5 — Accounts, transactions, categories, import
 **Work:**

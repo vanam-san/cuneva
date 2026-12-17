@@ -1,7 +1,7 @@
 # Architecture
 
-Generated from the repository structure at commit `8265b16` (Phase 2) plus the uncommitted Phase 3
-change (Android-only scope, admin access). Refresh when components or their relationships change.
+Generated from the repository structure at commit `8e7b3ff` (Phase 3) plus the uncommitted Phase 4
+change (portable backup and restore). Refresh when components or their relationships change.
 
 > **Android only (2026-12-16).** The tray, desktop capability, Windows cross-compile image and
 > desktop CI/release jobs below are inherited from the starter and are removed in Phase 8.
@@ -19,28 +19,30 @@ flowchart TB
     chrome["components/layout/<br/>sidebar · topbar · breadcrumbs · theme · CommandPalette · Mobile*"]
     shared["components/ shared (PageHeader, PhaseNotice, ErrorBoundary…) · forms · charts (EChart)"]
     ui["components/ui/<br/>shadcn-vue (reka-ui) primitives"]
-    pages["pages/<br/>SectionPage (Coming in Phase N) · settings (General, Appearance, Security, About)<br/>access/SetupPage (wizard) · access/UnlockPage (retry countdown) · NotFoundPage"]
+    pages["pages/<br/>SectionPage (Coming in Phase N) · settings (General, Appearance, Security, About)<br/>access/SetupPage (wizard: start fresh or restore) · access/UnlockPage (retry countdown)<br/>backup/BackupPage (export · restore · backups on this device) · NotFoundPage"]
     navcfg["config/navigation.ts<br/>Main: Dashboard · Transactions · Accounts · Budget · Reports<br/>More: Schedules · Rules · Categories · Payees · Import · Backup · Settings"]
     router["router/<br/>routes built from navigation + /setup, /unlock<br/>beforeEach: accessRedirect(status, path)"]
     lib["lib/<br/>export (CSV, native save) · format · echarts registry · cssColor · dates"]
     stores["stores/<br/>appearance · settings · ui<br/>access: mirrors the Rust lock (needs-setup · locked · unlocked;<br/>inactive in a plain browser) · onLock listeners"]
-    composables["composables/<br/>useNativeAction · useConfirm · useChartTheme · usePlatform<br/>useAppInfo · useBreadcrumbs · useActiveSection · useBackDismiss · useAppLock"]
+    composables["composables/<br/>useNativeAction · useConfirm · useChartTheme · usePlatform<br/>useAppInfo · useBreadcrumbs · useActiveSection · useBackDismiss · useAppLock<br/>useBackupDuties: automatic backup after unlock (when on) · export reminder"]
     subgraph Services["services/"]
       storage["storage.ts<br/>appStorage: in-memory cache, ordered write-back,<br/>one-time localStorage import of settings"]
       dbsvc["db.ts<br/>typed invoke() wrappers: kv_* (settings), tray_*"]
       ledgersvc["ledger/<br/>LedgerBackend interface (types.ts)<br/>tauri.ts: 48 typed invoke() wrappers<br/>preview.ts: localStorage stand-in, labelled preview data"]
       money["lib/money.ts<br/>minor units ↔ text, exact rates,<br/>BigInt half-even conversion"]
       accesssvc["access.ts<br/>8 typed access_* wrappers · NFC password normalisation<br/>error prefixes (locked · wrong password · retry later)"]
-      native["native.ts<br/>dialog · fs (picked files) · os · log wrappers + platform gating<br/>withSystemDialog(): pauses the background lock"]
+      native["native.ts<br/>dialog · fs (picked files) · os · log wrappers + platform gating<br/>withSystemDialog(): pauses the background lock<br/>pickLocation / saveLocation: picker answer (content:// URI) for Rust"]
+      backupsvc["backup.ts<br/>11 typed backup_* / access_setup_restore wrappers<br/>file name, sizes, flush settings before a restore, reload after"]
       errors["errors.ts<br/>global error handlers → log + toast<br/>Locked error → unlock screen, no toast<br/>chunk-load reload once per version"]
     end
   end
 
   subgraph Backend["Tauri 2 / Rust backend (src-tauri/)"]
     rlib["lib.rs<br/>Builder: plugins, invoke handler, setup<br/>(open DB + Access → manage Vault, tray on desktop)"]
-    cmds["commands/<br/>app.rs: app_info<br/>access.rs: status · setup_options · setup · unlock · lock · touch<br/>· change_password · set_auto_lock (8 commands)<br/>db.rs: kv_load · kv_set · kv_remove (namespace: settings; prefs_conn, ungated)<br/>ledger.rs: meta · currency · rate · account · category · payee · tag<br/>· transaction · transfer · balance (37 commands, Vault::conn, gated)<br/>planning.rs: budget · rule · schedule (11 commands, gated)<br/>system.rs: tray_available · tray_menu_action (debug only)"]
+    cmds["commands/<br/>app.rs: app_info<br/>access.rs: status · setup_options · setup · unlock · lock · touch<br/>· change_password · set_auto_lock (8 commands)<br/>db.rs: kv_load · kv_set · kv_remove (namespace: settings; prefs_conn, ungated)<br/>ledger.rs: meta · currency · rate · account · category · payee · tag<br/>· transaction · transfer · balance (37 commands, Vault::conn, gated)<br/>planning.rs: budget · rule · schedule (11 commands, gated)<br/>backup.rs: status · list · auto · export · export_local · inspect · restore<br/>· restore_local · set_encryption · set_auto · access_setup_restore (11 commands)<br/>files opened with FsExt (content:// → fd); locations checked<br/>system.rs: tray_available · tray_menu_action (debug only)"]
+    backupmod["backup/<br/>write_backup: VACUUM INTO → integrity → SHA-256 → manifest → ZIP<br/>stage: copy → decrypt if sealed → entries, limits, checksum, schema, tables, db_id<br/>restore: safety backup → Database::replace_with (rollback)<br/>crypt.rs: Argon2id → X25519 key pair; X25519 + HKDF-SHA256 + XChaCha20-Poly1305 (64 KiB STREAM)<br/>store.rs: auto (switch, keep 7) · safety (keep 3) · state.json (settings, public key)"]
     accessmod["access/<br/>Vault = Database + Access; conn() → Locked unless unlocked<br/>Access: lock state, idle expiry, retry waits (30 s → 15 min)<br/>verifier.rs: Argon2id 64 MiB/t3/p1, PHC, rehash on unlock<br/>store.rs: access.json, tmp → fsync → rename"]
-    dbmod["database/<br/>Database (Mutex&lt;Connection&gt;, WAL, foreign keys)<br/>open: move a pre-release file aside → migrate → first-run seed → ledger check<br/>migrations.rs (PRAGMA user_version)"]
+    dbmod["database/<br/>Database (Mutex&lt;Connection&gt;, WAL, foreign keys)<br/>open: repair an interrupted restore → move a pre-release file aside → migrate → seed → ledger check<br/>replace_with: close → rename aside → swap in → reopen + migrate, else put back<br/>migrations.rs (PRAGMA user_version)"]
     repo["database/repo/<br/>one module per entity; bound parameters only<br/>transactions.rs: in_group() opens, writes and closes<br/>a split or transfer as one checked group"]
     core["money.rs: Money (i64 minor units, ±2^53−1, checked)<br/>Rate (exact decimal) · convert (half-even)<br/>ids.rs: UUIDv7 · date and month checks<br/>models/ledger.rs: typed DTOs (camelCase)"]
     migr["migrations/0001_init.sql<br/>Cuneva schema (PROJECT_SHEET §3) · ISO 4217 seed (INR base)<br/>ledger_edits + ledger_violations view + 7 integrity triggers"]
@@ -56,6 +58,8 @@ flowchart TB
   accessfile[("access.json (device-local)<br/>verifier · failed tries · auto-lock<br/>never in the data file or a backup")]
   ls[("localStorage<br/>cuneva:appearance (pre-paint)<br/>browser preview: settings")]
   fsys[("File system<br/>user-picked paths only")]
+  backupsdir[("$APPDATA/backups/<br/>auto/ · safety/ · state.json (switches, public backup key)<br/>(app-private, deleted on uninstall)")]
+  userfile[("User's .cunevabak<br/>content:// URI from the system picker")]
 
   main --> storage & errors
   errors --> native
@@ -79,6 +83,11 @@ flowchart TB
   ledgersvc -- "invoke (IPC), Tauri" --> rlib
   ledgersvc -- "browser preview" --> ls
   ledgersvc --> money
+  pages --> backupsvc -- "invoke (IPC)" --> rlib
+  backupsvc --> native
+  cmds --> backupmod --> dbmod
+  backupmod --> backupsdir
+  cmds -- "FsExt open" --> userfile
   cmds --> repo --> dbmod
   repo --> core
   migr --> dbmod
@@ -263,3 +272,26 @@ flowchart TB
   test, injects axe-core into the real WebKitGTK webview and scans every route from
   `config/navigation.ts` at desktop and mobile widths in both themes. Serious and critical
   findings fail; third-party exceptions live in `scripts/a11y-allowlist.json` with reasons.
+- **Backup and restore (Phase 4).** A `.cunevabak` is a ZIP with `manifest.json` (format,
+  versions, `db_id`, time, platform, SHA-256) and `data.sqlite` (a `VACUUM INTO` snapshot).
+  - The system picker's answer (a `content://` URI on Android) is passed to Rust, which opens it
+    through the fs plugin; `check_location` refuses anything else, so a command can never read or
+    overwrite the app's own files. The picker runs inside `withSystemDialog`, so the background
+    lock waits.
+  - A restore stages and validates the file in `backups/work-<id>/` (same file system as the
+    data), makes a safety backup when there is data, then `Database::replace_with` swaps the file
+    under the connection lock and reopens it; any failure puts the old file back.
+  - Fresh install (`access_setup_restore`): allowed only while setup is needed; the new password is
+    checked first and created after the data is in place. Existing install (`backup_restore`):
+    `Access::confirm_password` asks for the current password again, counting wrong tries.
+  - **Encryption** (`backup/crypt.rs`): a backup password set once becomes, through Argon2id, an
+    X25519 key pair; `state.json` keeps only the public key, salt and cost. Every backup (export,
+    automatic, safety) is sealed to that key while the switch is on, so the app never needs the
+    password to back up and cannot open its own backups. Opening needs the password: the header's
+    public key tells a wrong password (`wrong backup password:`) from damage, and a missing one is
+    `backup password needed:`, which the UI turns into a password field. Unencrypted files keep
+    the plain format; exports wait until the user has chosen one or the other.
+  - After a restore the UI flushes pending settings first, then reloads so every store reads the
+    restored file. `useBackupDuties` makes the daily automatic backup after unlock (Rust skips it
+    unless the switch is on) and shows the export reminder once per start, but not right after a
+    restore, whose message it would cover.

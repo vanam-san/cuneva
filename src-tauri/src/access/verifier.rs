@@ -67,6 +67,27 @@ pub fn hash(password: &str, cost: Cost) -> AppResult<String> {
     Ok(phc.to_string())
 }
 
+/// Derive `out.len()` bytes of key material from a password and salt with Argon2id (raw output,
+/// no PHC string). Used for the backup key (`backup::crypt`).
+pub fn derive_key(password: &str, salt: &[u8], cost: Cost, out: &mut [u8]) -> AppResult<()> {
+    if password.len() > MAX_PASSWORD_BYTES {
+        return Err(AppError::Invalid(format!(
+            "the password can be at most {MAX_PASSWORD_BYTES} bytes long"
+        )));
+    }
+    let params = Params::new(cost.memory_kib, cost.passes, cost.lanes, Some(out.len()))
+        .map_err(|e| AppError::Invalid(format!("Argon2 parameters: {e}")))?;
+    let started = std::time::Instant::now();
+    Argon2::new(Algorithm::Argon2id, Version::V0x13, params)
+        .hash_password_into(password.as_bytes(), salt, out)
+        .map_err(|e| AppError::Invalid(format!("key derivation failed: {e}")))?;
+    log::info!(
+        "argon2id key derivation took {} ms",
+        started.elapsed().as_millis()
+    );
+    Ok(())
+}
+
 /// What a verification found.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Verdict {

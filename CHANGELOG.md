@@ -16,10 +16,18 @@ that project's history is in its own changelog.
 - Navigation for Cuneva: Dashboard, Transactions, Accounts, Budget and Reports, with Schedules,
   Rules, Categories, Payees, Import, Backup and Settings under More. Sections still being built say
   which phase brings them.
-- First-run setup: choose a base currency and an admin password (restoring a backup comes later).
+- First-run setup: choose a base currency and an admin password, or restore a backup and set a
+  new password (this is also how a forgotten password is reset).
 - App lock: an unlock screen that makes each try wait after repeated wrong passwords, automatic
   locking when idle and when you switch to another app, a Lock now button, and a way to change
   the password in Settings → Security.
+- Backups: export all your records to one `.cunevabak` file in a place you choose, and restore it
+  on any Android device. Restoring asks for the admin password and keeps a safety copy of the
+  records it replaces.
+- Encrypted backups: set a backup password once, then a switch makes every backup encrypted or
+  not. An encrypted backup opens only with that password.
+- Optional automatic daily backups on the device (the newest 7 are kept), and a reminder to export
+  a copy elsewhere because uninstalling the app deletes them.
 
 ### Removed
 

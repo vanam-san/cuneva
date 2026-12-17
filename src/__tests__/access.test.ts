@@ -17,6 +17,7 @@ import {
   type AccessDetails,
 } from '@/services/access'
 import { reportError, setLockedErrorHandler } from '@/services/errors'
+import { pageReload, takeRestoredMessage } from '@/services/backup'
 import { isSystemDialogOpen, withSystemDialog } from '@/services/native'
 import { useAccessStore } from '@/stores/access'
 import SetupPage from '@/pages/access/SetupPage.vue'
@@ -26,6 +27,9 @@ import SecuritySettings from '@/pages/settings/SecuritySettings.vue'
 const read = (p: string) => readFileSync(p, 'utf8')
 
 type Call = { cmd: string; args: Record<string, unknown> }
+
+/** The picked backup file is encrypted with this backup password (null: not encrypted). */
+let pickedBackupPassword: string | null = null
 
 /** A fake Rust access module behind mocked IPC, with the same rules as `access/mod.rs`. */
 function mockAccess(initial: Partial<AccessDetails> & { password?: string } = {}) {
@@ -80,6 +84,31 @@ function mockAccess(initial: Partial<AccessDetails> & { password?: string } = {}
         return { ...state }
       case 'access_set_auto_lock':
         state.autoLock = args.autoLock as AccessDetails['autoLock']
+        return { ...state }
+      case 'plugin:dialog|open':
+        return 'content://com.android.providers.downloads.documents/document/42'
+      case 'backup_inspect':
+        if (state.state === 'locked') throw 'locked: unlock Cuneva to continue'
+        if (pickedBackupPassword !== null) {
+          if (args.backupPassword == null) throw 'backup password needed: this backup is encrypted; enter its backup password'
+          if (args.backupPassword !== pickedBackupPassword)
+            throw 'wrong backup password: that is not the password this backup was made with'
+        }
+        return {
+          appVersion: '0.1.0',
+          schemaVersion: 1,
+          dbId: '0193b3c4-0000-7000-8000-000000000000',
+          createdAt: '2026-12-01T10:00:00Z',
+          platform: 'android',
+          accounts: 3,
+          transactions: 6,
+          sizeBytes: 17445,
+          encrypted: pickedBackupPassword !== null,
+        }
+      case 'access_setup_restore':
+        if (state.state !== 'needs-setup') throw 'not saved: setup is already complete on this device'
+        password = args.password as string
+        state.state = 'unlocked'
         return { ...state }
       case 'plugin:log|log':
         return null
@@ -363,15 +392,90 @@ describe('lock screens', () => {
     page.unmount()
   })
 
-  it('setup: offers restore only as a Phase 4 item, disabled', async () => {
-    mockAccess()
-    await useAccessStore().init()
+  it('setup: restores a backup and sets a new password', async () => {
+    const reload = vi.spyOn(pageReload, 'reload').mockImplementation(() => undefined)
+    const backend = mockAccess()
+    const access = useAccessStore()
+    await access.init()
     const page = await mountPage(SetupPage, '/setup')
     await flushPromises()
+
     const restore = page.findAll('button').find((b) => b.text().includes('Restore from a backup'))!
-    expect(restore.attributes('disabled')).toBeDefined()
-    expect(restore.text()).toContain('Phase 4')
+    expect(restore.attributes('disabled')).toBeUndefined()
+    await restore.trigger('click')
+    expect(page.text()).toContain('Backup')
+    const next = () => page.findAll('button').find((b) => b.text().includes('Next'))!
+    expect(next().attributes('disabled')).toBeDefined()
+
+    await page.findAll('button').find((b) => b.text().includes('Choose a backup file'))!.trigger('click')
+    await flushPromises()
+    expect(page.text()).toContain('3 accounts, 6 transactions')
+    expect(isSystemDialogOpen()).toBe(false)
+    await next().trigger('click')
+    expect(page.text()).toContain('Backups never hold the admin password')
+
+    await page.find('input#new-password').setValue('a new password')
+    await page.find('input#confirm-password').setValue('a new password')
+    await page.find('form').trigger('submit')
+    await flushPromises()
+    expect(backend.calls.find((c) => c.cmd === 'access_setup_restore')!.args).toEqual({
+      source: 'content://com.android.providers.downloads.documents/document/42',
+      password: 'a new password',
+      backupPassword: null,
+    })
+    expect(backend.calls.some((c) => c.cmd === 'access_setup')).toBe(false)
+    expect(access.status).toBe('unlocked')
+    expect(reload).toHaveBeenCalledOnce()
+    expect(takeRestoredMessage()).toBe('Backup restored: 3 accounts, 6 transactions.')
+    reload.mockRestore()
     page.unmount()
+  })
+
+  it('setup: an encrypted backup is opened with its backup password first', async () => {
+    const reload = vi.spyOn(pageReload, 'reload').mockImplementation(() => undefined)
+    pickedBackupPassword = 'the backup password'
+    try {
+      const backend = mockAccess()
+      const access = useAccessStore()
+      await access.init()
+      const page = await mountPage(SetupPage, '/setup')
+      await flushPromises()
+      await page.findAll('button').find((b) => b.text().includes('Restore from a backup'))!.trigger('click')
+      await page.findAll('button').find((b) => b.text().includes('Choose a backup file'))!.trigger('click')
+      await flushPromises()
+      expect(page.text()).toContain('This backup is encrypted.')
+      expect(page.text()).not.toContain('3 accounts')
+      const next = () => page.findAll('button').find((b) => b.text().includes('Next'))!
+      expect(next().attributes('disabled')).toBeDefined()
+
+      const field = () => page.find('input#setup-backup-password')
+      await field().setValue('a wrong guess')
+      field().element.closest('form')!.dispatchEvent(new Event('submit'))
+      await flushPromises()
+      expect(page.find('#setup-open-error').text()).toContain('That is not the password this backup was made with.')
+
+      await field().setValue('the backup password')
+      field().element.closest('form')!.dispatchEvent(new Event('submit'))
+      await flushPromises()
+      expect(page.text()).toContain('3 accounts, 6 transactions')
+      expect(page.text()).toMatch(/Encrypted\s*Yes/)
+      await next().trigger('click')
+
+      await page.find('input#new-password').setValue('a new password')
+      await page.find('input#confirm-password').setValue('a new password')
+      await page.find('form').trigger('submit')
+      await flushPromises()
+      expect(backend.calls.find((c) => c.cmd === 'access_setup_restore')!.args).toEqual({
+        source: 'content://com.android.providers.downloads.documents/document/42',
+        password: 'a new password',
+        backupPassword: 'the backup password',
+      })
+      expect(reload).toHaveBeenCalledOnce()
+      page.unmount()
+    } finally {
+      pickedBackupPassword = null
+      reload.mockRestore()
+    }
   })
 
   it('security settings: changes the password and the auto-lock', async () => {
@@ -423,9 +527,20 @@ describe('Rust gating (source checks)', () => {
   })
 
   it('only the settings commands use the ungated preferences connection', () => {
-    const files = ['commands/access.rs', 'commands/app.rs', 'commands/ledger.rs', 'commands/planning.rs', 'commands/system.rs']
+    const files = ['commands/access.rs', 'commands/app.rs', 'commands/backup.rs', 'commands/ledger.rs', 'commands/planning.rs', 'commands/system.rs']
     for (const f of files) expect(src(f), f).not.toContain('prefs_conn')
     expect(src('commands/db.rs')).not.toMatch(/vault\.conn\(\)/)
+  })
+
+  it('backup commands check the lock before touching data or files', () => {
+    const code = src('commands/backup.rs')
+    expect(code).not.toMatch(/setup_conn|State<'_, Database>/)
+    // Every command body starts with a lock or setup check (or takes the gated connection).
+    const bodies = [...code.matchAll(/pub fn (\w+)\([^)]*\)[^{]*\{\n([^\n]*)/g)]
+    expect(bodies.length).toBe(11)
+    for (const [, name, first] of bodies) {
+      expect(first, name).toMatch(/require_unlocked|require_setup|require_unlocked_or_setup|vault\.conn\(\)/)
+    }
   })
 
   it('manages the database only inside the Vault', () => {

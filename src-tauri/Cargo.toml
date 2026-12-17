@@ -32,6 +32,18 @@ uuid = { version = "1.29.3", features = ["v7"] }
 # Admin password verifier (Argon2id, PHC strings); getrandom supplies the salt.
 argon2 = { version = "0.5.3", default-features = false, features = ["alloc", "password-hash"] }
 getrandom = "0.3.4"
+# Portable backups (.cunevabak): a ZIP with Deflate only, and the SHA-256 of the data file.
+zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2"] }
+# zip leaves the Deflate backend to the app: the pure-Rust one (miniz_oxide). On Linux another
+# crate happens to turn it on; on Android nothing does, so it is named here.
+flate2 = { version = "1.1.11", default-features = false, features = ["rust_backend"] }
+sha2 = "0.11.3"
+# Encrypted backups: Argon2id (above) turns the backup password into an X25519 key pair; each
+# file is sealed to the public key with X25519 + HKDF-SHA256 + XChaCha20-Poly1305.
+x25519-dalek = { version = "3.0.0", features = ["static_secrets"] }
+hkdf = "0.13.0"
+chacha20poly1305 = { version = "0.11.0", default-features = false, features = ["alloc"] }
+zeroize = "1.9.2"
 
 [dev-dependencies]
 tempfile = "3.27.0"

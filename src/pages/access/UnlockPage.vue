@@ -100,7 +100,7 @@ async function submit() {
     </Card>
 
     <p class="text-muted-foreground text-center text-sm">
-      Forgot the password? Reinstall the app and restore a backup; that sets a new password (restore arrives in Phase 4).
+      Forgot the password? Reinstall the app and restore a backup; that sets a new password. Records made since that backup are lost.
     </p>
   </div>
 </template>

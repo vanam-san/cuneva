@@ -3,6 +3,7 @@
 
 pub mod access;
 pub mod app;
+pub mod backup;
 pub mod db;
 pub mod ledger;
 pub mod planning;

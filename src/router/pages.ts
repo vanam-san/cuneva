@@ -16,6 +16,7 @@ const SectionPage: Loader = () => import('@/pages/SectionPage.vue')
  * SectionPage, which labels them with their delivery phase.
  */
 export const SECTION_PAGES: Record<string, SectionPages> = {
+  backup: { index: () => import('@/pages/backup/BackupPage.vue') },
   settings: { index: () => import('@/pages/settings/SettingsPage.vue') },
 }
 

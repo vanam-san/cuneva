@@ -1,4 +1,5 @@
 mod access;
+mod backup;
 mod commands;
 mod database;
 mod error;
@@ -12,6 +13,7 @@ use tauri::Manager;
 
 use access::store::ACCESS_FILE_NAME;
 use access::{Access, Vault};
+use backup::store::BackupStore;
 use database::{DB_FILE_NAME, Database};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -44,6 +46,17 @@ pub fn run() {
             commands::access::access_touch,
             commands::access::access_change_password,
             commands::access::access_set_auto_lock,
+            commands::backup::access_setup_restore,
+            commands::backup::backup_status,
+            commands::backup::backup_list,
+            commands::backup::backup_auto,
+            commands::backup::backup_export,
+            commands::backup::backup_export_local,
+            commands::backup::backup_inspect,
+            commands::backup::backup_restore,
+            commands::backup::backup_restore_local,
+            commands::backup::backup_set_encryption,
+            commands::backup::backup_set_auto,
             commands::db::kv_load,
             commands::db::kv_set,
             commands::db::kv_remove,
@@ -110,6 +123,8 @@ pub fn run() {
             // The admin verifier lives next to the data file but never inside it.
             let access = Access::open(&data_dir.join(ACCESS_FILE_NAME))?;
             app.manage(Vault::new(db, access));
+            // Automatic and safety backups, in app-private storage next to the data file.
+            app.manage(BackupStore::open(&data_dir.join("backups"))?);
 
             #[cfg(desktop)]
             if let Err(e) = tray::create(app.handle()) {

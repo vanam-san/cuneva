@@ -302,6 +302,20 @@ impl Access {
         Ok(self.status_of(&inner, now))
     }
 
+    /// Ask for the admin password again before a far-reaching action (a restore). Needs the app
+    /// unlocked; a wrong password counts and waits exactly as on the unlock screen.
+    pub fn confirm_password(&self, password: &str) -> AppResult<()> {
+        let now = self.clock.now_ms();
+        let mut inner = self.inner()?;
+        self.expire_idle(&mut inner, now);
+        if !inner.unlocked {
+            return Err(AppError::Locked);
+        }
+        self.check_password(&mut inner, password, now)?;
+        inner.last_activity_ms = now;
+        Ok(())
+    }
+
     pub fn set_auto_lock(&self, auto_lock: AutoLock) -> AppResult<AccessStatus> {
         auto_lock.check()?;
         let now = self.clock.now_ms();
@@ -345,6 +359,30 @@ impl Vault {
     /// lock and setup screens need before unlock (PROJECT_SHEET D11).
     pub fn prefs_conn(&self) -> AppResult<MutexGuard<'_, Connection>> {
         self.db.conn()
+    }
+
+    /// The database itself, for a restore that swaps the data file. Callers check access first
+    /// ([`Access::confirm_password`] or [`Vault::require_setup`]).
+    pub fn database(&self) -> &Database {
+        &self.db
+    }
+
+    /// Succeeds only while no admin password exists (the setup wizard).
+    pub fn require_setup(&self) -> AppResult<()> {
+        if !self.access.needs_setup()? {
+            return Err(AppError::Conflict(
+                "setup is already complete on this device".into(),
+            ));
+        }
+        Ok(())
+    }
+
+    /// Succeeds while unlocked, or during setup (reading a backup before restoring it).
+    pub fn require_unlocked_or_setup(&self) -> AppResult<()> {
+        if self.access.needs_setup()? {
+            return Ok(());
+        }
+        self.access.require_unlocked()
     }
 
     /// A connection for the setup wizard, only while no admin password exists.

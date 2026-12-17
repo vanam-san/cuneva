@@ -12,8 +12,11 @@ use rusqlite::Connection;
 use crate::error::{AppError, AppResult};
 
 pub const DB_FILE_NAME: &str = "cuneva.db";
+/// Suffix of the data file while a restore swaps a backup in (`cuneva.db.restore-old`).
+pub const RESTORE_ASIDE: &str = ".restore-old";
 
 pub struct Database {
+    path: PathBuf,
     conn: Mutex<Connection>,
 }
 
@@ -24,6 +27,7 @@ impl Database {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)?;
         }
+        recover_interrupted_restore(path)?;
         let mut conn = Connection::open(path)?;
         configure(&conn)?;
         if is_pre_release_schema(&conn)? {
@@ -43,6 +47,7 @@ impl Database {
             migrations::current_version(&conn)?
         );
         Ok(Self {
+            path: path.to_path_buf(),
             conn: Mutex::new(conn),
         })
     }
@@ -52,6 +57,122 @@ impl Database {
             .lock()
             .map_err(|_| AppError::Invalid("database lock poisoned".into()))
     }
+
+    /// Replace the data file with `staged` (a validated backup on the same file system) while
+    /// holding the connection lock:
+    ///
+    /// 1. fold the WAL into the data file and close the connection;
+    /// 2. rename the data file to `cuneva.db.restore-old`, then `staged` to `cuneva.db`;
+    /// 3. open it, apply pending migrations and run `check`;
+    /// 4. on success delete the old file; on any failure put the old file back and reopen it.
+    pub fn replace_with(
+        &self,
+        staged: &Path,
+        check: impl FnOnce(&Connection) -> AppResult<()>,
+    ) -> AppResult<()> {
+        let mut guard = self.conn()?;
+        guard.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))?;
+        let old = std::mem::replace(&mut *guard, Connection::open_in_memory()?);
+        if let Err((conn, e)) = old.close() {
+            *guard = conn;
+            return Err(e.into());
+        }
+
+        let aside = with_suffix(&self.path, RESTORE_ASIDE);
+        let swapped = (|| -> AppResult<Connection> {
+            remove_with_sidecars(&aside)?;
+            std::fs::rename(&self.path, &aside)?;
+            move_sidecars(&self.path, &aside)?;
+            std::fs::rename(staged, &self.path)?;
+            let mut conn = Connection::open(&self.path)?;
+            configure(&conn)?;
+            prepare(&mut conn, std::env::consts::OS)?;
+            check(&conn)?;
+            Ok(conn)
+        })();
+
+        match swapped {
+            Ok(conn) => {
+                *guard = conn;
+                if let Err(e) = remove_with_sidecars(&aside) {
+                    log::warn!("could not remove the replaced data file: {e}");
+                }
+                log::info!("data file replaced from a backup");
+                Ok(())
+            }
+            Err(e) => {
+                log::error!("restore failed, putting the previous data back: {e}");
+                if aside.exists() {
+                    remove_with_sidecars(&self.path)?;
+                    std::fs::rename(&aside, &self.path)?;
+                    move_sidecars(&aside, &self.path)?;
+                }
+                let conn = Connection::open(&self.path)?;
+                configure(&conn)?;
+                *guard = conn;
+                Err(e)
+            }
+        }
+    }
+}
+
+fn with_suffix(p: &Path, suffix: &str) -> PathBuf {
+    let mut name = p.as_os_str().to_owned();
+    name.push(suffix);
+    PathBuf::from(name)
+}
+
+const SIDECARS: [&str; 3] = ["-wal", "-shm", "-journal"];
+
+/// Remove a data file and its `-wal`, `-shm` and `-journal` files; missing files are fine.
+fn remove_with_sidecars(path: &Path) -> std::io::Result<()> {
+    let all =
+        std::iter::once(path.to_path_buf()).chain(SIDECARS.iter().map(|s| with_suffix(path, s)));
+    for p in all {
+        match std::fs::remove_file(&p) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+fn move_sidecars(from: &Path, to: &Path) -> std::io::Result<()> {
+    for s in SIDECARS {
+        let side = with_suffix(from, s);
+        if side.exists() {
+            std::fs::rename(&side, with_suffix(to, s))?;
+        }
+    }
+    Ok(())
+}
+
+/// A restore interrupted between its two renames leaves only `cuneva.db.restore-old`: move it
+/// back. If both files exist, the restored file is already complete (it was validated before
+/// the swap), so it is kept and the old one is set aside with a time stamp, not deleted.
+fn recover_interrupted_restore(path: &Path) -> AppResult<()> {
+    let aside = with_suffix(path, RESTORE_ASIDE);
+    if !aside.exists() {
+        return Ok(());
+    }
+    if path.exists() {
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let kept = with_suffix(&aside, &format!("-{stamp}"));
+        std::fs::rename(&aside, &kept)?;
+        move_sidecars(&aside, &kept)?;
+        log::warn!(
+            "a restore did not finish cleaning up; the previous data is kept at {}",
+            kept.display()
+        );
+    } else {
+        std::fs::rename(&aside, path)?;
+        move_sidecars(&aside, path)?;
+        log::warn!("a restore was interrupted; the previous data was put back");
+    }
+    Ok(())
 }
 
 /// Migrate a configured connection, seed a new data file and check the ledger.
@@ -74,7 +195,7 @@ pub fn prepare(conn: &mut Connection, platform: &str) -> AppResult<()> {
     Ok(())
 }
 
-fn configure(conn: &Connection) -> rusqlite::Result<()> {
+pub(crate) fn configure(conn: &Connection) -> rusqlite::Result<()> {
     conn.busy_timeout(Duration::from_secs(5))?;
     conn.pragma_update(None, "foreign_keys", "ON")?;
     // WAL keeps reads fast while a write is in progress; fall back silently
@@ -107,11 +228,6 @@ fn move_aside(path: &Path) -> AppResult<PathBuf> {
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0);
-    let with_suffix = |p: &Path, suffix: &str| {
-        let mut name = p.as_os_str().to_owned();
-        name.push(suffix);
-        PathBuf::from(name)
-    };
     let target = with_suffix(path, &format!(".phase1-{stamp}"));
     std::fs::rename(path, &target)?;
     for extra in ["-wal", "-shm"] {

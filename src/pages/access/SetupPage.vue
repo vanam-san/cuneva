@@ -1,5 +1,16 @@
 <script setup lang="ts">
-import { ArchiveRestoreIcon, ArrowLeftIcon, ArrowRightIcon, CircleAlertIcon, FilePlus2Icon, InfoIcon, KeyRoundIcon } from '@lucide/vue'
+import {
+  ArchiveRestoreIcon,
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  CircleAlertIcon,
+  FilePlus2Icon,
+  FolderOpenIcon,
+  InfoIcon,
+  KeyRoundIcon,
+  LockIcon,
+  ShieldAlertIcon,
+} from '@lucide/vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AppLogo from '@/components/shared/AppLogo.vue'
@@ -10,7 +21,17 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Spinner } from '@/components/ui/spinner'
-import { accessApi, accessErrorText, newPasswordProblem, normalizePassword } from '@/services/access'
+import { accessApi, accessErrorKind, accessErrorText, newPasswordProblem, normalizePassword } from '@/services/access'
+import {
+  backupApi,
+  chooseBackupSource,
+  describeContents,
+  formatBytes,
+  formatWhen,
+  reloadAfterRestore,
+  runRestore,
+  type BackupSummary,
+} from '@/services/backup'
 import { errorMessage } from '@/services/db'
 import { ledgerBackend, type Currency } from '@/services/ledger'
 import { useAccessStore } from '@/stores/access'
@@ -19,8 +40,70 @@ const access = useAccessStore()
 const router = useRouter()
 const preview = computed(() => access.status === 'inactive')
 
-const STEPS = ['Start', 'Currency', 'Password'] as const
+/** Start fresh (choose a currency) or restore a backup (choose a file); both end with a new password. */
+const mode = ref<'create' | 'restore'>('create')
+const STEPS = computed(() => (mode.value === 'restore' ? ['Start', 'Backup', 'Password'] : ['Start', 'Currency', 'Password']))
 const step = ref(0)
+
+function start(next: 'create' | 'restore') {
+  mode.value = next
+  step.value = 1
+}
+
+// Restore: the chosen file and what Rust found in it. An encrypted file shows its contents only
+// after its backup password opens it; that password goes with the restore.
+const source = ref<string | null>(null)
+const summary = ref<BackupSummary | null>(null)
+const encrypted = ref(false)
+const backupPassword = ref('')
+const openedWith = ref<string | null>(null)
+const choosing = ref(false)
+const opening = ref(false)
+const chooseError = ref<string | null>(null)
+const openError = ref<string | null>(null)
+
+async function chooseBackup() {
+  choosing.value = true
+  chooseError.value = null
+  openError.value = null
+  try {
+    const picked = await chooseBackupSource()
+    if (!picked) return
+    source.value = null
+    summary.value = null
+    encrypted.value = false
+    openedWith.value = null
+    backupPassword.value = ''
+    try {
+      summary.value = await backupApi.inspect(picked)
+    } catch (e) {
+      if (accessErrorKind(e) !== 'backup-password-needed') throw e
+      encrypted.value = true
+    }
+    source.value = picked
+  } catch (e) {
+    source.value = null
+    summary.value = null
+    chooseError.value = accessErrorText(e)
+  } finally {
+    choosing.value = false
+  }
+}
+
+async function openBackup() {
+  if (!source.value || !backupPassword.value) return
+  opening.value = true
+  openError.value = null
+  try {
+    summary.value = await backupApi.inspect(source.value, backupPassword.value)
+    openedWith.value = backupPassword.value
+  } catch (e) {
+    openError.value = accessErrorText(e)
+  } finally {
+    backupPassword.value = ''
+    opening.value = false
+  }
+}
 
 const currencies = ref<Currency[]>([])
 const existingData = ref(false)
@@ -70,6 +153,15 @@ async function finish() {
   if (passwordProblem.value || mismatch.value || preview.value) return
   submitting.value = true
   try {
+    if (mode.value === 'restore') {
+      if (!source.value) return
+      const restored = summary.value
+      await runRestore(() => access.setupRestore(source.value as string, password.value, openedWith.value))
+      openedWith.value = null
+      password.value = confirmPassword.value = ''
+      reloadAfterRestore(restored ? `Backup restored: ${describeContents(restored)}.` : 'Backup restored.')
+      return
+    }
     await access.setup(password.value, baseCurrency.value)
     password.value = confirmPassword.value = ''
     await router.replace('/')
@@ -126,20 +218,89 @@ async function finish() {
         <CardDescription v-if="existingData">This device already has records. Setup keeps them.</CardDescription>
       </CardHeader>
       <CardContent class="space-y-3">
-        <Button class="h-auto w-full justify-start gap-3 py-3 text-left whitespace-normal" @click="step = 1">
+        <Button class="h-auto w-full justify-start gap-3 py-3 text-left whitespace-normal" @click="start('create')">
           <FilePlus2Icon class="size-5 shrink-0" aria-hidden="true" />
           <span>
             <span class="block font-medium">{{ existingData ? 'Continue with the records on this device' : 'Start fresh' }}</span>
             <span class="block text-xs opacity-80">Choose a currency and an admin password.</span>
           </span>
         </Button>
-        <Button variant="outline" class="h-auto w-full justify-start gap-3 py-3 text-left whitespace-normal" disabled aria-describedby="restore-later">
+        <Button
+          variant="outline"
+          class="h-auto w-full justify-start gap-3 py-3 text-left whitespace-normal"
+          :disabled="preview"
+          @click="start('restore')"
+        >
           <ArchiveRestoreIcon class="size-5 shrink-0" aria-hidden="true" />
           <span>
             <span class="block font-medium">Restore from a backup</span>
-            <span id="restore-later" class="text-muted-foreground block text-xs">Coming in Phase 4: restore a .cunevabak file and set a new password.</span>
+            <span class="text-muted-foreground block text-xs">
+              {{ existingData ? 'Replaces the records on this device. ' : '' }}Choose a .cunevabak file and set a new admin password.
+            </span>
           </span>
         </Button>
+      </CardContent>
+    </Card>
+
+    <!-- Step 2 (restore): choose the backup -->
+    <Card v-else-if="step === 1 && mode === 'restore'">
+      <CardHeader>
+        <CardTitle class="text-base">Choose a backup</CardTitle>
+        <CardDescription>Pick a .cunevabak file. It is checked before anything changes.</CardDescription>
+      </CardHeader>
+      <CardContent class="space-y-4">
+        <Button variant="outline" class="w-full" :disabled="choosing" @click="chooseBackup">
+          <Spinner v-if="choosing" class="size-4" />
+          <FolderOpenIcon v-else aria-hidden="true" />
+          {{ summary ? 'Choose another file' : 'Choose a backup file' }}
+        </Button>
+        <Alert v-if="chooseError" variant="destructive">
+          <CircleAlertIcon aria-hidden="true" />
+          <AlertTitle>This file cannot be restored</AlertTitle>
+          <AlertDescription>{{ chooseError }}</AlertDescription>
+        </Alert>
+        <form v-if="encrypted && !summary" class="space-y-2" novalidate @submit.prevent="openBackup">
+          <p class="flex items-center gap-2 text-sm font-medium">
+            <LockIcon class="size-4" aria-hidden="true" /> This backup is encrypted.
+          </p>
+          <Label for="setup-backup-password">Backup password</Label>
+          <PasswordInput
+            id="setup-backup-password"
+            v-model="backupPassword"
+            :disabled="opening"
+            :aria-invalid="openError ? true : undefined"
+            :aria-describedby="openError ? 'setup-open-error' : 'setup-open-hint'"
+          />
+          <p v-if="openError" id="setup-open-error" class="text-destructive text-sm" role="alert">{{ openError }}</p>
+          <p v-else id="setup-open-hint" class="text-muted-foreground text-sm">
+            The password chosen when backups were encrypted, not the admin password.
+          </p>
+          <Button type="submit" class="w-full" :disabled="!backupPassword || opening">
+            <Spinner v-if="opening" class="size-4" />
+            Open backup
+          </Button>
+        </form>
+        <dl v-if="summary" class="bg-muted/50 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-md p-3 text-sm" aria-label="Backup contents">
+          <dt class="text-muted-foreground">Made</dt>
+          <dd>{{ formatWhen(summary.createdAt) }}</dd>
+          <dt class="text-muted-foreground">Contains</dt>
+          <dd>{{ describeContents(summary) }}</dd>
+          <dt class="text-muted-foreground">Size</dt>
+          <dd>{{ formatBytes(summary.sizeBytes) }}</dd>
+          <dt class="text-muted-foreground">App version</dt>
+          <dd>{{ summary.appVersion }}</dd>
+          <dt class="text-muted-foreground">Encrypted</dt>
+          <dd>{{ summary.encrypted ? 'Yes' : 'No' }}</dd>
+        </dl>
+        <Alert v-if="summary && existingData">
+          <ShieldAlertIcon aria-hidden="true" />
+          <AlertTitle>The records on this device are replaced</AlertTitle>
+          <AlertDescription>A safety backup of them is kept on this device first.</AlertDescription>
+        </Alert>
+        <div class="flex justify-between gap-2">
+          <Button variant="ghost" @click="step = 0"><ArrowLeftIcon aria-hidden="true" /> Back</Button>
+          <Button :disabled="!summary || choosing" @click="step = 2">Next <ArrowRightIcon aria-hidden="true" /></Button>
+        </div>
       </CardContent>
     </Card>
 
@@ -181,7 +342,10 @@ async function finish() {
           <KeyRoundIcon class="size-4" aria-hidden="true" />
           Admin password
         </CardTitle>
-        <CardDescription>
+        <CardDescription v-if="mode === 'restore'">
+          Backups never hold the admin password, so set a new one for this device. It locks the app; it does not encrypt your data.
+        </CardDescription>
+        <CardDescription v-else>
           It locks the app on this device. It does not encrypt your data, and it is never stored in a backup. If you forget it,
           reinstall the app and restore a backup to set a new one.
         </CardDescription>
@@ -217,7 +381,7 @@ async function finish() {
             <Button type="button" variant="ghost" :disabled="submitting" @click="step = 1"><ArrowLeftIcon aria-hidden="true" /> Back</Button>
             <Button type="submit" :disabled="submitting || preview">
               <Spinner v-if="submitting" class="size-4" />
-              Finish setup
+              {{ mode === 'restore' ? 'Restore and finish' : 'Finish setup' }}
             </Button>
           </div>
         </form>

@@ -19,12 +19,21 @@ pub enum AppError {
     WrongPassword,
     /// Too many wrong passwords: no password is checked for this many seconds.
     RetryLater(u64),
+    /// A file that is not a Cuneva backup, or is damaged. The detail is for the log and tests;
+    /// the user sees one plain sentence.
+    NotABackup(String),
+    /// The backup file is encrypted and no backup password was given.
+    BackupPasswordNeeded,
+    /// The backup password does not open this backup.
+    WrongBackupPassword,
 }
 
 /// Message prefixes the frontend recognises (`src/services/access.ts`). Keep them in sync.
 pub const LOCKED_PREFIX: &str = "locked:";
 pub const WRONG_PASSWORD_PREFIX: &str = "wrong password:";
 pub const RETRY_LATER_PREFIX: &str = "retry later:";
+pub const BACKUP_PASSWORD_NEEDED_PREFIX: &str = "backup password needed:";
+pub const WRONG_BACKUP_PASSWORD_PREFIX: &str = "wrong backup password:";
 
 pub type AppResult<T> = Result<T, AppError>;
 
@@ -44,6 +53,18 @@ impl std::fmt::Display for AppError {
             Self::RetryLater(s) => write!(
                 f,
                 "{RETRY_LATER_PREFIX} too many wrong passwords; try again in {s} s"
+            ),
+            Self::NotABackup(_) => write!(
+                f,
+                "invalid input: this file is not a Cuneva backup, or it is damaged"
+            ),
+            Self::BackupPasswordNeeded => write!(
+                f,
+                "{BACKUP_PASSWORD_NEEDED_PREFIX} this backup is encrypted; enter its backup password"
+            ),
+            Self::WrongBackupPassword => write!(
+                f,
+                "{WRONG_BACKUP_PASSWORD_PREFIX} that is not the password this backup was made with"
             ),
         }
     }

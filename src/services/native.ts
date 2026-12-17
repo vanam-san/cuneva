@@ -108,6 +108,31 @@ export async function pickFile(filters?: DialogFilter[]): Promise<PickedFile | n
   return typeof path === 'string' ? { path, name: baseName(path) } : null
 }
 
+/**
+ * Ask for a file to open and return the location exactly as the system picker gave it (a
+ * `content://` URI on Android), for Rust to read. No filters on Android, where unknown file
+ * types would be hidden.
+ */
+export async function pickLocation(filters?: DialogFilter[]): Promise<string | null> {
+  assertSupported('File dialogs', 'all')
+  const path = await withSystemDialog(() =>
+    open({ multiple: false, directory: false, filters: isMobilePlatform() ? undefined : filters }),
+  )
+  return typeof path === 'string' ? path : null
+}
+
+/**
+ * Ask where to save a file and return the chosen location (a `content://` URI on Android) without
+ * writing anything: Rust writes it. Null when the user cancels.
+ */
+export async function saveLocation(defaultName: string, filters?: DialogFilter[]): Promise<string | null> {
+  assertSupported('Save dialog', 'all')
+  const path = await withSystemDialog(() =>
+    save({ defaultPath: defaultName, filters: isMobilePlatform() ? undefined : filters }),
+  )
+  return path ?? null
+}
+
 export const MAX_PREVIEW_BYTES = 10 * 1024 * 1024
 
 export async function readBytes(path: string): Promise<Uint8Array> {

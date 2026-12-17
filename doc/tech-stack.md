@@ -119,9 +119,16 @@ Produces only the NSIS installer; WiX (MSI) needs Windows.
 | uuid | 1.29.3 | UUIDv7 row IDs (feature `v7`); already in the lock as a Tauri dependency, so no new package |
 | argon2 | 0.5.3 | Admin password verifier (Argon2id, PHC strings); `default-features = false`, features `alloc`, `password-hash`. Brings password-hash 0.5.0, blake2 0.10.6, base64ct 1.8.3, subtle 2.6.1, rand_core 0.6.4 and their digest crates. Optimised (`opt-level = 3`) in debug builds too, with blake2 |
 | getrandom | 0.3.4 | Random salt for the verifier; already in the lock through other crates |
+| zip | 9.9.0 | `.cunevabak` files; `default-features = false`, feature `deflate-flate2` only (no other compression or encryption). Brings typed-path 0.13.0, constant_time_eq 0.6.2, zeroize 1.9.2 and zeroize_derive 1.5.0 |
+| flate2 | 1.1.11 | Deflate for zip; feature `rust_backend` (miniz_oxide). Already in the lock; named directly because nothing else enables a backend on Android |
+| sha2 | 0.11.3 | SHA-256 of the backup's data file, and HKDF's hash; already in the lock through other crates |
+| x25519-dalek | 3.0.0 | Backup key pair and per-file key agreement; feature `static_secrets`. Brings curve25519-dalek 5.1.0, curve25519-dalek-derive 0.1.1, fiat-crypto 0.3.0 |
+| hkdf | 0.13.0 | HKDF-SHA256 from the X25519 shared secret to the file key. Brings hmac 0.13.0 |
+| chacha20poly1305 | 0.11.0 | XChaCha20-Poly1305 for encrypted backups; `default-features = false`, feature `alloc`. Brings aead 0.6.1, cipher 0.5.2, poly1305 0.9.1, universal-hash 0.6.1, inout 0.2.6, cmov 0.5.4, ctutils 0.4.9 (chacha20 0.10.2 was already in the lock) |
+| zeroize | 1.9.2 | Wipes derived key bytes; already in the lock through zip |
 | tempfile (dev) | 3.27.0 | Temporary directories in Rust tests |
 
-`Cargo.lock` holds 464 packages in total (453 before Phase 3; argon2 added 11), including transitive dependencies (e.g. wry 0.58.2,
+`Cargo.lock` holds 483 packages in total (453 before Phase 3; argon2 added 11; in Phase 4 zip added 5 and backup encryption 14), including transitive dependencies (e.g. wry 0.58.2,
 tao 0.38.0). Crate resolution respects `rust-version = "1.92"`; the npm plugin packages are kept
 on the same major.minor as their crates, which the Tauri CLI checks.
 

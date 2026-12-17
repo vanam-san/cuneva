@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { isTauri } from '@/composables/usePlatform'
 import { accessApi, DEFAULT_AUTO_LOCK, type AccessDetails, type AutoLock } from '@/services/access'
+import { backupApi } from '@/services/backup'
 
 /**
  * State of the admin app lock (PROJECT_SHEET §4, Phase 3). Rust holds the real lock; this store
@@ -81,6 +82,9 @@ export const useAccessStore = defineStore('access', () => {
   const unlock = (password: string) => call(() => accessApi.unlock(password))
   const changePassword = (current: string, next: string) => call(() => accessApi.changePassword(current, next))
   const setAutoLock = (value: AutoLock) => call(() => accessApi.setAutoLock(value))
+  /** First run: restore a backup (a location from the file picker) and set a new admin password. */
+  const setupRestore = (source: string, password: string, backupPassword?: string | null) =>
+    call(() => backupApi.setupRestore(source, password, backupPassword))
 
   async function lock() {
     if (status.value !== 'unlocked') return
@@ -100,5 +104,20 @@ export const useAccessStore = defineStore('access', () => {
     return () => lockListeners.delete(listener)
   }
 
-  return { status, details, autoLock, retryAfterSeconds, init, refresh, setup, unlock, lock, changePassword, setAutoLock, markLocked, onLock }
+  return {
+    status,
+    details,
+    autoLock,
+    retryAfterSeconds,
+    init,
+    refresh,
+    setup,
+    setupRestore,
+    unlock,
+    lock,
+    changePassword,
+    setAutoLock,
+    markLocked,
+    onLock,
+  }
 })

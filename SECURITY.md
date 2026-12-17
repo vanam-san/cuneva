@@ -45,6 +45,9 @@ When you build on this template, keep these properties in mind:
   change the editors.
 - **The admin password is an app lock, not encryption.** It is verified with Argon2id against a
   hash in `access.json`, which never goes into the data file or a backup. Anyone who has the data
-  file or a `.cunevabak` backup can read it.
+  file or an unencrypted `.cunevabak` backup can read it.
+- **Encrypted backups** use a separate backup password: Argon2id → X25519, sealed with
+  XChaCha20-Poly1305 (`src-tauri/src/backup/crypt.rs`). Only the public key is stored on the
+  device.
 - **No secrets belong in the repository.** Signing keys and credentials must come from CI secrets
   or local files that `.gitignore` excludes.

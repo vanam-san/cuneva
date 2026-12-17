@@ -41,7 +41,7 @@ services/ (budget math, rules engine, schedules, CSV, backup)  ── pure, unit
    │
 database/ (migrations, repos)  ──►  app_data_dir/cuneva.db   ← portable data
 access/   (admin verifier, auto-lock settings) ──►  app_data_dir/access.json  ← device-local, never exported
-backups/  (automatic backups)  ──►  app_data_dir/backups/*.cunevabak  (app-private storage)
+backups/  (automatic, safety)  ──►  app_data_dir/backups/*.cunevabak  (app-private storage)
 ```
 
 - **Data and access are separate.** The SQLite file holds only financial data and preferences.
@@ -104,7 +104,7 @@ This covers a malformed restored file as well as bugs.
 | Foreign-currency entry | **Per transaction:** pick a currency, enter the amount and the exchange rate. The app shows the converted INR (or account-currency) amount and saves both. Example: $50 at 83.20 = ₹4,160.00. The rate defaults to the latest one saved for that currency and can be edited. |
 | Foreign-currency accounts | An account can hold another currency, such as a USD wallet. Transfers between currencies ask for the rate or for both amounts. |
 | Exchange rates | Rates are entered by hand in Settings → Currencies, with a date history. Reports and net worth convert to INR with the rate in effect on each date. No online rate lookup, because the app is local-only. |
-| Backup and restore | Manual export to a location the user picks (Storage Access Framework). Automatic daily backups in app-private storage, keeping 7, with a reminder to export, because uninstalling the app deletes them (D8). Safety backup before every restore and migration. |
+| Backup and restore | Manual export to a location the user picks (Storage Access Framework). Optional encryption with a backup password set once (D5). Optional automatic daily backups in app-private storage, keeping 7, and a reminder to export, because uninstalling the app deletes app-private storage (D8). Safety backup before every restore and migration. |
 | Settings | General, appearance, currency, security (change admin password, auto-lock), data (backup, restore, wipe), about |
 
 **Out of scope for v1.0:**
@@ -117,12 +117,11 @@ This covers a malformed restored file as well as bugs.
 - receipt photos, investment price feeds
 - Windows, Linux, macOS and iOS (D10)
 - a keyboard-first register and command palette (D9)
-- encrypted backups (see the open decisions)
 - languages other than English
 
 ## 5. Portable backup format (`.cunevabak`)
 
-A ZIP file with two entries:
+A ZIP file with two entries, stored as it is or encrypted (below):
 
 ```
 manifest.json   { "format": "cuneva-backup", "format_version": 1,
@@ -137,12 +136,33 @@ bundles the same SQLite version. Paths, line endings and locale never enter the 
 suite also restores a golden backup made in the Linux test container, which proves the same.)
 
 **Export:** `VACUUM INTO` a temporary file, then `PRAGMA integrity_check` on the copy, the hash, the
-manifest and the ZIP. The file goes through the Storage Access Framework save dialog (a
-`content://` URI).
+manifest and the ZIP; then the encryption, when it is on. The file goes through the Storage Access
+Framework save dialog (a `content://` URI).
+
+**Encryption (D5, Phase 4):** the user sets a backup password once (separate from the admin
+password). Argon2id (64 MiB, 3 passes, 1 lane, random salt) turns it into an X25519 key pair;
+only the public key, the salt and the cost are kept on the device (`backups/state.json`), never
+the password or the secret key. So the app can encrypt every backup, automatic ones included,
+without asking, but cannot open any of them. An encrypted file is:
+
+```
+"CUNEVA-ENCRYPTED\n"                 magic
+memory KiB, passes, lanes            Argon2id cost (u32 little-endian each)
+salt (16) · recipient public key (32) · ephemeral public key (32) · nonce prefix (15)
+chunks                               the ZIP, XChaCha20-Poly1305 in 64 KiB chunks
+```
+
+The key for each file comes from X25519 with a new ephemeral key and HKDF-SHA256. The chunks use
+the STREAM construction (nonce = prefix, chunk counter, last-chunk flag) and authenticate the
+header, so a changed, reordered or cut file is refused. The recipient public key in the header
+tells a wrong password apart from a damaged file. A switch turns encryption off and on again
+without a new password; a new password only affects backups made afterwards. Unencrypted files
+restore as before.
 
 **Restore:**
 
 1. Read the file (a `content://` URI from the Storage Access Framework) into a staging folder.
+   If it is encrypted, ask for the backup password and decrypt it there.
 2. Validate: format name, `format_version`, SHA-256, `integrity_check`, the required tables, and
    `schema_version` ≤ the app's schema. A newer backup is refused with "Update the app first".
 3. Make a safety backup of the current data, if there is any.
@@ -157,9 +177,12 @@ manifest and the ZIP. The file goes through the Storage Access Framework save di
 
 ## 6. Security and privacy notes
 
-- The admin password is an **app lock, not encryption**. Anyone who has the `.cunevabak` file or
-  the raw `.db` file can read the data. This is the trade-off that lets a restore reset the
-  password. The UI says so when it creates a backup.
+- The admin password is an **app lock, not encryption**. Anyone who has the raw `.db` file or an
+  unencrypted `.cunevabak` file can read the data. This is the trade-off that lets a restore reset
+  the password.
+- **Backup encryption** uses its own password (D5), so a forgotten admin password can still be
+  reset by restoring. A forgotten backup password cannot be recovered: backups made with it stay
+  closed. The UI says so when the password is set, and asks for a tick before unencrypted backups.
 - Argon2id runs with parameters tuned to finish in about 0.5 s on a mid-range Android phone
   (64 MiB, 3 passes, 1 lane). The parameters are stored with the hash, so they can change later;
   the hash is rebuilt with the current parameters at the next successful unlock. The verifier never
@@ -214,10 +237,10 @@ Visual Studio. Every check and build runs through `scripts/docker.ps1`.
 | D2 | Base currency | **Decided:** INR by default; other currencies with manually entered exchange rates, per transaction and per account |
 | D3 | Budget model | Envelope budget (Actual) with per-category rollover; no separate "simple limits" mode |
 | D4 | Users | One admin; no extra user profiles in v1.0 |
-| D5 | Backup encryption | Plain ZIP with a clear warning in v1.0; optional passphrase encryption (separate from the admin password) after v1.0 |
+| D5 | Backup encryption | **Decided 2026-12-16 (brought into Phase 4):** optional. A backup password, separate from the admin password, is set once; a switch then makes every backup encrypted or not. Argon2id → X25519 key pair (only the public key is stored), XChaCha20-Poly1305 (§5). Unencrypted backups need a one-time acknowledgement |
 | D6 | Toolchain | **Decided:** Docker only, no host installs. (The Windows cross-compile part is superseded by D10.) |
 | D7 | Repository | `git init` in `D:\GitHub Projects\expense-tracker`, starter history not kept (fresh first commit) |
-| D8 | Automatic backups | **Decided 2026-12-16:** daily, in app-private storage, keep 7, with a reminder to export a copy, because uninstalling the app deletes app-private storage |
+| D8 | Automatic backups | **Decided 2026-12-16:** daily, in app-private storage, keep 7, with a reminder to export a copy, because uninstalling the app deletes app-private storage. **Changed in Phase 4:** a switch, off by default, available once encrypted or unencrypted backups are chosen. Made after unlocking when the newest is 24 h old; safety backups keep the newest 3; the reminder appears when there is data and no export in 30 days |
 | D9 | Keyboard-first register and command palette | **Decided 2026-12-16:** not in v1.0. The wide layout stays for tablets; quick-add is the fast-entry path. |
 | D10 | Platforms | **Decided 2026-12-16:** Android only. Windows and Linux are dropped; their build setup is removed in Phase 8. |
 | D11 | App lock details (Phase 3) | **Decided 2026-12-16:** Argon2id 64 MiB / t=3 / p=1; auto-lock settings stored device-local in `access.json`; UI preferences (theme, language) stay readable while locked, all financial data is gated; auto-lock after 5 min idle; background lock on with a 30 s grace period. |
