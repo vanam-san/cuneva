@@ -51,6 +51,23 @@ that project's history is in its own changelog.
   posted if the phone's clock was set back, and after a long time away the app asks first.
 - Alerts on the phone before a bill is due and when one is overdue. They show no names or amounts
   unless you choose that in Settings → Notifications.
+- Budget: give each category money for the month and see what is assigned, spent and left, and
+  what is still "To budget". Leftovers can roll over to next month, overspending is flagged, and
+  last month's amounts can be copied in one tap.
+- Other currencies: switch them on in Settings → Currency and keep a dated history of exchange
+  rates, typed in or loaded from a downloaded RBI or ECB rate file.
+- Transactions paid in another currency: enter the amount and the rate (filled in from your saved
+  rates) and see the rupee amount as you type. Accounts in other currencies, and transfers
+  between currencies with the rate or the amount received.
+- Budget, reports and net worth in rupees, at the rate in effect on each date. Amounts with no
+  rate are left out and counted, with a link to add one.
+- Rupee amounts shown the Indian way, such as ₹1,23,456.78.
+- Reports: spending by category, income against expense, cash flow, net worth and category trends,
+  with PNG and CSV export.
+- A real Dashboard: money to budget, net worth, this month's income and spending, categories that
+  are nearly or over spent, upcoming items and recent transactions.
+- Budget alerts when a category reaches 80% and 100% of its money for the month, private unless
+  you choose details.
 
 ### Removed
 

@@ -10,6 +10,7 @@
     "notification:allow-permission-state",
     "notification:allow-request-permission",
     "notification:allow-batch",
+    "notification:allow-notify",
     "notification:allow-cancel",
     "notification:allow-create-channel",
     "notification:allow-list-channels",

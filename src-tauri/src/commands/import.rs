@@ -13,6 +13,7 @@ use crate::access::Vault;
 use crate::error::{AppError, AppResult};
 use crate::export::{self, ExportFormat};
 use crate::import::ledger::{self, ImportBatch, ImportPreview, ImportResult, UndoResult};
+use crate::import::rates::{self, RateImportOptions, RateImportPreview, RateImportResult};
 use crate::import::{ImportOptions, MAX_FILE_BYTES};
 use crate::models::TransactionFilter;
 
@@ -88,6 +89,34 @@ pub fn import_commit(
         &options,
         &include,
     )
+}
+
+/// Read an exchange-rate file (picked by hand) and show what importing it would do.
+#[tauri::command(async)]
+pub fn rate_import_preview(
+    app: AppHandle,
+    vault: V<'_>,
+    location: String,
+    options: RateImportOptions,
+) -> AppResult<RateImportPreview> {
+    vault.access().require_unlocked()?;
+    let bytes = read_file(&app, &location)?;
+    rates::preview(&*vault.conn()?, &bytes, &options)
+}
+
+/// Save the new and changed rates from the file in one transaction.
+#[tauri::command(async)]
+pub fn rate_import_commit(
+    app: AppHandle,
+    vault: V<'_>,
+    location: String,
+    options: RateImportOptions,
+    file_name: Option<String>,
+) -> AppResult<RateImportResult> {
+    vault.access().require_unlocked()?;
+    let bytes = read_file(&app, &location)?;
+    let name = display_name(&location, file_name);
+    rates::commit(&mut *vault.conn()?, &bytes, &options, &name)
 }
 
 #[tauri::command(async)]

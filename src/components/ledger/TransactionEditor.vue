@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PlusIcon, SplitIcon, Trash2Icon, XIcon } from '@lucide/vue'
+import { GlobeIcon, PlusIcon, SplitIcon, Trash2Icon, XIcon } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 import AmountPad from '@/components/ledger/AmountPad.vue'
 import CategorySelect from '@/components/ledger/CategorySelect.vue'
@@ -11,9 +11,10 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
 import { useConfirm } from '@/composables/useConfirm'
+import { convertMinor, normalizeRate } from '@/lib/money'
 import { minorToPad, padToMinor, parseAmountInput, todayIso } from '@/lib/register'
 import { errorMessage } from '@/services/db'
-import { ledgerBackend, type ClearedState, type Transaction } from '@/services/ledger'
+import { ledgerBackend, type ClearedState, type RateInEffect, type Transaction } from '@/services/ledger'
 import { CLEARED_LABEL } from '@/services/statements'
 import { formatMoney, useLedgerStore } from '@/stores/ledger'
 
@@ -58,8 +59,18 @@ const parts = ref<Part[]>([])
 const saving = ref(false)
 const error = ref<string | null>(null)
 
+/** Paid in another currency than the account's: the amount is entered in that currency. */
+const foreignOn = ref(false)
+const foreignCurrency = ref('')
+/** The rate typed or prefilled: account-currency units for 1 unit of the foreign currency. */
+const rateText = ref('')
+const rateTouched = ref(false)
+const rateNote = ref<RateInEffect | null>(null)
+/** Transfers between currencies: the rate, kept in step with the amount received. */
+const transferRateText = ref('')
+const transferRateTouched = ref(false)
+
 const editing = computed(() => props.transaction ?? null)
-const lockedForeign = computed(() => !!editing.value?.foreign && !editing.value.transferId)
 const reconciled = computed(() => editing.value?.cleared === 'reconciled')
 
 const fromAccount = computed(() => ledger.accountById.get(accountId.value))
@@ -67,6 +78,19 @@ const toAccount = computed(() => ledger.accountById.get(toAccountId.value))
 const currency = computed(() => fromAccount.value?.currency ?? ledger.baseCurrency)
 const decimals = computed(() => ledger.decimals(currency.value))
 const crossCurrency = computed(() => kind.value === 'transfer' && !!toAccount.value && toAccount.value.currency !== currency.value)
+const foreignChoices = computed(() => ledger.enabledCurrencies.filter((c) => c.code !== currency.value))
+const useForeign = computed(() => foreignOn.value && kind.value !== 'transfer' && !!foreignCurrency.value)
+/** The currency the amount is typed in. */
+const entryCurrency = computed(() => (useForeign.value ? foreignCurrency.value : currency.value))
+const entryDecimals = computed(() => ledger.decimals(entryCurrency.value))
+
+function rateOf(text: string): string | null {
+  try {
+    return text.trim() ? normalizeRate(text) : null
+  } catch {
+    return null
+  }
+}
 /** A transfer has a category only when exactly one side is in the budget. */
 const transferCategory = computed(
   () => kind.value === 'transfer' && !!fromAccount.value && !!toAccount.value && fromAccount.value.onBudget !== toAccount.value.onBudget,
@@ -82,16 +106,39 @@ function amountOf(text: string, d = decimals.value): number | null {
   }
 }
 
-/** The amount entered, always positive; null when it cannot be read. */
-const magnitude = computed<number | null>(() => {
+/** The amount as typed (in the entry currency), always positive; null when it cannot be read. */
+const entered = computed<number | null>(() => {
   if (props.quick && !editing.value) {
     try {
-      return padToMinor(pad.value, decimals.value)
+      return padToMinor(pad.value, entryDecimals.value)
     } catch {
       return null
     }
   }
-  return amountOf(amountText.value)
+  return amountOf(amountText.value, entryDecimals.value)
+})
+
+/** The amount in the account's currency, always positive; null when it cannot be worked out. */
+const magnitude = computed<number | null>(() => {
+  if (!useForeign.value) return entered.value
+  const rate = rateOf(rateText.value)
+  if (entered.value === null || !rate) return null
+  try {
+    return convertMinor(entered.value, entryDecimals.value, decimals.value, rate)
+  } catch {
+    return null
+  }
+})
+
+/** Transfers between currencies: what the rate gives on the receiving side. */
+const transferReceived = computed<number | null>(() => {
+  const rate = rateOf(transferRateText.value)
+  if (!crossCurrency.value || !rate || !magnitude.value) return null
+  try {
+    return convertMinor(magnitude.value, decimals.value, ledger.decimals(toAccount.value!.currency), rate)
+  } catch {
+    return null
+  }
 })
 
 const partsTotal = computed(() => parts.value.reduce<number | null>((sum, p) => {
@@ -103,6 +150,13 @@ const remaining = computed(() => (magnitude.value === null || partsTotal.value =
 function reset() {
   error.value = null
   categoryTouched.value = false
+  foreignOn.value = false
+  foreignCurrency.value = ''
+  rateText.value = ''
+  rateTouched.value = false
+  rateNote.value = null
+  transferRateText.value = ''
+  transferRateTouched.value = false
   const tx = editing.value
   const firstAccount = props.defaultAccountId ?? ledger.openAccounts[0]?.id ?? ''
   if (!tx) {
@@ -142,7 +196,67 @@ function reset() {
     kind.value = tx.amount > 0 ? 'income' : 'expense'
     accountId.value = tx.accountId
     amountText.value = minorToPad(tx.amount, d)
+    if (tx.foreign) {
+      foreignOn.value = true
+      foreignCurrency.value = tx.foreign.currency
+      rateText.value = tx.foreign.rate
+      rateTouched.value = true
+      amountText.value = minorToPad(tx.foreign.amount, ledger.decimals(tx.foreign.currency))
+    }
   }
+}
+
+/** Fill in the rate in effect on the date (saved, inverted or through the base currency). */
+let rateLookup = 0
+async function prefillRate(from: string, to: string, target: 'foreign' | 'transfer') {
+  const ticket = ++rateLookup
+  try {
+    const found = from && to && from !== to ? await api.rateInEffect(from, to, date.value) : null
+    if (ticket !== rateLookup) return
+    if (target === 'foreign') {
+      rateNote.value = found
+      if (!rateTouched.value) rateText.value = found?.rate ?? ''
+    } else if (!transferRateTouched.value) {
+      transferRateText.value = found?.rate ?? ''
+      if (found) toAmountText.value = ''
+    }
+  } catch {
+    // Only a convenience: the rate can be typed.
+  }
+}
+
+watch([foreignOn, foreignCurrency, currency, date], () => {
+  if (useForeign.value) void prefillRate(foreignCurrency.value, currency.value, 'foreign')
+})
+watch([crossCurrency, currency, () => toAccount.value?.currency, date], () => {
+  if (crossCurrency.value && !editing.value) void prefillRate(currency.value, toAccount.value!.currency, 'transfer')
+})
+
+function toggleForeign() {
+  foreignOn.value = !foreignOn.value
+  if (foreignOn.value && !foreignCurrency.value) foreignCurrency.value = foreignChoices.value[0]?.code ?? ''
+  if (!foreignOn.value) {
+    rateTouched.value = false
+    rateNote.value = null
+  }
+}
+
+function typeRate(text: string) {
+  rateText.value = text
+  rateTouched.value = true
+}
+
+function typeTransferRate(text: string) {
+  transferRateText.value = text
+  transferRateTouched.value = true
+  toAmountText.value = ''
+}
+
+function typeReceived(text: string) {
+  toAmountText.value = text
+  // An amount received typed by hand wins: no rate is saved with it.
+  transferRateText.value = ''
+  transferRateTouched.value = true
 }
 
 /** Fill both amounts of a transfer being edited from its two rows. */
@@ -157,6 +271,12 @@ async function loadTransferSides(tx: Transaction, outgoing: boolean) {
     const text = minorToPad(other.amount, ledger.decimals(ledger.accountCurrency(other.accountId)))
     if (outgoing) toAmountText.value = text
     else amountText.value = text
+    // The receiving side keeps the rate the transfer was made with.
+    const receiving = outgoing ? other : tx
+    if (receiving.foreign) {
+      transferRateText.value = receiving.foreign.rate
+      transferRateTouched.value = true
+    }
   } catch (e) {
     error.value = errorMessage(e)
   }
@@ -218,7 +338,8 @@ async function resolvePayee(): Promise<string | null> {
 async function save() {
   error.value = null
   const amount = magnitude.value
-  if (amount === null) return void (error.value = `Enter the amount with at most ${decimals.value} decimal places.`)
+  if (useForeign.value && !rateOf(rateText.value)) return void (error.value = `Enter the rate: ${currency.value} for 1 ${foreignCurrency.value}, such as 83.20.`)
+  if (amount === null) return void (error.value = `Enter the amount with at most ${entryDecimals.value} decimal places.`)
   if (amount === 0) return void (error.value = 'Enter an amount.')
   if (!accountId.value) return void (error.value = 'Choose an account.')
   saving.value = true
@@ -228,9 +349,12 @@ async function save() {
     if (kind.value === 'transfer') {
       if (!toAccountId.value || toAccountId.value === accountId.value) throw new Error('Choose two different accounts.')
       let toAmount: number | null = null
+      let rate: string | null = null
       if (crossCurrency.value) {
-        toAmount = amountOf(toAmountText.value, ledger.decimals(toAccount.value!.currency))
-        if (!toAmount) throw new Error(`Enter the amount received in ${toAccount.value!.currency}.`)
+        rate = rateOf(transferRateText.value)
+        if (transferRateText.value.trim() && !rate) throw new Error('Enter the rate as a number such as 83.20, or clear it and enter the amount received.')
+        toAmount = rate ? transferReceived.value : amountOf(toAmountText.value, ledger.decimals(toAccount.value!.currency))
+        if (!toAmount) throw new Error(`Enter the rate or the amount received in ${toAccount.value!.currency}.`)
       }
       const input = {
         fromAccountId: accountId.value,
@@ -238,6 +362,7 @@ async function save() {
         date: date.value,
         amount,
         toAmount,
+        rate,
         payeeId,
         categoryId: transferCategory.value && categoryId.value ? categoryId.value : null,
         notes: notes.value,
@@ -263,7 +388,9 @@ async function save() {
         cleared: cleared.value,
         tagIds: tagIds.value,
         splits,
-        foreign: tx && !tx.transferId ? tx.foreign : null,
+        foreign: useForeign.value
+          ? { amount: sign * (entered.value ?? 0), currency: foreignCurrency.value, rate: rateOf(rateText.value)! }
+          : null,
         scheduleId: tx?.scheduleId ?? null,
       }
       if (tx) await api.transactionUpdate(tx.id, input)
@@ -339,24 +466,54 @@ const KINDS: { value: Kind; label: string }[] = [
         <AmountPad
           v-if="quick && !editing"
           v-model="pad"
-          :decimals="decimals"
-          :currency="currency"
+          :decimals="entryDecimals"
+          :currency="entryCurrency"
           :sign="kind === 'income' ? 'in' : 'out'"
         />
         <div v-else class="space-y-2">
-          <Label for="tx-amount">Amount ({{ currency }})</Label>
-          <Input
-            id="tx-amount"
-            v-model="amountText"
-            inputmode="decimal"
-            autocomplete="off"
-            class="text-lg tabular-nums"
-            :disabled="lockedForeign"
-            :aria-describedby="lockedForeign ? 'tx-amount-hint' : undefined"
-          />
-          <p v-if="lockedForeign" id="tx-amount-hint" class="text-muted-foreground text-xs">
-            Entered in {{ editing?.foreign?.currency }}; foreign amounts are edited with currencies (Phase 7).
-          </p>
+          <Label for="tx-amount">Amount ({{ entryCurrency }})</Label>
+          <Input id="tx-amount" v-model="amountText" inputmode="decimal" autocomplete="off" class="text-lg tabular-nums" />
+        </div>
+
+        <div v-if="kind !== 'transfer' && (foreignChoices.length || foreignOn)" class="space-y-3">
+          <Button type="button" variant="outline" size="sm" :aria-pressed="foreignOn" @click="toggleForeign">
+            <GlobeIcon aria-hidden="true" />
+            {{ foreignOn ? `Paid in ${currency}` : 'Paid in another currency' }}
+          </Button>
+          <fieldset v-if="foreignOn" class="grid gap-3 rounded-lg border p-3 sm:grid-cols-2">
+            <legend class="px-1 text-sm font-medium">Another currency</legend>
+            <div class="space-y-1">
+              <Label for="tx-foreign-currency">Currency</Label>
+              <NativeSelect id="tx-foreign-currency" v-model="foreignCurrency" class="w-full">
+                <NativeSelectOption v-for="c in foreignChoices" :key="c.code" :value="c.code">{{ c.code }} — {{ c.name }}</NativeSelectOption>
+              </NativeSelect>
+            </div>
+            <div class="space-y-1">
+              <Label for="tx-rate">{{ currency }} for 1 {{ foreignCurrency }}</Label>
+              <Input
+                id="tx-rate"
+                :model-value="rateText"
+                inputmode="decimal"
+                autocomplete="off"
+                class="tabular-nums"
+                aria-describedby="tx-rate-hint"
+                @update:model-value="(v) => typeRate(String(v))"
+              />
+            </div>
+            <p id="tx-rate-hint" class="text-muted-foreground text-xs sm:col-span-2">
+              <template v-if="rateNote && rateText === rateNote.rate">
+                The rate in effect on {{ rateNote.date }}{{ rateNote.source === 'cross' ? `, worked out through ${ledger.baseCurrency}` : rateNote.source === 'inverse' ? ', turned round' : '' }}; you can change it.
+              </template>
+              <template v-else-if="!rateText">No rate saved on or before this date: type the rate from your bank or card statement.</template>
+              <template v-else>The rate you typed is saved with this transaction only.</template>
+            </p>
+            <p class="text-sm tabular-nums sm:col-span-2" aria-live="polite">
+              <template v-if="magnitude !== null && entered">
+                {{ formatMoney(entered, entryCurrency, entryDecimals) }} = <strong>{{ formatMoney(magnitude, currency, decimals) }}</strong>
+              </template>
+              <template v-else>Enter the amount and the rate to see it in {{ currency }}.</template>
+            </p>
+          </fieldset>
         </div>
 
         <div class="grid gap-4 sm:grid-cols-2">
@@ -376,8 +533,29 @@ const KINDS: { value: Kind; label: string }[] = [
             </NativeSelect>
           </div>
           <div v-if="crossCurrency" class="space-y-2">
+            <Label for="tx-transfer-rate">{{ toAccount?.currency }} for 1 {{ currency }}</Label>
+            <Input
+              id="tx-transfer-rate"
+              :model-value="transferRateText"
+              inputmode="decimal"
+              autocomplete="off"
+              class="tabular-nums"
+              placeholder="Rate, or the amount below"
+              @update:model-value="(v) => typeTransferRate(String(v))"
+            />
+          </div>
+          <div v-if="crossCurrency" class="space-y-2">
             <Label for="tx-to-amount">Amount received ({{ toAccount?.currency }})</Label>
-            <Input id="tx-to-amount" v-model="toAmountText" inputmode="decimal" autocomplete="off" class="tabular-nums" />
+            <Input
+              id="tx-to-amount"
+              :model-value="transferReceived !== null ? minorToPad(transferReceived, ledger.decimals(toAccount!.currency)) : toAmountText"
+              inputmode="decimal"
+              autocomplete="off"
+              class="tabular-nums"
+              aria-describedby="tx-to-amount-hint"
+              @update:model-value="(v) => typeReceived(String(v))"
+            />
+            <p id="tx-to-amount-hint" class="text-muted-foreground text-xs">From the rate, or type what arrived; both sides are saved.</p>
           </div>
           <div class="space-y-2">
             <Label for="tx-date">Date</Label>

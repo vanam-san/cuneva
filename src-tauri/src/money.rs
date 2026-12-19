@@ -242,6 +242,66 @@ impl Rate {
     pub fn as_str(&self) -> &str {
         &self.text
     }
+
+    /// `self / other`, rounded half-even to as many decimal places as a rate may have
+    /// ([`MAX_RATE_DECIMALS`], fewer when the whole part is long, so the result keeps at most
+    /// [`MAX_RATE_DIGITS`] significant digits). Used for cross rates (EUR→INR and USD→INR give
+    /// EUR→USD), for inverse rates and for quotes per 100 units. Integers only, no floats.
+    pub fn divide(&self, other: &Rate) -> AppResult<Rate> {
+        // self / other = (m1 / 10^s1) / (m2 / 10^s2) = (m1 · 10^s2) / (m2 · 10^s1)
+        let num = self.mantissa * 10_i128.pow(other.scale);
+        let den = other.mantissa * 10_i128.pow(self.scale);
+        let whole = num / den;
+        let whole_digits = if whole == 0 {
+            0
+        } else {
+            whole.to_string().len()
+        };
+        if whole_digits > MAX_RATE_DIGITS {
+            return Err(AppError::Invalid("the exchange rate is too large".into()));
+        }
+        let places = MAX_RATE_DECIMALS.min(MAX_RATE_DIGITS - whole_digits);
+        // Long division, one digit at a time, so nothing overflows i128 (rem < den ≤ 10^30).
+        let mut digits = whole;
+        let mut rem = num % den;
+        for _ in 0..places {
+            rem *= 10;
+            digits = digits * 10 + rem / den;
+            rem %= den;
+        }
+        match (rem * 2).cmp(&den) {
+            Ordering::Greater => digits += 1,
+            Ordering::Equal if digits % 2 == 1 => digits += 1,
+            _ => {}
+        }
+        if digits == 0 {
+            return Err(AppError::Invalid(
+                "the exchange rate is too small to keep".into(),
+            ));
+        }
+        let text = digits.to_string();
+        let text = if places == 0 {
+            text
+        } else {
+            let padded = format!("{text:0>width$}", width = places + 1);
+            let (int_part, frac_part) = padded.split_at(padded.len() - places);
+            format!("{int_part}.{frac_part}")
+        };
+        Rate::parse(&text)
+    }
+
+    /// The rate for one unit when `self` is quoted for `units` units (for example JPY per 100).
+    pub fn per_unit(&self, units: u32) -> AppResult<Rate> {
+        if units <= 1 {
+            return Ok(self.clone());
+        }
+        self.divide(&Rate::parse(&units.to_string())?)
+    }
+
+    /// 1 / `self`: the rate the other way round.
+    pub fn inverse(&self) -> AppResult<Rate> {
+        Rate::parse("1")?.divide(self)
+    }
 }
 
 impl TryFrom<String> for Rate {
@@ -458,6 +518,51 @@ mod tests {
         assert_eq!(div_round_half_even(-7, 2), -4);
         assert_eq!(div_round_half_even(7, 3), 2);
         assert_eq!(div_round_half_even(-8, 3), -3);
+    }
+
+    #[test]
+    fn divides_rates_exactly_half_even() {
+        // ECB-style cross: 1 EUR = 90.50 INR and 1 EUR = 1.0850 USD → 1 USD = 83.410138248848 INR.
+        assert_eq!(
+            rate("90.50").divide(&rate("1.0850")).unwrap().as_str(),
+            "83.410138248848"
+        );
+        assert_eq!(rate("10").divide(&rate("4")).unwrap().as_str(), "2.5");
+        assert_eq!(
+            rate("1").divide(&rate("3")).unwrap().as_str(),
+            "0.333333333333"
+        );
+        assert_eq!(
+            rate("2").divide(&rate("3")).unwrap().as_str(),
+            "0.666666666667"
+        );
+        // A tie at the 12th place rounds to even: 0.0000000000005 → 0, 0.0000000000015 → 0.000000000002.
+        assert!(
+            rate("0.000000000005").divide(&rate("10")).is_err(),
+            "rounds to zero"
+        );
+        assert_eq!(
+            rate("0.000000000015").divide(&rate("10")).unwrap().as_str(),
+            "0.000000000002"
+        );
+        assert_eq!(
+            rate("0.000000000025").divide(&rate("10")).unwrap().as_str(),
+            "0.000000000002"
+        );
+        // RBI quotes JPY per 100 yen.
+        assert_eq!(rate("56.12").per_unit(100).unwrap().as_str(), "0.5612");
+        assert_eq!(rate("83.2").per_unit(1).unwrap().as_str(), "83.2");
+        assert_eq!(rate("80").inverse().unwrap().as_str(), "0.0125");
+        // A long whole part leaves fewer decimals so 18 significant digits are kept.
+        assert_eq!(
+            rate("123456789012345").divide(&rate("7")).unwrap().as_str(),
+            "17636684144620.7143"
+        );
+        assert!(
+            rate("999999999999999999")
+                .divide(&rate("0.000000000001"))
+                .is_err()
+        );
     }
 
     #[test]

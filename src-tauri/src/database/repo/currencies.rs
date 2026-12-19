@@ -1,12 +1,15 @@
 //! ISO 4217 currencies and manually entered exchange rates.
 
+use std::collections::HashMap;
+
 use rusqlite::{Connection, Row, params};
 
 use super::{NOW, expect_changed, in_tx, optional};
 use crate::error::{AppError, AppResult};
 use crate::ids::{check_date, check_id, new_id};
-use crate::models::{Currency, ExchangeRate, ExchangeRateInput};
+use crate::models::{Currency, ExchangeRate, ExchangeRateInput, RateInEffect, RateSource};
 use crate::money::Rate;
+use crate::services::fx::RateBook;
 
 const CURRENCY_COLUMNS: &str = "code, name, symbol, decimals, enabled, is_base";
 
@@ -165,10 +168,119 @@ pub fn find_rate(
     ))
 }
 
+/// The rate to use from `from` to `to` on `date`: saved for that pair, else saved the other
+/// way round (inverted), else worked out through the base currency. `None` when no rate on or
+/// before `date` connects them.
+pub fn rate_in_effect(
+    conn: &Connection,
+    from: &str,
+    to: &str,
+    date: &str,
+) -> AppResult<Option<RateInEffect>> {
+    check_date(date, "date")?;
+    get(conn, from)?;
+    get(conn, to)?;
+    if from == to {
+        return Err(AppError::Invalid(
+            "a rate needs two different currencies".into(),
+        ));
+    }
+    let found = |rate: Rate, date: String, source: RateSource| RateInEffect {
+        from_currency: from.to_string(),
+        to_currency: to.to_string(),
+        rate,
+        date,
+        source,
+    };
+    if let Some(r) = find_rate(conn, from, to, date)? {
+        return Ok(Some(found(r.rate, r.date, RateSource::Direct)));
+    }
+    if let Some(r) = find_rate(conn, to, from, date)? {
+        return Ok(Some(found(r.rate.inverse()?, r.date, RateSource::Inverse)));
+    }
+    let base = base(conn)?.code;
+    if from == base || to == base {
+        return Ok(None);
+    }
+    let (Some(a), Some(b)) = (
+        find_rate(conn, from, &base, date)?,
+        find_rate(conn, to, &base, date)?,
+    ) else {
+        return Ok(None);
+    };
+    let older = if a.date < b.date { a.date } else { b.date };
+    Ok(Some(found(
+        a.rate.divide(&b.rate)?,
+        older,
+        RateSource::Cross,
+    )))
+}
+
+/// Every saved rate into the base currency, for converting reports, net worth and the budget.
+pub fn rate_book(conn: &Connection) -> AppResult<RateBook> {
+    let base = base(conn)?.code;
+    let decimals: HashMap<String, u8> = conn
+        .prepare("SELECT code, decimals FROM currencies")?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?;
+    let rates = list_rates(conn, None)?
+        .into_iter()
+        .filter(|r| r.to_currency == base)
+        .map(|r| (r.from_currency, r.date, r.rate));
+    Ok(RateBook::new(&base, decimals, rates))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::database::test_conn;
+
+    #[test]
+    fn rate_in_effect_direct_inverse_and_cross() {
+        let mut conn = test_conn();
+        set_rate(&mut conn, &rate_input("USD", "2026-01-01", "83.20")).unwrap();
+        set_rate(&mut conn, &rate_input("EUR", "2026-01-10", "90.50")).unwrap();
+        // Direct: USD → INR.
+        let r = rate_in_effect(&conn, "USD", "INR", "2026-02-01")
+            .unwrap()
+            .unwrap();
+        assert_eq!((r.rate.as_str(), r.source), ("83.2", RateSource::Direct));
+        // Inverse: INR → USD.
+        let r = rate_in_effect(&conn, "INR", "USD", "2026-02-01")
+            .unwrap()
+            .unwrap();
+        assert_eq!(r.rate.as_str(), "0.012019230769");
+        assert_eq!(r.source, RateSource::Inverse);
+        // Cross through INR: EUR → USD = 90.50 / 83.20; dated by the older rate.
+        let r = rate_in_effect(&conn, "EUR", "USD", "2026-02-01")
+            .unwrap()
+            .unwrap();
+        assert_eq!(r.rate.as_str(), "1.087740384615");
+        assert_eq!(
+            (r.source, r.date.as_str()),
+            (RateSource::Cross, "2026-01-01")
+        );
+        // Before the EUR rate exists there is nothing to go on.
+        assert!(
+            rate_in_effect(&conn, "EUR", "USD", "2026-01-05")
+                .unwrap()
+                .is_none()
+        );
+        assert!(
+            rate_in_effect(&conn, "GBP", "INR", "2026-02-01")
+                .unwrap()
+                .is_none()
+        );
+        assert!(rate_in_effect(&conn, "USD", "USD", "2026-02-01").is_err());
+
+        let book = rate_book(&conn).unwrap();
+        assert_eq!(book.base(), "INR");
+        assert_eq!(book.rate_on("EUR", "2026-01-09"), None);
+        assert_eq!(
+            book.rate_on("EUR", "2026-01-10").unwrap().1.as_str(),
+            "90.5"
+        );
+    }
 
     fn rate_input(from: &str, date: &str, rate: &str) -> ExchangeRateInput {
         ExchangeRateInput {

@@ -28,6 +28,7 @@ export const ALERT_HOUR = 9
 
 export const CHANNEL_BILLS = 'bills-due'
 export const CHANNEL_OVERDUE = 'overdue'
+export const CHANNEL_BUDGET = 'budget'
 
 const ID_BILL = 1_000_000
 const ID_OVERDUE = 2_000_000
@@ -170,6 +171,7 @@ async function ensureChannels(n: Plugin): Promise<void> {
   if (channelsMade) return
   await n.createChannel({ id: CHANNEL_BILLS, name: 'Bills due', description: 'A scheduled bill is due soon', importance: n.Importance.Default, visibility: n.Visibility.Private })
   await n.createChannel({ id: CHANNEL_OVERDUE, name: 'Overdue', description: 'A scheduled item was not posted by its due date', importance: n.Importance.Default, visibility: n.Visibility.Private })
+  await n.createChannel({ id: CHANNEL_BUDGET, name: 'Budget', description: 'A budget category is 80% or fully spent', importance: n.Importance.Default, visibility: n.Visibility.Private })
   channelsMade = true
 }
 
@@ -201,5 +203,107 @@ export async function setAlerts(alerts: PlannedAlert[]): Promise<number> {
       schedule: n.Schedule.at(a.at, false, true),
     })),
   })
+  return alerts.length
+}
+
+// ----------------------------------------------------------------------------- budget (Phase 7)
+
+const ID_BUDGET = 4_000_000
+export const BUDGET_LEVELS = [80, 100] as const
+export type BudgetLevel = (typeof BUDGET_LEVELS)[number]
+
+/** One category of this month's budget: how much of its money is spent (0.8 = 80%). */
+export interface BudgetShare {
+  categoryId: string
+  share: number
+}
+
+export interface BudgetAlert {
+  /** `month|category|level`, remembered on this phone so each is shown once. */
+  key: string
+  id: number
+  level: BudgetLevel
+  title: string
+  body: string
+}
+
+/** A stable notification id for a key, so a repeated alert replaces the shown one. */
+/** Whether a notification id is a budget alert's (a tap then opens the budget). */
+export function isBudgetAlertId(id: number | undefined | null): boolean {
+  return id != null && id >= ID_BUDGET && id < ID_BUDGET + 900_000
+}
+
+function keyId(key: string): number {
+  let h = 0
+  for (const c of key) h = (h * 31 + c.charCodeAt(0)) % 900_000
+  return ID_BUDGET + h
+}
+
+/**
+ * The budget alerts to show now: a category that reached 80% or 100% of what it holds this
+ * month and was not alerted for that level yet. Reaching 100% straight away shows only the 100%
+ * alert. Without details an alert names no category and no amount (D20).
+ */
+export function planBudgetAlerts(
+  month: string,
+  shares: BudgetShare[],
+  sent: ReadonlySet<string>,
+  settings: AlertSettings,
+  name: (categoryId: string) => string,
+): BudgetAlert[] {
+  if (!settings.budget) return []
+  const out: BudgetAlert[] = []
+  for (const { categoryId, share } of shares) {
+    const level = [...BUDGET_LEVELS].reverse().find((l) => share * 100 >= l)
+    if (!level) continue
+    const key = `${month}|${categoryId}|${level}`
+    if (sent.has(key) || (level === 80 && sent.has(`${month}|${categoryId}|100`))) continue
+    const over = level === 100
+    out.push({
+      key,
+      id: keyId(`${month}|${categoryId}`),
+      level,
+      title: settings.showDetails
+        ? over ? `${name(categoryId)}: budget spent` : `${name(categoryId)}: 80% of the budget spent`
+        : over ? 'A budget category is fully spent' : 'A budget category is 80% spent',
+      body: 'Open Cuneva to see this month’s budget.',
+    })
+  }
+  return out
+}
+
+const SENT_KEY = 'cuneva:budget-alerts:v1'
+
+/** The budget alerts already shown this month (other months are forgotten). */
+export function budgetAlertsSent(month: string): Set<string> {
+  try {
+    const list: unknown = JSON.parse(localStorage.getItem(SENT_KEY) ?? '[]')
+    return new Set(Array.isArray(list) ? list.filter((k): k is string => typeof k === 'string' && k.startsWith(`${month}|`)) : [])
+  } catch {
+    return new Set()
+  }
+}
+
+export function rememberBudgetAlerts(month: string, keys: Iterable<string>): void {
+  const all = [...budgetAlertsSent(month), ...keys]
+  localStorage.setItem(SENT_KEY, JSON.stringify([...new Set(all)]))
+}
+
+/**
+ * Show budget alerts at once. Uses the plugin's `notify` command: it is not kept in the
+ * plugin's store, so setting the schedule alerts again (`cancelAll`) leaves it alone.
+ * Returns how many were shown; 0 without the permission or in a plain browser.
+ */
+export async function showBudgetAlerts(alerts: BudgetAlert[]): Promise<number> {
+  if (!isTauri() || !alerts.length) return 0
+  const n = await load()
+  if (!(await n.isPermissionGranted())) return 0
+  await ensureChannels(n)
+  const { invoke } = await import('@tauri-apps/api/core')
+  for (const a of alerts) {
+    await invoke('plugin:notification|notify', {
+      options: { id: a.id, channelId: CHANNEL_BUDGET, title: a.title, body: a.body, autoCancel: true, visibility: n.Visibility.Private },
+    })
+  }
   return alerts.length
 }

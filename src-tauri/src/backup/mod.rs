@@ -1058,6 +1058,13 @@ pub(crate) mod tests {
         "/tests/fixtures/golden-v2.cunevabak"
     );
     const GOLDEN_V2_STATEMENT: &[u8] = include_bytes!("../../tests/fixtures/import/in-bank.csv");
+    /// Schema 3 (Phase 7): everything in `golden-v2` plus a transfer between currencies (its
+    /// receiving side carries the amount sent and the rate) and a later USD rate. Written by
+    /// `make_golden_fixture`; `golden-v2` is no longer regenerated.
+    pub(crate) const GOLDEN_V3: &str = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/golden-v3.cunevabak"
+    );
 
     fn bank_id(conn: &Connection) -> String {
         conn.query_row("SELECT id FROM accounts WHERE name = 'Bank'", [], |r| {
@@ -1094,10 +1101,74 @@ pub(crate) mod tests {
             &include,
         )
         .unwrap();
-        let out = Path::new(GOLDEN_V2);
+        // Schema 3: a transfer between currencies and a rate that changes later.
+        let dollars: String = conn
+            .query_row("SELECT id FROM accounts WHERE name = 'Dollars'", [], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        let mut fx = transfer(&dollars, &bank, 2_000);
+        fx.date = "2026-03-05".into();
+        fx.rate = Some(Rate::parse("83.20").unwrap());
+        transactions::create_transfer(&mut conn, &fx).unwrap();
+        currencies::set_rate(
+            &mut conn,
+            &ExchangeRateInput {
+                from_currency: "USD".into(),
+                to_currency: None,
+                date: "2026-04-01".into(),
+                rate: Rate::parse("84.10").unwrap(),
+            },
+        )
+        .unwrap();
+        let out = Path::new(GOLDEN_V3);
         fs::create_dir_all(out.parent().unwrap()).unwrap();
         let _ = fs::remove_file(out);
         write_backup(&conn, dir.path(), out, "0.1.0", "linux").unwrap();
+    }
+
+    #[test]
+    fn golden_v3_fixture_restores() {
+        let bytes = fs::read(GOLDEN_V3).expect("tests/fixtures/golden-v3.cunevabak is committed");
+        let staged = stage_bytes(&bytes).unwrap();
+        assert_eq!(staged.manifest.platform, "linux");
+        assert_eq!(staged.manifest.schema_version, 3);
+        assert_eq!(
+            (staged.summary.accounts, staged.summary.transactions),
+            (3, 14)
+        );
+        let dir = tempfile::tempdir().unwrap();
+        let db = file_db(dir.path());
+        let store = BackupStore::open(&dir.path().join("backups")).unwrap();
+        restore(&db, &store, &staged, 1).unwrap();
+        let conn = db.conn().unwrap();
+        let bank = bank_id(&conn);
+        let balance = balances::accounts(&conn, None)
+            .unwrap()
+            .into_iter()
+            .find(|b| b.account_id == bank)
+            .unwrap()
+            .balance
+            .minor();
+        // golden-v2's Bank balance plus $20.00 × 83.20 = ₹1,664.00 received.
+        assert_eq!(
+            balance,
+            5_000_000 - 100_000 - 200_000 + 12_531_275 - 805_500 + 166_400
+        );
+        let (amount, currency, rate): (i64, String, String) = conn
+            .query_row(
+                "SELECT original_amount, original_currency, fx_rate FROM transactions
+                  WHERE account_id = ?1 AND transfer_id IS NOT NULL AND original_currency IS NOT NULL",
+                [&bank],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .unwrap();
+        assert_eq!(
+            (amount, currency.as_str(), rate.as_str()),
+            (2_000, "USD", "83.2")
+        );
+        assert_eq!(currencies::list_rates(&conn, Some("USD")).unwrap().len(), 2);
+        assert!(transactions::violations(&conn).unwrap().is_empty());
     }
 
     #[test]

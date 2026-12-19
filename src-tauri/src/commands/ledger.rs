@@ -13,8 +13,9 @@ use crate::error::AppResult;
 use crate::models::{
     Account, AccountBalance, AccountInput, BulkResult, BulkUpdate, Category, CategoryGroup,
     CategoryGroupInput, CategoryInput, Currency, CurrencyTotal, ExchangeRate, ExchangeRateInput,
-    MetaInfo, Payee, PayeeInput, PayeeMergeInput, ReconcileInput, ReconcileResult, Tag, TagInput,
-    Transaction, TransactionFilter, TransactionInput, TransactionSummary, TransferInput,
+    MetaInfo, Payee, PayeeInput, PayeeMergeInput, RateInEffect, ReconcileInput, ReconcileResult,
+    Tag, TagInput, Transaction, TransactionFilter, TransactionInput, TransactionSummary,
+    TransferInput,
 };
 
 type Db<'a> = State<'a, Vault>;
@@ -66,6 +67,17 @@ pub fn rate_find(
     date: String,
 ) -> AppResult<Option<ExchangeRate>> {
     currencies::find_rate(&*db.conn()?, &from_currency, &to_currency, &date)
+}
+
+/// The rate to prefill for a pair of currencies on a date: saved, inverted or through the base.
+#[tauri::command(async)]
+pub fn rate_in_effect(
+    db: Db<'_>,
+    from_currency: String,
+    to_currency: String,
+    date: String,
+) -> AppResult<Option<RateInEffect>> {
+    currencies::rate_in_effect(&*db.conn()?, &from_currency, &to_currency, &date)
 }
 
 // -------------------------------------------------------------------------- accounts

@@ -14,6 +14,7 @@ export const tauriLedger: LedgerBackend = {
   rateSet: (input) => invoke('rate_set', { input }),
   rateDelete: (id) => invoke('rate_delete', { id }),
   rateFind: (fromCurrency, toCurrency, date) => invoke('rate_find', { fromCurrency, toCurrency, date }),
+  rateInEffect: (fromCurrency, toCurrency, date) => invoke('rate_in_effect', { fromCurrency, toCurrency, date }),
 
   accountList: (includeArchived = false) => invoke('account_list', { includeArchived }),
   accountCreate: (input) => invoke('account_create', { input }),
@@ -58,6 +59,9 @@ export const tauriLedger: LedgerBackend = {
 
   budgetMonth: (month) => invoke('budget_month', { month }),
   budgetSet: (entry) => invoke('budget_set', { entry }),
+  budgetView: (month) => invoke('budget_view', { month }),
+  budgetCopyLastMonth: (month) => invoke('budget_copy_last_month', { month }),
+  reportRun: (input) => invoke('report_run', { input }),
 
   ruleList: () => invoke('rule_list'),
   ruleCreate: (input) => invoke('rule_create', { input }),

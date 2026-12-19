@@ -9,7 +9,7 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Switch } from '@/components/ui/switch'
 import { BILL_DUE_DAYS } from '@/config/settings'
 import { useConfirm } from '@/composables/useConfirm'
-import { alertPermission, blockedChannels, CHANNEL_BILLS, CHANNEL_OVERDUE, requestAlertPermission, type AlertPermission } from '@/services/alerts'
+import { alertPermission, blockedChannels, CHANNEL_BILLS, CHANNEL_BUDGET, CHANNEL_OVERDUE, requestAlertPermission, type AlertPermission } from '@/services/alerts'
 import { useSettingsStore } from '@/stores/settings'
 
 /**
@@ -33,7 +33,7 @@ async function ask() {
 }
 
 /** Switching an alert on is the moment to ask for the permission. */
-async function setAlert(key: 'billDue' | 'overdue', on: boolean) {
+async function setAlert(key: 'billDue' | 'overdue' | 'budget', on: boolean) {
   store.settings.alerts[key] = on
   if (on && permission.value === 'prompt') await ask()
 }
@@ -66,7 +66,7 @@ const dayLabel = (n: number) => (n === 0 ? 'On the day' : n === 1 ? '1 day befor
         Notifications are off for Cuneva. Turn them on in Android's settings: Apps › Cuneva › Notifications. The overdue banner in the app still shows.
       </AlertDescription>
     </Alert>
-    <Alert v-else-if="permission === 'prompt' && (store.settings.alerts.billDue || store.settings.alerts.overdue)">
+    <Alert v-else-if="permission === 'prompt' && (store.settings.alerts.billDue || store.settings.alerts.overdue || store.settings.alerts.budget)">
       <BellOffIcon aria-hidden="true" />
       <AlertDescription class="flex flex-wrap items-center gap-3">
         Cuneva may not show notifications yet.
@@ -76,7 +76,7 @@ const dayLabel = (n: number) => (n === 0 ? 'On the day' : n === 1 ? '1 day befor
     <Alert v-if="blocked.length">
       <AlertTriangleIcon aria-hidden="true" />
       <AlertDescription>
-        {{ [blocked.includes(CHANNEL_BILLS) && '“Bills due”', blocked.includes(CHANNEL_OVERDUE) && '“Overdue”'].filter(Boolean).join(' and ') }}
+        {{ [blocked.includes(CHANNEL_BILLS) && '“Bills due”', blocked.includes(CHANNEL_OVERDUE) && '“Overdue”', blocked.includes(CHANNEL_BUDGET) && '“Budget”'].filter(Boolean).join(' and ') }}
         alerts are switched off in Android's settings for Cuneva.
       </AlertDescription>
     </Alert>
@@ -114,13 +114,29 @@ const dayLabel = (n: number) => (n === 0 ? 'On the day' : n === 1 ? '1 day befor
 
     <Card>
       <CardHeader>
+        <CardTitle class="text-base">Budget alerts</CardTitle>
+        <CardDescription>Checked when you open Cuneva and after each change, so they arrive while you use the app.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div class="flex items-center justify-between gap-4">
+          <div>
+            <Label for="alert-budget">Category nearly spent</Label>
+            <p class="text-muted-foreground text-sm">Once when a category reaches 80% of its money for the month, and once at 100%.</p>
+          </div>
+          <Switch id="alert-budget" :model-value="store.settings.alerts.budget" @update:model-value="(v) => setAlert('budget', v)" />
+        </div>
+      </CardContent>
+    </Card>
+
+    <Card>
+      <CardHeader>
         <CardTitle class="text-base">Privacy</CardTitle>
       </CardHeader>
       <CardContent>
         <div class="flex items-center justify-between gap-4">
           <div>
             <Label for="alert-details">Show details</Label>
-            <p class="text-muted-foreground text-sm">Off: alerts say only how many items are due, such as “A bill is due in 3 days”.</p>
+            <p class="text-muted-foreground text-sm">Off: alerts name no payee, category or amount, such as “A bill is due in 3 days”.</p>
           </div>
           <Switch id="alert-details" :model-value="store.settings.alerts.showDetails" @update:model-value="setDetails" />
         </div>

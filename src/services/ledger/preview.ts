@@ -1,4 +1,5 @@
-import { convertMinor, formatMinor, isMinor, normalizeRate } from '@/lib/money'
+import { compute as computeBudget, nextMonth, previousMonth, type MonthInput } from '@/lib/budget'
+import { convertMinor, divideRate, formatMinor, isMinor, normalizeRate } from '@/lib/money'
 import { Recurrence } from '@/lib/recurrence'
 import { isEmptyOutcome, ruleMatches, runRules, type Subject } from '@/lib/rules'
 import type {
@@ -6,6 +7,7 @@ import type {
   AccountBalance,
   AccountInput,
   BudgetEntry,
+  BudgetView,
   BulkResult,
   BulkUpdate,
   Category,
@@ -18,6 +20,9 @@ import type {
   Occurrence,
   Payee,
   Posted,
+  RateInEffect,
+  Report,
+  ReportInput,
   Rule,
   RuleChange,
   RuleInput,
@@ -433,6 +438,207 @@ function sortTransactions(list: Transaction[]): Transaction[] {
   return list.sort((a, b) => desc(a.date, b.date) || desc(a.id, b.id))
 }
 
+
+// ------------------------------------------------------------------- Phase 7: currencies, budget, reports
+
+/** Mirrors `currencies::rate_in_effect`: saved for the pair, else inverted, else through the base. */
+function rateInEffect(s: Store, from: string, to: string, date: string): RateInEffect | null {
+  checkDate(date, 'date')
+  currency(s, from)
+  currency(s, to)
+  if (from === to) fail('a rate needs two different currencies')
+  const latest = (f: string, t: string) => s.rates.filter((r) => r.fromCurrency === f && r.toCurrency === t && r.date <= date).sort((a, b) => b.date.localeCompare(a.date))[0]
+  const direct = latest(from, to)
+  if (direct) return { fromCurrency: from, toCurrency: to, rate: direct.rate, date: direct.date, source: 'direct' }
+  const inverse = latest(to, from)
+  if (inverse) return { fromCurrency: from, toCurrency: to, rate: divideRate('1', inverse.rate), date: inverse.date, source: 'inverse' }
+  const base = s.currencies.find((c) => c.isBase)?.code ?? 'INR'
+  if (from === base || to === base) return null
+  const a = latest(from, base)
+  const b = latest(to, base)
+  if (!a || !b) return null
+  return { fromCurrency: from, toCurrency: to, rate: divideRate(a.rate, b.rate), date: a.date < b.date ? a.date : b.date, source: 'cross' }
+}
+
+interface Missing {
+  count: number
+  currencies: Set<string>
+}
+
+/** `amount` in the base currency on `date` (the rate saved on or before it), or null (D23). */
+function toBase(s: Store, amount: number, code: string, date: string, missing?: Missing, rows = 1): number | null {
+  const base = s.currencies.find((c) => c.isBase)?.code ?? 'INR'
+  if (code === base) return amount
+  const rate = s.rates.filter((r) => r.fromCurrency === code && r.toCurrency === base && r.date <= date).sort((a, b) => b.date.localeCompare(a.date))[0]
+  if (!rate) {
+    if (missing && amount !== 0) {
+      missing.count += rows
+      missing.currencies.add(code)
+    }
+    return null
+  }
+  return convertMinor(amount, currency(s, code).decimals, currency(s, base).decimals, rate.rate)
+}
+
+interface Leaf {
+  date: string
+  accountId: string
+  categoryId: string | null
+  amount: number
+  transferId: string | null
+}
+
+/** Split parts in place of their parent, as the SQL reads `is_parent = 0`. */
+function leaves(s: Store): Leaf[] {
+  return s.transactions.flatMap((t) =>
+    t.splits.length
+      ? t.splits.map((p) => ({ date: t.date, accountId: t.accountId, categoryId: p.categoryId, amount: p.amount, transferId: null }))
+      : [{ date: t.date, accountId: t.accountId, categoryId: t.categoryId, amount: t.amount, transferId: t.transferId }],
+  )
+}
+
+function kindOf(s: Store): (categoryId: string | null) => CategoryGroup['kind'] | null {
+  const groups = new Map(s.groups.map((g) => [g.id, g.kind]))
+  const cats = new Map(s.categories.map((c) => [c.id, groups.get(c.groupId) ?? null]))
+  return (id) => (id ? (cats.get(id) ?? null) : null)
+}
+
+function budgetView(s: Store, month: string): BudgetView {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) fail(`month “${month}” is not valid (YYYY-MM)`)
+  const base = s.currencies.find((c) => c.isBase) ?? fail('no base currency')
+  const end = `${month}-31`
+  const missing: Missing = { count: 0, currencies: new Set() }
+  const kind = kindOf(s)
+  const accounts = new Map(s.accounts.map((a) => [a.id, a]))
+  const months: Record<string, MonthInput> = {}
+  const slot = (m: string) => (months[m] ??= { income: 0, assigned: {}, rollover: {}, activity: {} })
+  const incomeLines = new Map<string | null, number>()
+  for (const b of s.budget) {
+    if (b.month > month) continue
+    slot(b.month).assigned![b.categoryId] = b.assigned
+    slot(b.month).rollover![b.categoryId] = b.rollover
+  }
+  for (const leaf of leaves(s)) {
+    const account = accounts.get(leaf.accountId)
+    const k = kind(leaf.categoryId)
+    if (!account?.onBudget || !k || leaf.date > end) continue
+    const amount = toBase(s, leaf.amount, account.currency, leaf.date, missing)
+    if (amount === null) continue
+    const m = slot(leaf.date.slice(0, 7))
+    if (k === 'income') {
+      m.income! += amount
+      if (leaf.date.startsWith(month)) incomeLines.set(leaf.categoryId, (incomeLines.get(leaf.categoryId) ?? 0) + amount)
+    } else m.activity![leaf.categoryId!] = (m.activity![leaf.categoryId!] ?? 0) + amount
+  }
+  for (const a of s.accounts) {
+    if (!a.onBudget || !a.openingBalance || a.openingDate > end) continue
+    const amount = toBase(s, a.openingBalance, a.currency, a.openingDate, missing)
+    if (amount === null) continue
+    slot(a.openingDate.slice(0, 7)).income! += amount
+    if (a.openingDate.startsWith(month)) incomeLines.set(null, (incomeLines.get(null) ?? 0) + amount)
+  }
+  let uncategorizedCount = 0
+  let uncategorizedAmount = 0
+  for (const leaf of leaves(s)) {
+    const account = accounts.get(leaf.accountId)
+    if (!account?.onBudget || leaf.categoryId || !leaf.date.startsWith(month)) continue
+    if (leaf.transferId) {
+      const other = s.transactions.find((t) => t.transferId === leaf.transferId && t.accountId !== leaf.accountId)
+      if (!other || accounts.get(other.accountId)?.onBudget) continue
+    }
+    uncategorizedCount++
+    uncategorizedAmount += toBase(s, leaf.amount, account.currency, leaf.date, missing) ?? 0
+  }
+  const expense = s.categories.filter((c) => kind(c.id) === 'expense').map((c) => c.id)
+  const budget = computeBudget(expense, months, month)
+  return {
+    currency: base.code,
+    decimals: base.decimals,
+    ...budget,
+    incomeLines: [...incomeLines].map(([categoryId, amount]) => ({ categoryId, amount })).sort((a, b) => (a.categoryId ?? '').localeCompare(b.categoryId ?? '')),
+    uncategorizedCount,
+    uncategorizedAmount,
+    missingRates: missing.count,
+    missingCurrencies: [...missing.currencies].sort(),
+  }
+}
+
+function monthEnd(month: string): string {
+  const [y, m] = month.split('-').map(Number) as [number, number]
+  return `${month}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, '0')}`
+}
+
+function report(s: Store, input: ReportInput): Report {
+  checkDate(input.from, 'start date')
+  checkDate(input.to, 'end date')
+  if (input.from > input.to) fail('the start date is after the end date')
+  const base = s.currencies.find((c) => c.isBase) ?? fail('no base currency')
+  const monthList: string[] = []
+  for (let m = input.from.slice(0, 7); m <= input.to.slice(0, 7); m = nextMonth(m)) monthList.push(m)
+  if (monthList.length > 240) fail('choose at most 20 years')
+  const missing: Missing = { count: 0, currencies: new Set() }
+  const netMissing: Missing = { count: 0, currencies: new Set() }
+  const accounts = new Map(s.accounts.map((a) => [a.id, a]))
+  const kind = kindOf(s)
+  const flows = new Map(monthList.map((m) => [m, { income: 0, expense: 0 }]))
+  const inRange = (date: string) => date >= input.from && date <= input.to
+  for (const t of s.transactions) {
+    if (t.transferId || !inRange(t.date)) continue
+    const value = toBase(s, t.amount, accounts.get(t.accountId)!.currency, t.date, missing)
+    if (value === null) continue
+    const f = flows.get(t.date.slice(0, 7))!
+    if (value > 0) f.income += value
+    else f.expense += value
+  }
+  const byCategory = new Map<string | null, number>()
+  const trends = new Map<string, number>()
+  for (const leaf of leaves(s)) {
+    if (!inRange(leaf.date)) continue
+    const isSpending = kind(leaf.categoryId) === 'expense' || (!leaf.categoryId && !leaf.transferId && leaf.amount < 0)
+    if (!isSpending) continue
+    const value = toBase(s, leaf.amount, accounts.get(leaf.accountId)!.currency, leaf.date)
+    if (value === null) continue
+    byCategory.set(leaf.categoryId, (byCategory.get(leaf.categoryId) ?? 0) - value)
+    const key = `${leaf.date.slice(0, 7)}|${leaf.categoryId ?? ''}`
+    trends.set(key, (trends.get(key) ?? 0) - value)
+  }
+  const netWorth = monthList.map((m, i) => {
+    const date = i === monthList.length - 1 ? input.to : monthEnd(m)
+    let assets = 0
+    let liabilities = 0
+    for (const b of balances(s, date)) {
+      const value = toBase(s, b.balance, b.currency, date, netMissing)
+      if (value === null) continue
+      if (LIABILITY_TYPES.includes(b.type)) liabilities += value
+      else assets += value
+    }
+    return { date, assets, liabilities, net: assets + liabilities }
+  })
+  const months = monthList.map((month) => {
+    const f = flows.get(month)!
+    return { month, income: f.income, expense: f.expense, net: f.income + f.expense }
+  })
+  return {
+    currency: base.code,
+    decimals: base.decimals,
+    from: input.from,
+    to: input.to,
+    income: months.reduce((sum, m) => sum + m.income, 0),
+    expense: months.reduce((sum, m) => sum + m.expense, 0),
+    months,
+    spending: [...byCategory].map(([categoryId, amount]) => ({ categoryId, amount })).sort((a, b) => b.amount - a.amount),
+    trends: [...trends]
+      .map(([key, amount]) => {
+        const [month = '', id = ''] = key.split('|')
+        return { month, categoryId: id || null, amount }
+      })
+      .sort((a, b) => a.month.localeCompare(b.month) || (a.categoryId ?? '').localeCompare(b.categoryId ?? '')),
+    netWorth,
+    missingRates: missing.count,
+    missingCurrencies: [...new Set([...missing.currencies, ...netMissing.currencies])].sort(),
+  }
+}
+
 export const previewLedger: LedgerBackend = {
   kind: 'preview',
 
@@ -477,6 +683,7 @@ export const previewLedger: LedgerBackend = {
     }),
   rateFind: (fromCurrency, toCurrency, date) =>
     read((s) => s.rates.filter((r) => r.fromCurrency === fromCurrency && r.toCurrency === toCurrency && r.date <= date).sort((a, b) => b.date.localeCompare(a.date))[0] ?? null),
+  rateInEffect: (fromCurrency, toCurrency, date) => read((s) => rateInEffect(s, fromCurrency, toCurrency, date)),
 
   accountList: (includeArchived = false) => read((s) => s.accounts.filter((a) => includeArchived || !a.archived)),
   accountCreate: (input) =>
@@ -796,6 +1003,21 @@ export const previewLedger: LedgerBackend = {
       s.budget = [...s.budget.filter((b) => !(b.month === entry.month && b.categoryId === entry.categoryId)), { ...entry }]
       return entry
     }),
+  budgetView: (month) => read((s) => budgetView(s, month)),
+  budgetCopyLastMonth: (month) =>
+    mutate((s) => {
+      const previous = previousMonth(month)
+      let copied = 0
+      for (const p of s.budget.filter((b) => b.month === previous && b.assigned !== 0)) {
+        const current = s.budget.find((b) => b.month === month && b.categoryId === p.categoryId)
+        if (current?.assigned) continue
+        if (current) current.assigned = p.assigned
+        else s.budget.push({ month, categoryId: p.categoryId, assigned: p.assigned, rollover: p.rollover })
+        copied++
+      }
+      return copied
+    }),
+  reportRun: (input) => read((s) => report(s, input)),
 
   ruleList: () => read((s) => [...s.rules].sort((a, b) => a.position - b.position)),
   ruleCreate: (input) =>

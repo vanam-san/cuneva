@@ -1,4 +1,4 @@
-//! Planning commands: budget amounts (the maths arrives in Phase 7), rules (matching, preview
+//! Planning commands: the budget (amounts, month view, copy last month), reports, rules (matching, preview
 //! and apply to past transactions) and schedules (upcoming list, post, skip, auto-post).
 //!
 //! "Today" is always the phone's local date, sent by the frontend and checked against the
@@ -10,6 +10,8 @@ use tauri::State;
 
 use crate::access::Vault;
 use crate::backup::store::{BackupStore, Kind};
+use crate::database::repo::budget::BudgetView;
+use crate::database::repo::reports::{self, Report, ReportInput};
 use crate::database::repo::rules::{RuleApplyResult, RulePreview};
 use crate::database::repo::schedules::{AutoPostResult, Occurrence, PostEdit};
 use crate::database::repo::{budget, rules, schedules};
@@ -35,6 +37,24 @@ pub fn budget_month(db: Db<'_>, month: String) -> AppResult<Vec<BudgetEntry>> {
 #[tauri::command(async)]
 pub fn budget_set(db: Db<'_>, entry: BudgetEntry) -> AppResult<BudgetEntry> {
     budget::set(&*db.conn()?, &entry)
+}
+
+/// The budget screen for a month (`YYYY-MM`), every amount in the base currency.
+#[tauri::command(async)]
+pub fn budget_view(db: Db<'_>, month: String) -> AppResult<BudgetView> {
+    budget::view(&*db.conn()?, &month)
+}
+
+/// Copy last month's assigned amounts into categories with nothing assigned yet.
+#[tauri::command(async)]
+pub fn budget_copy_last_month(db: Db<'_>, month: String) -> AppResult<u32> {
+    budget::copy_last_month(&mut *db.conn()?, &month)
+}
+
+/// Reports for a date range, in the base currency.
+#[tauri::command(async)]
+pub fn report_run(db: Db<'_>, input: ReportInput) -> AppResult<Report> {
+    reports::run(&*db.conn()?, &input)
 }
 
 #[tauri::command(async)]

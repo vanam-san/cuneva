@@ -5,7 +5,8 @@ import { toast } from 'vue-sonner'
 import { useConfirm } from '@/composables/useConfirm'
 import { isTauri } from '@/composables/usePlatform'
 import { todayIso } from '@/lib/register'
-import { alertPermissionGranted, HORIZON_DAYS, planAlerts, setAlerts } from '@/services/alerts'
+import { spentShare } from '@/lib/budget'
+import { alertPermissionGranted, budgetAlertsSent, HORIZON_DAYS, isBudgetAlertId, planAlerts, planBudgetAlerts, rememberBudgetAlerts, setAlerts, showBudgetAlerts } from '@/services/alerts'
 import { reportError } from '@/services/errors'
 import { ledgerBackend, type Posted } from '@/services/ledger'
 import { log } from '@/services/native'
@@ -21,7 +22,8 @@ export const autoPosted = ref<Posted[]>([])
  * - after each unlock, post what the auto-post schedules have due (Rust checks the phone's
  *   date against the last run: a clock set back posts nothing; after more than 45 days it asks
  *   first);
- * - then, and after every schedule change or alert setting change, set the alerts again.
+ * - then, and after every schedule change or alert setting change, set the alerts again;
+ * - and show a budget alert for a category that reached 80% or 100% of its money this month.
  * In a plain browser (preview data) the same runs once on start, without alerts.
  */
 export function useScheduleDuties() {
@@ -51,7 +53,27 @@ export function useScheduleDuties() {
     }
   }
 
-  const refreshSoon = useDebounceFn(refreshAlerts, 500)
+  /** Budget alerts (Phase 7): a category of this month at 80% or 100%, shown once each. */
+  async function checkBudget() {
+    if (!active || !isTauri() || !settings.settings.alerts.budget) return
+    try {
+      const month = todayIso().slice(0, 7)
+      const view = await api.budgetView(month)
+      const shares = view.lines.flatMap((l) => {
+        const share = spentShare(l)
+        return share === null ? [] : [{ categoryId: l.categoryId, share }]
+      })
+      const alerts = planBudgetAlerts(month, shares, budgetAlertsSent(month), settings.settings.alerts, (id) => ledger.categoryById.get(id)?.name ?? 'A category')
+      if (await showBudgetAlerts(alerts)) rememberBudgetAlerts(month, alerts.map((a) => a.key))
+    } catch (e) {
+      reportError(e, 'Checking the budget alerts failed')
+    }
+  }
+
+  const refreshSoon = useDebounceFn(async () => {
+    await refreshAlerts()
+    await checkBudget()
+  }, 500)
 
   async function autoPost() {
     const today = todayIso()
@@ -98,6 +120,7 @@ export function useScheduleDuties() {
       reportError(e, 'Auto-posting the schedules failed')
     }
     await refreshAlerts()
+    await checkBudget()
   }
 
   onMounted(async () => {
@@ -107,8 +130,8 @@ export function useScheduleDuties() {
     }
     try {
       const n = await import('@tauri-apps/plugin-notification')
-      // Every Cuneva alert is about schedules: a tap opens that page (after the unlock screen).
-      await n.onAction(() => void router.push('/schedules'))
+      // A tap opens the page the alert is about (after the unlock screen).
+      await n.onAction((action) => void router.push(isBudgetAlertId(action.notification?.id) ? '/budget' : '/schedules'))
     } catch {
       // No notification plugin: alerts are off, the rest works.
     }

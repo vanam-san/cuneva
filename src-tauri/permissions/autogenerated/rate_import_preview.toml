@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rate-import-preview"
+description = "Enables the rate_import_preview command without any pre-configured scope."
+commands.allow = ["rate_import_preview"]
+
+[[permission]]
+identifier = "deny-rate-import-preview"
+description = "Denies the rate_import_preview command without any pre-configured scope."
+commands.deny = ["rate_import_preview"]

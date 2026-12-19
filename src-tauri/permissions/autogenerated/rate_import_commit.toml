@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rate-import-commit"
+description = "Enables the rate_import_commit command without any pre-configured scope."
+commands.allow = ["rate_import_commit"]
+
+[[permission]]
+identifier = "deny-rate-import-commit"
+description = "Denies the rate_import_commit command without any pre-configured scope."
+commands.deny = ["rate_import_commit"]

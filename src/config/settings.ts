@@ -19,13 +19,15 @@ export const START_PAGES = [
 
 export type MotionPreference = 'system' | 'reduce' | 'full'
 
-/** Local alerts for schedules (Phase 6). Budget alerts follow in Phase 7. */
+/** Local alerts for schedules (Phase 6) and budget categories (Phase 7). */
 export interface AlertSettings {
   /** A bill due in `billDueDays` days. */
   billDue: boolean
   billDueDays: number
   /** A scheduled item not posted by its due date. */
   overdue: boolean
+  /** A budget category reaches 80% and 100% of its money this month. */
+  budget: boolean
   /** Show names and amounts in alerts. Off by default: alerts can show on the lock screen. */
   showDetails: boolean
 }
@@ -51,7 +53,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   startPage: '/',
   motion: 'system',
   confirmDeletes: true,
-  alerts: { billDue: true, billDueDays: 3, overdue: true, showDetails: false },
+  alerts: { billDue: true, billDueDays: 3, overdue: true, budget: true, showDetails: false },
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
@@ -73,6 +75,7 @@ export function sanitizeSettings(raw: unknown): AppSettings {
       billDue: bool(a.billDue, d.alerts.billDue),
       billDueDays: BILL_DUE_DAYS.includes(a.billDueDays as (typeof BILL_DUE_DAYS)[number]) ? (a.billDueDays as number) : d.alerts.billDueDays,
       overdue: bool(a.overdue, d.alerts.overdue),
+      budget: bool(a.budget, d.alerts.budget),
       showDetails: bool(a.showDetails, d.alerts.showDetails),
     },
   }

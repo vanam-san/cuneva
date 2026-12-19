@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { formatMinor } from '@/lib/money'
+import { formatIndian, formatMinor } from '@/lib/money'
 import { errorMessage } from '@/services/db'
 import {
   ledgerBackend,
@@ -154,10 +154,13 @@ function locale(): string {
 const formatters = new Map<string, Intl.NumberFormat>()
 
 /**
- * Money in minor units as localised text, e.g. ₹1,23,456.78. The digits come from `formatMinor`
+ * Money in minor units as text: INR in Indian grouping (₹1,23,456.78), other currencies in the
+ * language setting's style (US$1,234.56). The digits come from `formatMinor`
  * and are passed to Intl as a decimal string, so no floating-point value is ever formatted.
  */
 export function formatMoney(minor: number, currency: string, decimals: number, options: { sign?: 'auto' | 'always' | 'exceptZero' } = {}): string {
+  // INR always uses Indian grouping, ₹1,23,456.78, whatever the language setting (D24).
+  if (currency === 'INR') return formatIndian(minor, decimals, '₹', options.sign ?? 'auto')
   const key = `${locale()}|${currency}|${decimals}|${options.sign ?? 'auto'}`
   let nf = formatters.get(key)
   if (!nf) {
