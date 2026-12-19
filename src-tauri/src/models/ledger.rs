@@ -369,6 +369,9 @@ pub struct TransferInput {
     pub cleared: ClearedState,
     #[serde(default)]
     pub tag_ids: Vec<String>,
+    /// The schedule that posted it, if any.
+    #[serde(default)]
+    pub schedule_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -510,10 +513,34 @@ pub enum AmountOp {
     deny_unknown_fields
 )]
 pub enum RuleCondition {
-    Payee { op: TextOp, value: String },
-    Notes { op: TextOp, value: String },
-    Amount { op: AmountOp, value: Money },
-    Account { account_id: String },
+    Payee {
+        op: TextOp,
+        value: String,
+    },
+    Notes {
+        op: TextOp,
+        value: String,
+    },
+    /// With a direction, `value` (zero or more) is compared with the size of the amount;
+    /// without one, with the signed amount (as rules made before Phase 6 were saved).
+    Amount {
+        op: AmountOp,
+        value: Money,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        direction: Option<AmountDirection>,
+    },
+    Account {
+        account_id: String,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum AmountDirection {
+    /// Money out.
+    Expense,
+    /// Money in.
+    Income,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -594,6 +621,16 @@ pub struct Frequency {
     pub interval: u16,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub month_day: Option<i8>,
+    /// Move a date that falls on a weekend to the Friday before or the Monday after (D21).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub weekend: Option<WeekendShift>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum WeekendShift {
+    Before,
+    After,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]

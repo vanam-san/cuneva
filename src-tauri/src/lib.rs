@@ -8,6 +8,7 @@ mod ids;
 mod import;
 mod models;
 mod money;
+mod services;
 #[cfg(desktop)]
 mod tray;
 
@@ -121,6 +122,12 @@ pub fn run() {
             commands::planning::schedule_create,
             commands::planning::schedule_update,
             commands::planning::schedule_delete,
+            commands::planning::rule_preview,
+            commands::planning::rule_apply,
+            commands::planning::schedule_upcoming,
+            commands::planning::schedule_post,
+            commands::planning::schedule_skip,
+            commands::planning::schedule_auto_post,
             commands::system::tray_available,
             commands::system::tray_menu_action,
         ])

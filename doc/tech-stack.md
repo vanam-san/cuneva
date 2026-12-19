@@ -69,6 +69,7 @@ Produces only the NSIS installer; WiX (MSI) needs Windows.
 | @lucide/vue | 1.91.0 | Icons |
 | vue-sonner | 2.1.0 | Toasts |
 | @tanstack/vue-virtual | 3.13.60 | Virtual transaction list (D14). Brings @tanstack/virtual-core 3.20.0 |
+| @tauri-apps/plugin-notification | 2.8.1 | JS bindings for the notification plugin (Phase 6 alerts) |
 | echarts | 6.1.0 | Charts (modules registered in `src/lib/echarts.ts`); kept for the Phase 7 reports, no page uses it yet |
 | vue-echarts | 8.4.0 | Vue wrapper for ECharts |
 | vee-validate, @vee-validate/zod | 4.15.1 | Form state and validation. Not used by the Phase 3 forms, which share their password rules with Rust (`services/access.ts`); still unused by any page |
@@ -112,7 +113,7 @@ Produces only the NSIS installer; WiX (MSI) needs Windows.
 | tauri-plugin-dialog | 2.9.0 | Dialogs (`Cargo.toml` requires `2.8.4`, lock resolves 2.9.0) |
 | tauri-plugin-fs | 2.8.0 | File system (`Cargo.toml` requires `2.7.1`) |
 | tauri-plugin-persisted-scope | 2.4.3 | Remembers dialog-granted fs scope across restarts |
-| tauri-plugin-notification | 2.8.1 | Notifications; registered, but no permission is granted until the Phase 6 alerts |
+| tauri-plugin-notification | 2.8.1 | Local schedule alerts (Phase 6); granted on Android only, 8 permissions. Its Android library adds POST_NOTIFICATIONS, RECEIVE_BOOT_COMPLETED and WAKE_LOCK to the merged manifest; no exact-alarm permission |
 | tauri-plugin-os | 2.4.0 | OS information |
 | serde | 1.0.230 | Serialization |
 | serde_json | 1.0.157 | JSON |

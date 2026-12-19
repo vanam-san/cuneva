@@ -19,17 +19,19 @@ flowchart TB
     chrome["components/layout/<br/>sidebar · topbar · breadcrumbs · theme · CommandPalette · Mobile*"]
     shared["components/ shared (PageHeader, PhaseNotice, ErrorBoundary, ConfirmDialog…) · forms · charts (EChart)"]
     ledgerui["components/ledger/<br/>TransactionRegister: keyset pages of 200, SQL summary,<br/>@tanstack/vue-virtual on #main-content (2 columns ≥ 768 px), views, filters, bulk<br/>TransactionEditor (quick-add, transfer, splits) · AmountPad · TransactionRow<br/>BulkEditDialog · CategorySelect · AccountDialog"]
+    planningui["components/planning/<br/>RuleEditor (live match count, shadow warning) · RuleApplyDialog<br/>ScheduleEditor (next dates, weekend shift, N payments) · UpcomingList<br/>PostOccurrenceDialog · OverdueBanner (in both layouts)"]
     ui["components/ui/<br/>shadcn-vue (reka-ui) primitives"]
-    pages["pages/<br/>SectionPage (Coming in Phase N) · settings (General, Appearance, Security, About)<br/>transactions · accounts (list, :id detail + reconcile) · categories · payees (merge)<br/>import (wizard, history, undo, export)<br/>access/SetupPage (wizard: start fresh or restore) · access/UnlockPage (retry countdown)<br/>backup/BackupPage (export · restore · backups on this device) · NotFoundPage"]
+    pages["pages/<br/>SectionPage (Coming in Phase N) · settings (General, Appearance, Security, About)<br/>transactions · accounts (list, :id detail + reconcile) · categories · payees (merge)<br/>import (wizard, history, undo, export)<br/>access/SetupPage (wizard: start fresh or restore) · access/UnlockPage (retry countdown)<br/>backup/BackupPage (export · restore · backups on this device) · NotFoundPage<br/>rules · schedules · dashboard (Upcoming card) · settings/Notifications"]
     navcfg["config/navigation.ts<br/>Main: Dashboard · Transactions · Accounts · Budget · Reports<br/>More: Schedules · Rules · Categories · Payees · Import · Backup · Settings"]
     router["router/<br/>routes built from navigation + /setup, /unlock<br/>beforeEach: accessRedirect(status, path)"]
-    lib["lib/<br/>export (CSV, native save) · format · echarts registry · cssColor · dates<br/>register.ts: periods, day groups, amount pad, amount parsing · accounts.ts"]
+    lib["lib/<br/>export (CSV, native save) · format · echarts registry · cssColor · dates<br/>register.ts: periods, day groups, amount pad, amount parsing · accounts.ts<br/>recurrence.ts · rules.ts: copies of the Rust engines (shared JSON cases)"]
     stores["stores/<br/>appearance · settings · ui<br/>ledger: accounts, balances, groups, payees, tags, currencies, formatMoney (no floats)<br/>access: mirrors the Rust lock (needs-setup · locked · unlocked;<br/>inactive in a plain browser) · onLock listeners"]
-    composables["composables/<br/>useNativeAction · useConfirm · useChartTheme · usePlatform<br/>useAppInfo · useBreadcrumbs · useActiveSection · useBackDismiss · useAppLock<br/>useBackupDuties: automatic backup after unlock (when on) · export reminder"]
+    composables["composables/<br/>useNativeAction · useConfirm · useChartTheme · usePlatform<br/>useAppInfo · useBreadcrumbs · useActiveSection · useBackDismiss · useAppLock<br/>useBackupDuties: automatic backup after unlock (when on) · export reminder<br/>useScheduleDuties: auto-post after unlock · reset alerts on any change"]
     subgraph Services["services/"]
       storage["storage.ts<br/>appStorage: in-memory cache, ordered write-back,<br/>one-time localStorage import of settings"]
       dbsvc["db.ts<br/>typed invoke() wrappers: kv_* (settings), tray_*"]
-      ledgersvc["ledger/<br/>LedgerBackend interface (types.ts)<br/>tauri.ts: 54 typed invoke() wrappers<br/>preview.ts: localStorage stand-in, labelled preview data"]
+      ledgersvc["ledger/<br/>LedgerBackend interface (types.ts)<br/>tauri.ts: 60 typed invoke() wrappers<br/>preview.ts: localStorage stand-in, labelled preview data<br/>(rules and schedules through lib/rules.ts and lib/recurrence.ts)"]
+      alertsvc["alerts.ts<br/>planAlerts(): bill due in N days, overdue, 14-day reminder at 09:00 local<br/>setAlerts(): cancel all → plugin batch (inexact, allowed while idle, ≤ 1 h window)<br/>channels Bills due · Overdue, private visibility<br/>not restored after a reboot until the app opens (plugin 2.8.1)"]
       money["lib/money.ts<br/>minor units ↔ text, exact rates,<br/>BigInt half-even conversion"]
       accesssvc["access.ts<br/>8 typed access_* wrappers · NFC password normalisation<br/>error prefixes (locked · wrong password · retry later)"]
       native["native.ts<br/>dialog · fs (picked files) · os · log wrappers + platform gating<br/>withSystemDialog(): pauses the background lock<br/>pickLocation / saveLocation: picker answer (content:// URI) for Rust"]
@@ -41,18 +43,19 @@ flowchart TB
 
   subgraph Backend["Tauri 2 / Rust backend (src-tauri/)"]
     rlib["lib.rs<br/>Builder: plugins, invoke handler, setup<br/>(open DB + Access → manage Vault, tray on desktop)"]
-    cmds["commands/<br/>app.rs: app_info<br/>access.rs: status · setup_options · setup · unlock · lock · touch<br/>· change_password · set_auto_lock (8 commands)<br/>db.rs: kv_load · kv_set · kv_remove (namespace: settings; prefs_conn, ungated)<br/>ledger.rs: meta · currency · rate · account · category · payee · tag<br/>· transaction · transfer · balance · summary · bulk update/delete<br/>· reconcile · payee merge / usual category (43 commands, Vault::conn, gated)<br/>import.rs: import_preview · import_commit · import_undo · import_batch_list<br/>· transaction_export (5 commands, gated; files via FsExt, 20 MiB cap)<br/>planning.rs: budget · rule · schedule (11 commands, gated)<br/>backup.rs: status · list · auto · export · export_local · inspect · restore<br/>· restore_local · set_encryption · set_auto · access_setup_restore (11 commands)<br/>files opened with FsExt (content:// → fd); locations checked<br/>system.rs: tray_available · tray_menu_action (debug only)"]
+    cmds["commands/<br/>app.rs: app_info<br/>access.rs: status · setup_options · setup · unlock · lock · touch<br/>· change_password · set_auto_lock (8 commands)<br/>db.rs: kv_load · kv_set · kv_remove (namespace: settings; prefs_conn, ungated)<br/>ledger.rs: meta · currency · rate · account · category · payee · tag<br/>· transaction · transfer · balance · summary · bulk update/delete<br/>· reconcile · payee merge / usual category (43 commands, Vault::conn, gated)<br/>import.rs: import_preview · import_commit · import_undo · import_batch_list<br/>· transaction_export (5 commands, gated; files via FsExt, 20 MiB cap)<br/>planning.rs: budget · rule · schedule (17 commands, gated)<br/>· rule_preview · rule_apply (safety backup first) · schedule_upcoming<br/>· schedule_post · schedule_skip · schedule_auto_post (clock checks)<br/>backup.rs: status · list · auto · export · export_local · inspect · restore<br/>· restore_local · set_encryption · set_auto · access_setup_restore (11 commands)<br/>files opened with FsExt (content:// → fd); locations checked<br/>system.rs: tray_available · tray_menu_action (debug only)"]
     backupmod["backup/<br/>write_backup: VACUUM INTO → integrity → SHA-256 → manifest → ZIP<br/>stage: copy → decrypt if sealed → entries, limits, checksum, schema, tables, db_id<br/>restore: safety backup → Database::replace_with (rollback)<br/>crypt.rs: Argon2id → X25519 key pair; X25519 + HKDF-SHA256 + XChaCha20-Poly1305 (64 KiB STREAM)<br/>store.rs: auto (switch, keep 7) · safety (keep 3) · state.json (settings, public key)"]
     importmod["import/<br/>text.rs: encodings (UTF-8/BOM, UTF-16, Windows-1252), numbers, dates, currencies<br/>csv.rs (csv crate) · ofx.rs (OFX/QFX) · qif.rs · camt.rs (quick-xml) · mt940.rs<br/>ledger.rs: preview (sure / possible duplicates), commit in one transaction, undo by batch"]
     exportmod["export/<br/>one row per ledger line: CSV (RFC 4180, formula guard) · xlsx.rs (zip)<br/>JSON with nested splits"]
     accessmod["access/<br/>Vault = Database + Access; conn() → Locked unless unlocked<br/>Access: lock state, idle expiry, retry waits (30 s → 15 min)<br/>verifier.rs: Argon2id 64 MiB/t3/p1, PHC, rehash on unlock<br/>store.rs: access.json, tmp → fsync → rename"]
     dbmod["database/<br/>Database (Mutex&lt;Connection&gt;, WAL, foreign keys)<br/>open: repair an interrupted restore → move a pre-release file aside → migrate → seed → ledger check<br/>replace_with: close → rename aside → swap in → reopen + migrate, else put back<br/>migrations.rs (PRAGMA user_version)"]
+    svcmod["services/<br/>dates.rs: calendar dates, phone date checked within ±1 day of UTC<br/>recurrence.rs: k-th step from the start, month-end clamp, weekend shift, catch-up cap<br/>rules.rs: payee step → category/tag step, fill-empty or overwrite"]
     repo["database/repo/<br/>one module per entity; bound parameters only<br/>transactions.rs: in_group() opens, writes and closes<br/>a split or transfer as one checked group"]
     core["money.rs: Money (i64 minor units, ±2^53−1, checked)<br/>Rate (exact decimal) · convert (half-even)<br/>ids.rs: UUIDv7 · date and month checks<br/>models/ledger.rs: typed DTOs (camelCase)"]
     migr["migrations/0001_init.sql<br/>Cuneva schema (PROJECT_SHEET §3) · ISO 4217 seed (INR base)<br/>ledger_edits + ledger_violations view + 7 integrity triggers<br/>0002_import.sql: import_ref, import_batches (5 sources), import_mappings,<br/>(date, id) register indexes"]
     tray["tray.rs (cfg desktop)<br/>Show / Hide / Quit"]
-    plugins["plugins: log · os · dialog · fs · persisted-scope<br/>notification (registered, no permission until Phase 6)"]
-    caps["capabilities/<br/>default.json (all platforms: app commands, os, dialog open/save,<br/>fs read/write/stat on picked files, no fs scope)<br/>desktop.json (windows, macOS, linux: debug tray action)<br/>mobile.json (android, iOS: app exit for the back button)"]
+    plugins["plugins: log · os · dialog · fs · persisted-scope<br/>notification (local alerts; mobile capability only)"]
+    caps["capabilities/<br/>default.json (all platforms: app commands, os, dialog open/save,<br/>fs read/write/stat on picked files, no fs scope)<br/>desktop.json (windows, macOS, linux: debug tray action)<br/>mobile.json (android, iOS: app exit for the back button,<br/>8 notification permissions for local alerts)"]
     csp["tauri.conf.json CSP<br/>self + IPC only; object-src/frame-src none"]
     android["gen/android/<br/>Gradle project from tauri android init<br/>release signing from keystore.properties / env"]
     buildrs["build.rs<br/>AppManifest: app commands need explicit allow-* grants"]
@@ -71,6 +74,11 @@ flowchart TB
   desktop & mobile --> chrome --> ui
   desktop & mobile & bare --> pages --> shared --> ui
   pages --> ledgerui --> ui
+  pages --> planningui --> ui
+  planningui --> stores & ledgersvc & lib
+  desktop & mobile --> planningui
+  composables --> alertsvc -- "plugin IPC" --> plugins
+  composables --> ledgersvc
   ledgerui --> stores & ledgersvc & lib
   pages --> statementsvc -- "invoke (IPC)" --> rlib
   statementsvc --> native
@@ -99,6 +107,9 @@ flowchart TB
   cmds --> repo --> dbmod
   cmds --> importmod --> repo
   cmds --> exportmod --> repo
+  cmds --> svcmod
+  repo --> svcmod
+  importmod --> svcmod
   repo --> core
   migr --> dbmod
   native -- "plugin IPC" --> plugins --> fsys

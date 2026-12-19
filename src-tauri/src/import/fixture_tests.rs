@@ -420,3 +420,210 @@ fn identical_lines_without_references_stay_separate() {
         .unwrap();
     assert_eq!(n, 2);
 }
+
+#[test]
+fn rules_run_on_import() {
+    use crate::database::repo::{rules, tags};
+    use crate::models::{MatchMode, RuleAction, RuleCondition, RuleInput, TagInput, TextOp};
+
+    let f = fixtures()
+        .into_iter()
+        .find(|f| f.file == "in-bank.csv")
+        .unwrap();
+    let mut conn = test_conn();
+    let acct = account(&conn, "Statement", f.currency, true);
+    let (food, shopping) = (category(&conn, 4), category(&conn, 5));
+    let swiggy = payees::create(
+        &conn,
+        &PayeeInput {
+            name: "Swiggy".into(),
+            default_category_id: Some(food.clone()),
+        },
+    )
+    .unwrap()
+    .id;
+    let online = tags::create(
+        &conn,
+        &TagInput {
+            name: "online".into(),
+            color: None,
+        },
+    )
+    .unwrap()
+    .id;
+    let rule = |name: &str, needle: &str, actions: Vec<RuleAction>| RuleInput {
+        name: name.into(),
+        enabled: true,
+        match_mode: MatchMode::All,
+        conditions: vec![RuleCondition::Payee {
+            op: TextOp::Contains,
+            value: needle.into(),
+        }],
+        actions,
+    };
+    rules::create(
+        &conn,
+        &rule(
+            "Clean Swiggy",
+            "upi-swiggy",
+            vec![RuleAction::SetPayee {
+                payee_id: swiggy.clone(),
+            }],
+        ),
+    )
+    .unwrap();
+    rules::create(
+        &conn,
+        &rule(
+            "Amazon",
+            "amazon pay",
+            vec![
+                RuleAction::SetCategory {
+                    category_id: shopping.clone(),
+                },
+                RuleAction::AddTags {
+                    tag_ids: vec![online.clone()],
+                },
+            ],
+        ),
+    )
+    .unwrap();
+
+    let options = ImportOptions::default();
+    let preview = ledger::preview(&conn, &acct, f.file, f.bytes, &options).unwrap();
+    let first = &preview.rows[0];
+    assert_eq!(first.rule_payee_id.as_deref(), Some(swiggy.as_str()));
+    assert_eq!(first.rule_names, ["Clean Swiggy"]);
+    let amazon: Vec<_> = preview
+        .rows
+        .iter()
+        .filter(|r| !r.rule_tag_ids.is_empty())
+        .collect();
+    assert_eq!(amazon.len(), 2);
+    assert_eq!(
+        amazon[0].rule_category_id.as_deref(),
+        Some(shopping.as_str())
+    );
+    assert!(
+        preview
+            .rows
+            .iter()
+            .filter(|r| r.rule_names.is_empty())
+            .count()
+            == 3
+    );
+
+    let result = ledger::commit(
+        &mut conn,
+        &acct,
+        f.file,
+        f.bytes,
+        &options,
+        &included(&preview),
+    )
+    .unwrap();
+    assert_eq!(result.imported, 6);
+    assert_eq!(result.rules_applied, 3);
+    assert_eq!(
+        totals(&conn, &result.batch_id),
+        (f.count, f.income, f.expense),
+        "amounts unchanged"
+    );
+    let rows = transactions::list_all(
+        &conn,
+        &TransactionFilter {
+            import_batch_id: Some(result.batch_id.clone()),
+            ..TransactionFilter::default()
+        },
+    )
+    .unwrap();
+    let swiggy_row = rows.iter().find(|t| t.amount.minor() == -45_600).unwrap();
+    assert_eq!(swiggy_row.payee_id.as_deref(), Some(swiggy.as_str()));
+    assert_eq!(
+        swiggy_row.category_id.as_deref(),
+        Some(food.as_str()),
+        "the payee's usual category"
+    );
+    let tagged: Vec<_> = rows
+        .iter()
+        .filter(|t| t.tag_ids == [online.clone()])
+        .collect();
+    assert_eq!(tagged.len(), 2);
+    assert!(
+        tagged
+            .iter()
+            .all(|t| t.category_id.as_deref() == Some(shopping.as_str()))
+    );
+    let raw_payee: i64 = conn
+        .query_row(
+            "SELECT count(*) FROM payees WHERE name LIKE 'UPI-SWIGGY%'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(raw_payee, 0, "the bank text did not become a payee");
+    assert!(transactions::violations(&conn).unwrap().is_empty());
+}
+
+#[test]
+fn every_fixture_keeps_exact_totals_with_rules_on() {
+    use crate::database::repo::{rules, tags};
+    use crate::models::{MatchMode, RuleAction, RuleCondition, RuleInput, TagInput, TextOp};
+
+    for f in fixtures() {
+        let mut conn = test_conn();
+        let acct = account(&conn, "Statement", f.currency, true);
+        let any = tags::create(
+            &conn,
+            &TagInput {
+                name: "seen".into(),
+                color: None,
+            },
+        )
+        .unwrap()
+        .id;
+        rules::create(
+            &conn,
+            &RuleInput {
+                name: "Everything".into(),
+                enabled: true,
+                match_mode: MatchMode::Any,
+                conditions: vec![
+                    RuleCondition::Payee {
+                        op: TextOp::Contains,
+                        value: "e".into(),
+                    },
+                    RuleCondition::Notes {
+                        op: TextOp::Contains,
+                        value: "e".into(),
+                    },
+                ],
+                actions: vec![RuleAction::AddTags { tag_ids: vec![any] }],
+            },
+        )
+        .unwrap();
+        let options = ImportOptions::default();
+        let preview = ledger::preview(&conn, &acct, f.file, f.bytes, &options).unwrap();
+        let result = ledger::commit(
+            &mut conn,
+            &acct,
+            f.file,
+            f.bytes,
+            &options,
+            &included(&preview),
+        )
+        .unwrap();
+        assert_eq!(
+            totals(&conn, &result.batch_id),
+            (f.count, f.income, f.expense),
+            "{}",
+            f.file
+        );
+        assert!(result.rules_applied > 0, "{}", f.file);
+        assert!(
+            transactions::violations(&conn).unwrap().is_empty(),
+            "{}",
+            f.file
+        );
+    }
+}

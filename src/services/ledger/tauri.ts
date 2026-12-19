@@ -69,4 +69,11 @@ export const tauriLedger: LedgerBackend = {
   scheduleCreate: (input) => invoke('schedule_create', { input }),
   scheduleUpdate: (id, input) => invoke('schedule_update', { id, input }),
   scheduleDelete: (id) => invoke('schedule_delete', { id }),
+
+  rulePreview: (ruleId, input, fromDate, mode) => invoke('rule_preview', { ruleId, input, fromDate, mode }),
+  ruleApply: (id, fromDate, mode) => invoke('rule_apply', { id, fromDate, mode }),
+  scheduleUpcoming: (today, days) => invoke('schedule_upcoming', { today, days }),
+  schedulePost: (id, date, edit) => invoke('schedule_post', { id, date, edit: edit ?? null }),
+  scheduleSkip: (id, date) => invoke('schedule_skip', { id, date }),
+  scheduleAutoPost: (today, confirmGap) => invoke('schedule_auto_post', { today, confirmGap: confirmGap ?? false }),
 }

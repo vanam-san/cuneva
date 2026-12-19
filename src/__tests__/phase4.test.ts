@@ -131,9 +131,20 @@ describe('Phase 4 packaging configuration', () => {
     expect(read('src-tauri/gen/android/app/src/main/AndroidManifest.xml')).toMatch(/windowSoftInputMode="adjustResize"/)
   })
 
-  it('grants the mobile-only capability nothing but leaving the app', () => {
+  // Phase 6 adds local schedule alerts: exactly these notification calls, never the plugin default.
+  it('grants the mobile-only capability leaving the app and local alerts only', () => {
     const mobile = JSON.parse(read('src-tauri/capabilities/mobile.json'))
     expect(mobile.platforms).toEqual(['android', 'iOS'])
-    expect(mobile.permissions).toEqual(['core:app:allow-exit'])
+    expect(mobile.permissions).toEqual([
+      'core:app:allow-exit',
+      'notification:allow-is-permission-granted',
+      'notification:allow-permission-state',
+      'notification:allow-request-permission',
+      'notification:allow-batch',
+      'notification:allow-cancel',
+      'notification:allow-create-channel',
+      'notification:allow-list-channels',
+      'notification:allow-register-listener',
+    ])
   })
 })

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-schedule-upcoming"
+description = "Enables the schedule_upcoming command without any pre-configured scope."
+commands.allow = ["schedule_upcoming"]
+
+[[permission]]
+identifier = "deny-schedule-upcoming"
+description = "Denies the schedule_upcoming command without any pre-configured scope."
+commands.deny = ["schedule_upcoming"]

@@ -1,7 +1,7 @@
 # Development phases — Cuneva
 
 Status: **approved 2026-12-15; Phases 0–1 accepted, Phase 2 complete (2026-12-16); Phase 3 accepted
-(2026-12-16); Phase 4 accepted (2026-12-17); Phase 5 complete (2026-12-17), awaiting acceptance.** Use with
+(2026-12-16); Phase 4 accepted (2026-12-17); Phase 5 complete (2026-12-17), awaiting acceptance; Phase 6 complete (2026-12-19), awaiting acceptance.** Use with
 [PROJECT_SHEET.md](PROJECT_SHEET.md) and `AGENTS.md`. Each phase ends at a gate with a completion
 report: what changed, the commands run and their real results, what is untested, and the risks.
 Work stops at every gate for the owner's go-ahead. Every phase refreshes `doc/` when it changes
@@ -289,6 +289,32 @@ works.
 **Gate:** Rule matching and schedule date math are unit-tested, including month-end, leap year
 and timezone edge cases.
 
+### Phase 6 result (2026-12-19)
+
+| Item | Result | Evidence |
+|---|---|---|
+| Migration | None | Rules and schedules use the Phase 2 tables. Weekend shift and amount direction are optional JSON fields. The last auto-post date is a settings key. |
+| Rules engine (D19) | Done | `services/rules.rs`. Steps: payee rules, then category and tag rules matched against the cleaned payee, then the payee's usual category. First rule wins a field; tags add up; fill-empty on entry, import and auto-post. Amount conditions with direction (money out / in); "between" is two conditions. |
+| Match preview and apply | Done | Live count while editing, months affected, hidden-rule ("shadowed") warning. Apply skips reconciled rows, transfers and splits, defaults to fill-empty, makes a safety backup first, and writes an audit row. |
+| Rules on import (D17) | Done | Preview shows the rule and its changes per row; a rule's payee replaces the bank text; the import result counts rule changes. All 8 fixtures keep exact totals with rules on. |
+| Schedule dates (D21) | Done | `services/recurrence.rs`: k-th step from the start (no drift), month-end clamp, last day, Feb 29, end date included, weekend shift, catch-up cap 366. The same JSON cases run in `cargo test` and Vitest. |
+| Upcoming, post, skip | Done | Post opens a filled-in sheet (amount, date, notes) and saves only on Post; posted rows are uncleared; a date is never posted twice. Dashboard Upcoming card; overdue banner. |
+| Auto-post | Done | After unlock, per schedule in its own transaction. Clock set back → nothing posted; more than 45 days → asks first. |
+| Alerts (D20) | Done, one limit | Bill due N days before, overdue the day after (not for auto-post), "not opened for 14 days" reminder. 09:00 local, inexact and allowed while idle (no exact-alarm permission); Android may deliver up to an hour later. Private on the lock screen, no names or amounts unless "Show details" (with a warning). Permission asked from Settings or after the first schedule, never at first run. Scheduled with the plugin's `batch` command so `cancelAll` removes stale alerts. **After a reboot the alerts are gone until Cuneva is opened**: the plugin's restore (2.8.1) saves `null` for each alert, so its boot receiver restores nothing. |
+| Today | Phone's date | The frontend sends its local date; Rust accepts it within ±1 day of UTC. Vitest covers Asia/Kolkata, Pacific/Kiritimati, Pacific/Pago_Pago and a Europe/Berlin DST change. |
+| Permissions | 8, Android only | `capabilities/mobile.json`: is-permission-granted, permission-state, request-permission, batch, cancel, create-channel, list-channels, register-listener. The plugin's library adds POST_NOTIFICATIONS, RECEIVE_BOOT_COMPLETED and WAKE_LOCK to the merged manifest. No manifest edits by Cuneva. |
+| Emulator run | **36/36 pass** | Android 17 x86_64 debug APK in the `android-emulator` container (7 GB cap), `test-results/phase6-emulator.ts`: rule fills a new transaction; preview 3 matched / 2 to change; apply with a safety backup; fresh install has not asked → Settings asks → Android's dialog → granted; 10 alarms set; bill-due alert delivered in its window, private, no name or amount; reboot → 0 alarms until Cuneva is opened → 3 alarms; overdue alert delivered in forced deep idle (Doze); auto-post after unlock; overdue banner; clock set back posts nothing; 60-day gap asks first; revoked permission → Settings offers to allow it; no WebView errors. 7 screenshots (local, `test-results/phase6-emulator/`, not committed). |
+| Found and fixed on the emulator | 2 | Allowing notifications set no alerts until the next schedule change or unlock (now at once). Alerts went through `sendNotification`, which registers nothing, so `cancelAll` could not remove alerts for a deleted schedule (now `batch`). |
+| New packages | 1 npm | `@tauri-apps/plugin-notification` 2.8.1 (the JS side of a plugin already in `Cargo.lock`). |
+| Checks in Docker | **All pass** | lint, typecheck, Vitest 13 files / 369 tests, build, `cargo fmt --check`, clippy `-D warnings`, `cargo test` 197 tests (3 ignored, as before) |
+
+**Not run in Phase 6:**
+- The emulator's time-zone switch did not take effect (it stayed in UTC), so UTC+14 and DST are
+  covered by Vitest and Rust tests only, not on a device.
+- No real phone (ARM64); OEM battery savers that delay or drop alarms are a Phase 8 check.
+- Restoring alerts after a reboot needs a boot receiver of Cuneva's own (native code and a
+  manifest entry); planned in Phase 8.
+
 ## Phase 7 — Budget, reports, dashboard, multi-currency
 **Work:**
 - Envelope budget month view: assigned, activity, available, "To budget", rollover, copy last month.
@@ -303,6 +329,7 @@ and timezone edge cases.
 - Reports (ECharts): spending by category, income vs. expense, cash flow, net worth, trends.
   PNG and CSV export.
 - Real dashboard.
+- Trim CI and the other pipelines (`.github/workflows`, `scripts`, Docker images) to what Cuneva needs: Android only, Bun only, the seven checks, the release gate and tagging. Drop desktop, Windows and Linux jobs and steps that duplicate each other. Planned and approved with the Phase 7 plan; nothing changes before that.
 
 **Gate:** Budget math matches hand-computed fixtures. Reports match SQL totals. Charts render on
 mobile. Currency tests cover the cases below.
@@ -321,6 +348,10 @@ mobile. Currency tests cover the cases below.
 - Android manifest edits: `allowBackup=false`; no `INTERNET` permission in release (spike (d));
   remove `ACCESS_LOCAL_NETWORK`.
 - Signing: Android keystore from a git-ignored file or environment variables.
+- Restore schedule alerts after a phone restart without opening the app: a small boot receiver of
+  Cuneva's own (Kotlin, registered in the manifest for `BOOT_COMPLETED`) that sets the saved alerts
+  again. The notification plugin's own restore (2.8.1) saves `null` for each alert and restores
+  nothing (found in Phase 6). Checked on the emulator with `adb reboot` and on the real phone.
 - The starter's GitHub Actions workflows stay in the repo, trimmed to checks and Android, but are
   not run until you create a repo and approve a push.
 

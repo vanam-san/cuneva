@@ -195,6 +195,7 @@ export interface TransferInput {
   notes?: string
   cleared?: ClearedState
   tagIds?: string[]
+  scheduleId?: string | null
 }
 
 export interface TransactionFilter {
@@ -276,11 +277,13 @@ export interface BudgetEntry {
 
 export type TextOp = 'is' | 'contains' | 'startsWith' | 'endsWith'
 export type AmountOp = 'eq' | 'lt' | 'lte' | 'gt' | 'gte'
+export type AmountDirection = 'expense' | 'income'
 
 export type RuleCondition =
   | { field: 'payee'; op: TextOp; value: string }
   | { field: 'notes'; op: TextOp; value: string }
-  | { field: 'amount'; op: AmountOp; value: Minor }
+  /** With a direction, `value` (zero or more) is compared with the size of the amount; without one, with the signed amount. */
+  | { field: 'amount'; op: AmountOp; value: Minor; direction?: AmountDirection }
   | { field: 'account'; accountId: string }
 
 export type RuleAction =
@@ -315,7 +318,11 @@ export interface Frequency {
   interval: number
   /** 1–31, or -1 for the last day; monthly and yearly schedules only. */
   monthDay?: number
+  /** Move a date on a weekend to the Friday before or the Monday after (not for daily schedules). */
+  weekend?: WeekendShift
 }
+
+export type WeekendShift = 'before' | 'after'
 
 export interface Schedule {
   id: string
@@ -348,6 +355,89 @@ export interface ScheduleInput {
   nextDate?: string | null
   autoPost?: boolean
   active?: boolean
+}
+
+/** Rules only fill empty fields (`fillEmpty`, the default) or replace what is there. */
+export type RuleMode = 'fillEmpty' | 'overwrite'
+
+/** One past transaction a rule would change. */
+export interface RuleChange {
+  transactionId: string
+  accountId: string
+  date: string
+  amount: Minor
+  payeeId: string | null
+  categoryId: string | null
+  newPayeeId: string | null
+  newCategoryId: string | null
+  addedTagIds: string[]
+}
+
+export interface RulePreview {
+  /** Past transactions the conditions match. */
+  matched: number
+  /** Of those, the ones the rule would change. */
+  changed: number
+  skippedReconciled: number
+  /** Transfers and split transactions, which rules leave alone. */
+  skippedOther: number
+  /** Matches where an earlier rule takes the same field first. Equal to `matched`: the rule never fires. */
+  shadowed: number
+  /** Budget months (`YYYY-MM`) the changes fall in. */
+  months: string[]
+  /** The first 100 changes, oldest first. */
+  changes: RuleChange[]
+}
+
+export interface RuleApplyResult {
+  changed: number
+  /** The safety backup made first, when anything changed. */
+  safetyBackup: string | null
+}
+
+/** One date of a schedule that is due, or will be. */
+export interface Occurrence {
+  scheduleId: string
+  name: string
+  accountId: string
+  transferAccountId: string | null
+  amount: Minor
+  payeeId: string | null
+  categoryId: string | null
+  /** The series date; post or skip by this date. */
+  date: string
+  /** The day it is due: `date`, or moved off a weekend. */
+  dueDate: string
+  overdue: boolean
+  autoPost: boolean
+}
+
+/** Changes made in the "Post now" sheet; missing fields come from the schedule. */
+export interface PostEdit {
+  date?: string
+  /** Signed like the schedule's amount. */
+  amount?: Minor
+  notes?: string
+}
+
+export interface Posted {
+  scheduleId: string
+  name: string
+  date: string
+  amount: Minor
+  transactionId: string
+}
+
+export interface AutoPostResult {
+  posted: Posted[]
+  failed: { scheduleId: string; name: string; error: string }[]
+  /** Today is before the last run: the clock was set back. Nothing was posted. */
+  clockBack: boolean
+  /** Set (nothing posted) after a long gap, until the user confirms: how many would post. */
+  needsConfirmation: number | null
+  daysSinceLastRun: number | null
+  /** More missed dates than one run posts; the rest post next time. */
+  capped: boolean
 }
 
 export interface AccountBalance {
@@ -434,4 +524,14 @@ export interface LedgerBackend {
   scheduleCreate(input: ScheduleInput): Promise<Schedule>
   scheduleUpdate(id: string, input: ScheduleInput): Promise<Schedule>
   scheduleDelete(id: string): Promise<void>
+
+  /** What a rule (as edited) would change in past transactions from `fromDate`. */
+  rulePreview(ruleId: string | null, input: RuleInput, fromDate: string | null, mode: RuleMode): Promise<RulePreview>
+  /** Apply a saved rule to past transactions; a safety backup is made first. */
+  ruleApply(id: string, fromDate: string | null, mode: RuleMode): Promise<RuleApplyResult>
+  /** Dates due from `today` (the phone's date) until `days` ahead, overdue ones included. */
+  scheduleUpcoming(today: string, days: number): Promise<Occurrence[]>
+  schedulePost(id: string, date: string, edit?: PostEdit): Promise<Transaction[]>
+  scheduleSkip(id: string, date: string): Promise<Schedule>
+  scheduleAutoPost(today: string, confirmGap?: boolean): Promise<AutoPostResult>
 }

@@ -1,14 +1,31 @@
-//! Planning commands: budget amounts, rules and schedules. They store and validate data;
-//! budget maths (Phase 7), rule matching and schedule posting (Phase 6) come later.
+//! Planning commands: budget amounts (the maths arrives in Phase 7), rules (matching, preview
+//! and apply to past transactions) and schedules (upcoming list, post, skip, auto-post).
+//!
+//! "Today" is always the phone's local date, sent by the frontend and checked against the
+//! clock ([`dates::check_today`]).
+
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use tauri::State;
 
 use crate::access::Vault;
+use crate::backup::store::{BackupStore, Kind};
+use crate::database::repo::rules::{RuleApplyResult, RulePreview};
+use crate::database::repo::schedules::{AutoPostResult, Occurrence, PostEdit};
 use crate::database::repo::{budget, rules, schedules};
-use crate::error::AppResult;
-use crate::models::{BudgetEntry, Rule, RuleInput, Schedule, ScheduleInput};
+use crate::error::{AppError, AppResult};
+use crate::models::{BudgetEntry, Rule, RuleInput, Schedule, ScheduleInput, Transaction};
+use crate::services::dates;
+use crate::services::rules::Mode;
 
 type Db<'a> = State<'a, Vault>;
+
+fn now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
 
 #[tauri::command(async)]
 pub fn budget_month(db: Db<'_>, month: String) -> AppResult<Vec<BudgetEntry>> {
@@ -63,4 +80,94 @@ pub fn schedule_update(db: Db<'_>, id: String, input: ScheduleInput) -> AppResul
 #[tauri::command(async)]
 pub fn schedule_delete(db: Db<'_>, id: String) -> AppResult<()> {
     schedules::delete(&*db.conn()?, &id)
+}
+
+/// What a rule (as it is in the editor) would change in past transactions from `from_date`.
+#[tauri::command(async)]
+pub fn rule_preview(
+    db: Db<'_>,
+    rule_id: Option<String>,
+    input: RuleInput,
+    from_date: Option<String>,
+    mode: Option<Mode>,
+) -> AppResult<RulePreview> {
+    rules::preview(
+        &*db.conn()?,
+        rule_id.as_deref(),
+        &input,
+        from_date.as_deref(),
+        mode.unwrap_or_default(),
+    )
+}
+
+/// Apply a saved rule to past transactions. A safety backup is made first when anything
+/// would change, so the change can be undone by restoring it.
+#[tauri::command(async)]
+pub fn rule_apply(
+    db: Db<'_>,
+    store: State<'_, BackupStore>,
+    id: String,
+    from_date: Option<String>,
+    mode: Option<Mode>,
+) -> AppResult<RuleApplyResult> {
+    let mode = mode.unwrap_or_default();
+    let mut conn = db.conn()?;
+    let rule = rules::get(&conn, &id)?;
+    let input = RuleInput {
+        name: rule.name,
+        enabled: true,
+        match_mode: rule.match_mode,
+        conditions: rule.conditions,
+        actions: rule.actions,
+    };
+    let preview = rules::preview(&conn, Some(&id), &input, from_date.as_deref(), mode)?;
+    if preview.changed == 0 {
+        return Ok(RuleApplyResult {
+            changed: 0,
+            safety_backup: None,
+        });
+    }
+    let backup = store.create(&conn, Kind::Safety, now_ms())?;
+    let changed = rules::apply(&mut conn, &id, from_date.as_deref(), mode)?;
+    Ok(RuleApplyResult {
+        changed,
+        safety_backup: Some(backup.id),
+    })
+}
+
+/// The dates due from today's until `days` ahead (overdue ones included).
+#[tauri::command(async)]
+pub fn schedule_upcoming(db: Db<'_>, today: String, days: u32) -> AppResult<Vec<Occurrence>> {
+    let today = dates::check_today(&today)?;
+    let until = today
+        .add_days(i64::from(days))
+        .ok_or_else(|| AppError::Invalid("look ahead fewer days".into()))?;
+    schedules::upcoming(&*db.conn()?, today, until)
+}
+
+/// Post a schedule's next date now, with the changes made in the sheet.
+#[tauri::command(async)]
+pub fn schedule_post(
+    db: Db<'_>,
+    id: String,
+    date: String,
+    edit: Option<PostEdit>,
+) -> AppResult<Vec<Transaction>> {
+    schedules::post(&mut *db.conn()?, &id, &date, &edit.unwrap_or_default())
+}
+
+#[tauri::command(async)]
+pub fn schedule_skip(db: Db<'_>, id: String, date: String) -> AppResult<Schedule> {
+    schedules::skip(&mut *db.conn()?, &id, &date)
+}
+
+/// Post what the auto-post schedules have due, once after each unlock.
+#[tauri::command(async)]
+pub fn schedule_auto_post(
+    db: Db<'_>,
+    today: String,
+    confirm_gap: Option<bool>,
+) -> AppResult<AutoPostResult> {
+    let today = dates::check_today(&today)?;
+    schedules::auto_post(&mut *db.conn()?, today, confirm_gap.unwrap_or(false))
 }

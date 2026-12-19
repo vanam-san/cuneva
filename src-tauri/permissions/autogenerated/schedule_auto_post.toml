@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-schedule-auto-post"
+description = "Enables the schedule_auto_post command without any pre-configured scope."
+commands.allow = ["schedule_auto_post"]
+
+[[permission]]
+identifier = "deny-schedule-auto-post"
+description = "Denies the schedule_auto_post command without any pre-configured scope."
+commands.deny = ["schedule_auto_post"]

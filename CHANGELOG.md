@@ -40,6 +40,17 @@ that project's history is in its own changelog.
   number and date formats. You see every row before importing, already imported rows are
   skipped, and an import can be undone.
 - Export your transactions to CSV, Excel (XLSX) or JSON.
+- Rules: fill in the payee, category and tags of new and imported transactions, such as
+  "payee contains swiggy → Food". Rules never replace what you chose, can be reordered, show how
+  many past transactions they match, and can be applied to past transactions after a safety backup.
+- Schedules for bills, income and transfers that repeat: monthly on the 31st or the last day,
+  weekly, yearly and more, with an optional move off weekends and an end after a number of payments.
+- An upcoming list on the Dashboard and the Schedules page: post an item after checking its amount
+  and date, or skip it. Overdue items show a banner.
+- Auto-post: chosen schedules are added when you open the app on or after their date. Nothing is
+  posted if the phone's clock was set back, and after a long time away the app asks first.
+- Alerts on the phone before a bill is due and when one is overdue. They show no names or amounts
+  unless you choose that in Settings → Notifications.
 
 ### Removed
 
