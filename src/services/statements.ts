@@ -105,6 +105,11 @@ export interface PreviewRow {
   matchDate: string | null
   currency: string | null
   include: boolean
+  /** What the rules set on this line: a payee, a category, tags, and which rules. */
+  rulePayeeId: string | null
+  ruleCategoryId: string | null
+  ruleTagIds: string[]
+  ruleNames: string[]
 }
 
 export interface Skipped {
@@ -136,6 +141,8 @@ export interface ImportResult {
   batchId: string
   imported: number
   payeesCreated: number
+  /** Imported lines a rule changed. */
+  rulesApplied: number
 }
 
 export interface UndoResult {

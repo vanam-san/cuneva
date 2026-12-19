@@ -84,6 +84,12 @@ const COMMANDS: &[&str] = &[
     "schedule_create",
     "schedule_update",
     "schedule_delete",
+    "rule_preview",
+    "rule_apply",
+    "schedule_upcoming",
+    "schedule_post",
+    "schedule_skip",
+    "schedule_auto_post",
     "tray_available",
     "tray_menu_action",
 ];

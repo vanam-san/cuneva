@@ -336,6 +336,7 @@ mod tests {
                     unit: FrequencyUnit::Month,
                     interval: 1,
                     month_day: Some(1),
+                    weekend: None,
                 },
                 start_date: "2026-01-01".into(),
                 end_date: None,

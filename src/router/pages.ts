@@ -18,6 +18,7 @@ const SectionPage: Loader = () => import('@/pages/SectionPage.vue')
  * SectionPage, which labels them with their delivery phase.
  */
 export const SECTION_PAGES: Record<string, SectionPages> = {
+  dashboard: { index: () => import('@/pages/dashboard/DashboardPage.vue') },
   transactions: { index: () => import('@/pages/transactions/TransactionsPage.vue') },
   accounts: {
     index: () => import('@/pages/accounts/AccountsPage.vue'),
@@ -25,6 +26,8 @@ export const SECTION_PAGES: Record<string, SectionPages> = {
   },
   categories: { index: () => import('@/pages/categories/CategoriesPage.vue') },
   payees: { index: () => import('@/pages/payees/PayeesPage.vue') },
+  schedules: { index: () => import('@/pages/schedules/SchedulesPage.vue') },
+  rules: { index: () => import('@/pages/rules/RulesPage.vue') },
   import: { index: () => import('@/pages/import/ImportPage.vue') },
   backup: { index: () => import('@/pages/backup/BackupPage.vue') },
   settings: { index: () => import('@/pages/settings/SettingsPage.vue') },

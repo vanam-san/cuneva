@@ -1,8 +1,18 @@
 {
   "$schema": "../gen/schemas/mobile-schema.json",
   "identifier": "mobile",
-  "description": "Android/iOS only: lets the back-button handler leave the app at the start of the history.",
+  "description": "Android/iOS only: lets the back-button handler leave the app at the start of the history, and shows local schedule alerts (no push, no network).",
   "windows": ["main"],
   "platforms": ["android", "iOS"],
-  "permissions": ["core:app:allow-exit"]
+  "permissions": [
+    "core:app:allow-exit",
+    "notification:allow-is-permission-granted",
+    "notification:allow-permission-state",
+    "notification:allow-request-permission",
+    "notification:allow-batch",
+    "notification:allow-cancel",
+    "notification:allow-create-channel",
+    "notification:allow-list-channels",
+    "notification:allow-register-listener"
+  ]
 }

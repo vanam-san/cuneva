@@ -13,11 +13,13 @@ use super::{
     DateOrder, DecimalSep, Encoding, Format, ImportOptions, Line, Normalized, Parsed, Skipped,
     normalize, parse,
 };
+use crate::database::repo::rules::Engine;
 use crate::database::repo::{in_tx, meta, payees, transactions};
 use crate::error::{AppError, AppResult};
 use crate::ids::{check_id, new_id};
 use crate::models::PayeeInput;
 use crate::money::Money;
+use crate::services::rules::{Current, Mode, Outcome, Subject};
 
 /// Days either side of a line's date in which a row with the same amount is a possible
 /// duplicate (D15).
@@ -52,6 +54,11 @@ pub struct PreviewRow {
     pub currency: Option<String>,
     /// Imported unless the user changes it.
     pub include: bool,
+    /// What the rules set on this line (D17): a payee, a category, tags, and which rules.
+    pub rule_payee_id: Option<String>,
+    pub rule_category_id: Option<String>,
+    pub rule_tag_ids: Vec<String>,
+    pub rule_names: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -83,6 +90,8 @@ pub struct ImportResult {
     pub batch_id: String,
     pub imported: usize,
     pub payees_created: usize,
+    /// Imported lines a rule changed.
+    pub rules_applied: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -302,6 +311,24 @@ fn analyze(
 
 // ------------------------------------------------------------------------------ preview
 
+/// The rules on one imported line: matched against the bank's payee text and notes.
+fn run_rules(engine: &Engine, account_id: &str, line: &Line) -> Outcome {
+    if engine.is_empty() {
+        return Outcome::default();
+    }
+    engine.run(
+        &Subject {
+            payee_texts: line.payee.clone().into_iter().collect(),
+            notes: line.notes.clone(),
+            amount: line.amount.minor(),
+            account_id: account_id.to_string(),
+        },
+        &Current::default(),
+        Mode::FillEmpty,
+        true,
+    )
+}
+
 pub fn preview(
     conn: &Connection,
     account_id: &str,
@@ -310,23 +337,35 @@ pub fn preview(
     options: &ImportOptions,
 ) -> AppResult<ImportPreview> {
     let a = analyze(conn, account_id, file_name, bytes, options)?;
+    let engine = Engine::load(conn)?;
     let rows: Vec<PreviewRow> = a
         .normalized
         .lines
         .iter()
         .zip(&a.statuses)
         .enumerate()
-        .map(|(index, (line, (status, match_date)))| PreviewRow {
-            index,
-            line: line.line,
-            date: line.date.clone(),
-            amount: line.amount,
-            payee: line.payee.clone(),
-            notes: line.notes.clone(),
-            status: *status,
-            match_date: match_date.clone(),
-            currency: line.other_currency.clone(),
-            include: *status == RowStatus::New && !a.mismatch,
+        .map(|(index, (line, (status, match_date)))| {
+            let out = run_rules(&engine, account_id, line);
+            PreviewRow {
+                index,
+                line: line.line,
+                date: line.date.clone(),
+                amount: line.amount,
+                payee: line.payee.clone(),
+                notes: line.notes.clone(),
+                status: *status,
+                match_date: match_date.clone(),
+                currency: line.other_currency.clone(),
+                include: *status == RowStatus::New && !a.mismatch,
+                rule_names: out
+                    .rule_ids
+                    .iter()
+                    .filter_map(|id| engine.rule_name(id).map(str::to_string))
+                    .collect(),
+                rule_payee_id: out.payee_id,
+                rule_category_id: out.category_id,
+                rule_tag_ids: out.tag_ids,
+            }
         })
         .collect();
     let count = |s: RowStatus| rows.iter().filter(|r| r.status == s).count();
@@ -427,10 +466,27 @@ pub fn commit(
                                        cleared, import_batch_id, import_ref)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
         )?;
+        let engine = Engine::load(tx)?;
+        let mut usual: HashMap<String, Option<String>> = HashMap::new();
+        let mut add_tag = tx.prepare_cached(
+            "INSERT OR IGNORE INTO transaction_tags (transaction_id, tag_id) VALUES (?1, ?2)",
+        )?;
+        let mut ruled = 0usize;
         for (line, import_ref) in &chosen {
-            let (payee_id, category_id) = match &line.payee {
-                None => (None, None),
-                Some(name) => {
+            let out = run_rules(&engine, account_id, line);
+            if !out.rule_ids.is_empty() {
+                ruled += 1;
+            }
+            let (payee_id, category_id) = match (&out.payee_id, &line.payee) {
+                // A rule named the payee: the bank's text does not become a payee.
+                (Some(id), _) => {
+                    if !usual.contains_key(id) {
+                        usual.insert(id.clone(), payees::usual_category(tx, id)?);
+                    }
+                    (Some(id.clone()), usual[id].clone())
+                }
+                (None, None) => (None, None),
+                (None, Some(name)) => {
                     let key = name.to_lowercase();
                     if !payee_ids.contains_key(&key) {
                         let id = match find_payee
@@ -457,8 +513,11 @@ pub fn commit(
                     (Some(id.clone()), category.clone())
                 }
             };
+            // A rule's category comes before the payee's usual one.
+            let category_id = out.category_id.clone().or(category_id);
+            let id = new_id();
             insert.execute(params![
-                new_id(),
+                id,
                 account_id,
                 line.date,
                 line.amount,
@@ -469,6 +528,9 @@ pub fn commit(
                 batch_id,
                 import_ref,
             ])?;
+            for tag_id in &out.tag_ids {
+                add_tag.execute(params![id, tag_id])?;
+            }
         }
         if let Some(mapping) = &mapping {
             save_mapping(tx, account_id, mapping)?;
@@ -491,6 +553,7 @@ pub fn commit(
             batch_id,
             imported: chosen.len(),
             payees_created: created,
+            rules_applied: ruled,
         })
     })
 }

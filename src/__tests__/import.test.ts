@@ -49,9 +49,9 @@ const PREVIEW: ImportPreview = {
   currencyDecimals: 2,
   currencyMismatch: false,
   rows: [
-    { index: 0, line: 2, date: '2026-04-01', amount: -45600, payee: null, notes: 'SWIGGY', status: 'new', matchDate: null, currency: null, include: true },
-    { index: 1, line: 3, date: '2026-04-02', amount: 12500000, payee: null, notes: 'SALARY', status: 'duplicate', matchDate: null, currency: null, include: false },
-    { index: 2, line: 4, date: '2026-04-03', amount: -500000, payee: null, notes: 'ATM', status: 'possible', matchDate: '2026-04-02', currency: null, include: false },
+    { index: 0, line: 2, date: '2026-04-01', amount: -45600, payee: null, notes: 'SWIGGY', status: 'new', matchDate: null, currency: null, include: true, rulePayeeId: null, ruleCategoryId: null, ruleTagIds: [], ruleNames: [] },
+    { index: 1, line: 3, date: '2026-04-02', amount: 12500000, payee: null, notes: 'SALARY', status: 'duplicate', matchDate: null, currency: null, include: false, rulePayeeId: null, ruleCategoryId: null, ruleTagIds: [], ruleNames: [] },
+    { index: 2, line: 4, date: '2026-04-03', amount: -500000, payee: null, notes: 'ATM', status: 'possible', matchDate: '2026-04-02', currency: null, include: false, rulePayeeId: null, ruleCategoryId: null, ruleTagIds: [], ruleNames: [] },
   ],
   skipped: [{ line: 9, reason: 'no amount' }],
   warnings: [],
@@ -88,7 +88,7 @@ function backend() {
       case 'import_commit': {
         const include = args.include as number[]
         batches.push({ id: 'batch-1', accountId: ACCOUNT.id, source: 'csv', fileName: 'april.csv', rowCount: include.length, createdAt: '2026-12-17T08:00:00Z', undoneAt: null, remaining: include.length })
-        return { batchId: 'batch-1', imported: include.length, payeesCreated: 0 }
+        return { batchId: 'batch-1', imported: include.length, payeesCreated: 0, rulesApplied: 0 }
       }
       case 'import_undo':
         undoTries++

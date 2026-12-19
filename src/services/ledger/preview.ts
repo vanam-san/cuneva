@@ -1,4 +1,6 @@
 import { convertMinor, formatMinor, isMinor, normalizeRate } from '@/lib/money'
+import { Recurrence } from '@/lib/recurrence'
+import { isEmptyOutcome, ruleMatches, runRules, type Subject } from '@/lib/rules'
 import type {
   Account,
   AccountBalance,
@@ -13,9 +15,13 @@ import type {
   ExchangeRate,
   LedgerBackend,
   MetaInfo,
+  Occurrence,
   Payee,
+  Posted,
   Rule,
+  RuleChange,
   RuleInput,
+  RuleMode,
   Schedule,
   ScheduleInput,
   Split,
@@ -51,6 +57,8 @@ interface Store {
   budget: BudgetEntry[]
   rules: Rule[]
   schedules: Schedule[]
+  /** The last day auto-post ran (to notice a clock set back). */
+  lastAutoPost?: string
 }
 
 const CURRENCIES: [string, string, string, number][] = [
@@ -244,7 +252,7 @@ function buildTransfer(store: Store, input: TransferInput, ids: [string, string]
     cleared: input.cleared ?? 'uncleared',
     transferId,
     transferAccountId: other,
-    scheduleId: null,
+    scheduleId: input.scheduleId ?? null,
     importBatchId: null,
     foreign: f,
     tagIds: [...new Set(input.tagIds ?? [])].sort(),
@@ -287,6 +295,10 @@ function toSchedule(input: ScheduleInput, id: string): Schedule {
   checkDate(input.startDate, 'start date')
   if (input.endDate) checkDate(input.endDate, 'end date')
   if (input.frequency.interval < 1 || input.frequency.interval > 999) fail('repeat every 1–999 periods')
+  if (!input.amount) fail('enter an amount')
+  if (input.transferAccountId && input.amount > 0) fail('a scheduled transfer moves money out of its account; enter it as money out')
+  if (input.frequency.weekend && input.frequency.unit === 'day') fail('a daily schedule cannot move off weekends')
+  if (!new Recurrence(input.frequency, input.startDate, input.endDate ?? null).firstOnOrAfter(input.startDate)) fail('this schedule has no dates between its start and end')
   return {
     id,
     name: input.name.trim(),
@@ -299,10 +311,96 @@ function toSchedule(input: ScheduleInput, id: string): Schedule {
     frequency: input.frequency,
     startDate: input.startDate,
     endDate: input.endDate ?? null,
-    nextDate: input.nextDate ?? input.startDate,
+    nextDate: new Recurrence(input.frequency, input.startDate, input.endDate ?? null).firstOnOrAfter(input.nextDate ?? input.startDate),
     autoPost: input.autoPost ?? false,
     active: input.active ?? true,
   }
+}
+
+function sortedRules(s: Store): Rule[] {
+  return [...s.rules].sort((a, b) => a.position - b.position)
+}
+
+function payeeName(s: Store): (id: string) => string | undefined {
+  return (id) => s.payees.find((p) => p.id === id)?.name
+}
+
+/** Rules on a transaction created by hand or by a schedule: fill empty fields, add tags. */
+function fillFromRules(s: Store, input: TransactionInput): TransactionInput {
+  const rules = sortedRules(s).filter((r) => r.enabled)
+  if (!rules.length) return input
+  const name = payeeName(s)
+  const subject: Subject = {
+    payeeTexts: input.payeeId && name(input.payeeId) ? [name(input.payeeId)!] : [],
+    notes: input.notes ?? '',
+    amount: input.amount,
+    accountId: input.accountId,
+  }
+  const canCategorize = !input.splits?.length
+  const out = runRules(rules, subject, { payeeId: input.payeeId ?? null, categoryId: input.categoryId ?? null, tagIds: input.tagIds ?? [] }, 'fillEmpty', canCategorize, name)
+  const payeeId = out.payeeId ?? input.payeeId ?? null
+  let categoryId = out.categoryId ?? input.categoryId ?? null
+  if (!categoryId && canCategorize && out.payeeId) categoryId = s.payees.find((p) => p.id === out.payeeId)?.defaultCategoryId ?? null
+  return { ...input, payeeId, categoryId, tagIds: [...(input.tagIds ?? []), ...out.tagIds] }
+}
+
+/** Past rows a rule would change (the preview copy of `rules::preview`). */
+function ruleChanges(s: Store, rule: Rule, fromDate: string | null, mode: RuleMode, earlier: Rule[], limit = 100) {
+  const name = payeeName(s)
+  const sets = (field: 'setPayee' | 'setCategory') => rule.actions.some((a) => a.action === field)
+  const result = { matched: 0, changed: 0, skippedReconciled: 0, skippedOther: 0, shadowed: 0, months: [] as string[], changes: [] as RuleChange[] }
+  const months = new Set<string>()
+  const rows = s.transactions.filter((t) => !fromDate || t.date >= fromDate).sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
+  for (const t of rows) {
+    const subject: Subject = { payeeTexts: t.payeeId && name(t.payeeId) ? [name(t.payeeId)!] : [], notes: t.notes, amount: t.amount, accountId: t.accountId }
+    if (!ruleMatches(rule, subject)) continue
+    result.matched++
+    const first = runRules(earlier, subject, { payeeId: null, categoryId: null, tagIds: [] }, 'fillEmpty', true, name)
+    if ((sets('setPayee') && first.payeeId) || (sets('setCategory') && first.categoryId)) result.shadowed++
+    if (t.cleared === 'reconciled') {
+      result.skippedReconciled++
+      continue
+    }
+    if (t.transferId || t.splits.length) {
+      result.skippedOther++
+      continue
+    }
+    const out = runRules([{ ...rule, enabled: true }], subject, { payeeId: t.payeeId, categoryId: t.categoryId, tagIds: t.tagIds }, mode, true, name)
+    if (isEmptyOutcome(out)) continue
+    result.changed++
+    months.add(t.date.slice(0, 7))
+    if (result.changes.length < limit)
+      result.changes.push({ transactionId: t.id, accountId: t.accountId, date: t.date, amount: t.amount, payeeId: t.payeeId, categoryId: t.categoryId, newPayeeId: out.payeeId, newCategoryId: out.categoryId, addedTagIds: out.tagIds })
+  }
+  result.months = [...months].sort()
+  return result
+}
+
+/** Write one scheduled date (plain or transfer); returns the new rows. */
+function postOne(s: Store, schedule: Schedule, date: string, amount = schedule.amount, notes = schedule.notes): Transaction[] {
+  if (!amount) fail('enter an amount')
+  if (schedule.transferAccountId) {
+    if (amount > 0) fail('a scheduled transfer moves money out of its account')
+    const pair = buildTransfer(
+      s,
+      { fromAccountId: schedule.accountId, toAccountId: schedule.transferAccountId, date, amount: -amount, payeeId: schedule.payeeId, categoryId: schedule.categoryId, notes, scheduleId: schedule.id },
+      [newId(), newId()],
+      newId(),
+    )
+    s.transactions.push(...pair)
+    return pair
+  }
+  const input = fillFromRules(s, { accountId: schedule.accountId, date, amount, payeeId: schedule.payeeId, categoryId: schedule.categoryId, notes, scheduleId: schedule.id })
+  const t = buildTransaction(s, input, newId())
+  s.transactions.push(t)
+  return [t]
+}
+
+function takeNext(s: Store, id: string, date: string): [Schedule, Recurrence] {
+  const schedule = find(s.schedules, id, 'schedule')
+  if (!schedule.active) fail('this schedule is paused; turn it on first')
+  if (schedule.nextDate !== date) fail(`${date} of “${schedule.name}” was already posted or skipped`)
+  return [schedule, new Recurrence(schedule.frequency, schedule.startDate, schedule.endDate)]
 }
 
 /** Newest first by (date, id), comparing code units like SQLite, so keyset paging lines up. */
@@ -556,7 +654,7 @@ export const previewLedger: LedgerBackend = {
   transactionGet: (id) => read((s) => find(s.transactions, id, 'transaction')),
   transactionCreate: (input) =>
     mutate((s) => {
-      const t = buildTransaction(s, input, newId())
+      const t = buildTransaction(s, fillFromRules(s, input), newId())
       s.transactions.push(t)
       return t
     }),
@@ -748,6 +846,86 @@ export const previewLedger: LedgerBackend = {
     mutate((s) => {
       find(s.schedules, id, 'schedule')
       s.schedules = s.schedules.filter((x) => x.id !== id)
+    }),
+
+  rulePreview: (ruleId, input, fromDate, mode) =>
+    read((s) => {
+      checkRule(s, input)
+      const position = ruleId ? find(s.rules, ruleId, 'rule').position : Number.MAX_SAFE_INTEGER
+      const rule: Rule = { id: ruleId ?? 'preview', name: input.name, position, enabled: true, matchMode: input.matchMode ?? 'all', conditions: input.conditions, actions: input.actions }
+      const earlier = sortedRules(s).filter((r) => r.enabled && r.position < position && r.id !== ruleId)
+      return ruleChanges(s, rule, fromDate, mode, earlier)
+    }),
+  ruleApply: (id, fromDate, mode) =>
+    mutate((s) => {
+      const rule = find(s.rules, id, 'rule')
+      const { changes, changed } = ruleChanges(s, rule, fromDate, mode, [], Infinity)
+      for (const c of changes) {
+        const t = find(s.transactions, c.transactionId, 'transaction')
+        if (c.newPayeeId) t.payeeId = c.newPayeeId
+        if (c.newCategoryId) t.categoryId = c.newCategoryId
+        t.tagIds = [...new Set([...t.tagIds, ...c.addedTagIds])].sort()
+      }
+      return { changed, safetyBackup: null }
+    }),
+  scheduleUpcoming: (today, days) =>
+    read((s) => {
+      checkDate(today, 'today')
+      const until = new Date(Date.parse(`${today}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
+      const out: Occurrence[] = []
+      for (const x of s.schedules) {
+        if (!x.active || !x.nextDate) continue
+        for (const d of new Recurrence(x.frequency, x.startDate, x.endDate).datesUntil(x.nextDate, until, 100))
+          out.push({ scheduleId: x.id, name: x.name, accountId: x.accountId, transferAccountId: x.transferAccountId, amount: x.amount, payeeId: x.payeeId, categoryId: x.categoryId, date: d.date, dueDate: d.dueDate, overdue: d.dueDate < today, autoPost: x.autoPost })
+      }
+      return out.sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.name.localeCompare(b.name))
+    }),
+  schedulePost: (id, date, edit) =>
+    mutate((s) => {
+      const [schedule, series] = takeNext(s, id, date)
+      if (edit?.date) checkDate(edit.date, 'date')
+      const rows = postOne(s, schedule, edit?.date ?? series.due(date), edit?.amount ?? schedule.amount, edit?.notes ?? schedule.notes)
+      schedule.nextDate = series.nextAfter(date)
+      return rows
+    }),
+  scheduleSkip: (id, date) =>
+    mutate((s) => {
+      const [schedule, series] = takeNext(s, id, date)
+      schedule.nextDate = series.nextAfter(date)
+      return schedule
+    }),
+  scheduleAutoPost: (today, confirmGap = false) =>
+    mutate((s) => {
+      checkDate(today, 'today')
+      const result = { posted: [] as Posted[], failed: [] as { scheduleId: string; name: string; error: string }[], clockBack: false, needsConfirmation: null as number | null, daysSinceLastRun: null as number | null, capped: false }
+      const due = () =>
+        s.schedules
+          .filter((x) => x.active && x.autoPost && x.nextDate)
+          .map((x) => ({ x, series: new Recurrence(x.frequency, x.startDate, x.endDate), dates: new Recurrence(x.frequency, x.startDate, x.endDate).datesUntil(x.nextDate!, today, 366) }))
+          .filter((d) => d.dates.length)
+      if (s.lastAutoPost) {
+        const gap = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${s.lastAutoPost}T00:00:00Z`)) / 86_400_000)
+        result.daysSinceLastRun = gap
+        if (gap < 0) return { ...result, clockBack: true }
+        const count = due().reduce((n, d) => n + d.dates.length, 0)
+        if (gap > 45 && !confirmGap && count) return { ...result, needsConfirmation: count }
+      }
+      for (const { x, series, dates } of due()) {
+        result.capped ||= dates.length >= 366
+        const before = s.transactions.length
+        try {
+          for (const d of dates) {
+            const [row] = postOne(s, x, d.dueDate)
+            result.posted.push({ scheduleId: x.id, name: x.name, date: d.dueDate, amount: x.amount, transactionId: row!.id })
+            x.nextDate = series.nextAfter(d.date)
+          }
+        } catch (e) {
+          s.transactions.length = before
+          result.failed.push({ scheduleId: x.id, name: x.name, error: e instanceof Error ? e.message : String(e) })
+        }
+      }
+      s.lastAutoPost = today
+      return result
     }),
 }
 

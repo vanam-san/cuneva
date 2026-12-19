@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-schedule-skip"
+description = "Enables the schedule_skip command without any pre-configured scope."
+commands.allow = ["schedule_skip"]
+
+[[permission]]
+identifier = "deny-schedule-skip"
+description = "Denies the schedule_skip command without any pre-configured scope."
+commands.deny = ["schedule_skip"]

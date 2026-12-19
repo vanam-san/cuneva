@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-rule-preview"
+description = "Enables the rule_preview command without any pre-configured scope."
+commands.allow = ["rule_preview"]
+
+[[permission]]
+identifier = "deny-rule-preview"
+description = "Denies the rule_preview command without any pre-configured scope."
+commands.deny = ["rule_preview"]

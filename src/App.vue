@@ -9,6 +9,7 @@ import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useAppLock } from '@/composables/useAppLock'
 import { useBackupDuties } from '@/composables/useBackupDuties'
+import { useScheduleDuties } from '@/composables/useScheduleDuties'
 import { useBackDismiss } from '@/composables/useBackDismiss'
 import { useAdaptiveLayout } from '@/composables/usePlatform'
 import { errorMessage } from '@/services/db'
@@ -25,6 +26,8 @@ useBackDismiss()
 useAppLock()
 // Daily automatic backup after unlocking, the export reminder, the message after a restore.
 useBackupDuties()
+// Auto-post after unlocking, and the local alerts for bills and overdue items.
+useScheduleDuties()
 
 // If a layout chunk cannot be loaded: retry once, then reload once per version
 // (stale files after an update), then show a fallback with a Reload button.

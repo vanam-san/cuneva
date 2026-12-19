@@ -678,20 +678,23 @@ fn insert_parts(conn: &Connection, parent_id: &str, input: &TransactionInput) ->
 
 /// Create a plain or split transaction.
 pub fn create(conn: &mut Connection, input: &TransactionInput) -> AppResult<Transaction> {
-    in_tx(conn, |tx| {
-        validate(tx, input)?;
-        let id = new_id();
-        if input.splits.is_empty() {
-            insert_row(tx, &values(&id, input, false))?;
-        } else {
-            in_group(tx, &id, || {
-                insert_row(tx, &values(&id, input, true))?;
-                insert_parts(tx, &id, input)
-            })?;
-        }
-        set_tags(tx, &id, &input.tag_ids)?;
-        get(tx, &id)
-    })
+    in_tx(conn, |tx| create_in(tx, input))
+}
+
+/// [`create`] inside a transaction the caller holds.
+pub(crate) fn create_in(tx: &Connection, input: &TransactionInput) -> AppResult<Transaction> {
+    validate(tx, input)?;
+    let id = new_id();
+    if input.splits.is_empty() {
+        insert_row(tx, &values(&id, input, false))?;
+    } else {
+        in_group(tx, &id, || {
+            insert_row(tx, &values(&id, input, true))?;
+            insert_parts(tx, &id, input)
+        })?;
+    }
+    set_tags(tx, &id, &input.tag_ids)?;
+    get(tx, &id)
 }
 
 /// Replace a plain or split transaction. A plain one may become a split and back; the parts
@@ -1084,7 +1087,7 @@ fn transfer_sides<'a>(
         transfer_id: Some(transfer_id),
         parent_id: None,
         is_parent: false,
-        schedule_id: None,
+        schedule_id: input.schedule_id.as_deref(),
         foreign: None,
     };
     let to = RowValues {
@@ -1103,25 +1106,32 @@ pub fn create_transfer(
     conn: &mut Connection,
     input: &TransferInput,
 ) -> AppResult<[Transaction; 2]> {
-    in_tx(conn, |tx| {
-        let plan = plan_transfer(tx, input)?;
-        let transfer_id = new_id();
-        let (from_id, to_id) = (new_id(), new_id());
-        in_group(tx, &transfer_id, || {
-            for side in transfer_sides(
-                input,
-                &plan,
-                (from_id.as_str(), to_id.as_str()),
-                &transfer_id,
-            ) {
-                insert_row(tx, &side)?;
-            }
-            Ok(())
-        })?;
-        set_tags(tx, &from_id, &input.tag_ids)?;
-        set_tags(tx, &to_id, &input.tag_ids)?;
-        Ok([get(tx, &from_id)?, get(tx, &to_id)?])
-    })
+    in_tx(conn, |tx| create_transfer_in(tx, input))
+}
+
+/// [`create_transfer`] inside a transaction the caller holds.
+pub(crate) fn create_transfer_in(
+    tx: &Connection,
+    input: &TransferInput,
+) -> AppResult<[Transaction; 2]> {
+    check_opt_id(input.schedule_id.as_deref(), "schedule")?;
+    let plan = plan_transfer(tx, input)?;
+    let transfer_id = new_id();
+    let (from_id, to_id) = (new_id(), new_id());
+    in_group(tx, &transfer_id, || {
+        for side in transfer_sides(
+            input,
+            &plan,
+            (from_id.as_str(), to_id.as_str()),
+            &transfer_id,
+        ) {
+            insert_row(tx, &side)?;
+        }
+        Ok(())
+    })?;
+    set_tags(tx, &from_id, &input.tag_ids)?;
+    set_tags(tx, &to_id, &input.tag_ids)?;
+    Ok([get(tx, &from_id)?, get(tx, &to_id)?])
 }
 
 /// Rewrite both sides of a transfer, keeping their ids. Returns `[from, to]`.
@@ -1222,6 +1232,7 @@ pub(crate) mod tests {
             notes: String::new(),
             cleared: ClearedState::Uncleared,
             tag_ids: Vec::new(),
+            schedule_id: None,
         }
     }
 

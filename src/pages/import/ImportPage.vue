@@ -44,6 +44,7 @@ import {
   type ImportOptions,
   type ImportPreview,
   type PickedStatement,
+  type PreviewRow,
   type StatementFormat,
 } from '@/services/statements'
 import { formatMoney, useLedgerStore } from '@/stores/ledger'
@@ -70,6 +71,16 @@ const problem = ref<string | null>(null)
 
 const currency = computed(() => preview.value?.accountCurrency ?? ledger.accountCurrency(accountId.value))
 const money = (minor: number) => formatMoney(minor, currency.value, preview.value?.currencyDecimals ?? ledger.decimals(currency.value))
+
+/** "Rules: Food delivery → Swiggy, Food" for a row the rules change. */
+function ruleChange(r: PreviewRow): string {
+  const set = [
+    r.rulePayeeId ? ledger.payeeById.get(r.rulePayeeId)?.name : null,
+    r.ruleCategoryId ? ledger.categoryById.get(r.ruleCategoryId)?.name : null,
+    ...r.ruleTagIds.map((t) => ledger.tagById.get(t)?.name),
+  ].filter(Boolean)
+  return `${r.ruleNames.length === 1 ? 'Rule' : 'Rules'} ${r.ruleNames.join(', ')} → ${set.join(', ')}`
+}
 
 async function choose() {
   problem.value = null
@@ -154,7 +165,10 @@ async function commit() {
     const result = await statementApi.commit(file.value, accountId.value, options.value, [...include.value].sort((a, b) => a - b))
     await ledger.changed()
     toast.success(`${result.imported} transaction${result.imported === 1 ? '' : 's'} imported`, {
-      description: result.payeesCreated ? `${result.payeesCreated} new payee${result.payeesCreated === 1 ? '' : 's'} added.` : undefined,
+      description: [
+        result.payeesCreated ? `${result.payeesCreated} new payee${result.payeesCreated === 1 ? '' : 's'} added.` : '',
+        result.rulesApplied ? `Rules filled in ${result.rulesApplied}.` : '',
+      ].filter(Boolean).join(' ') || undefined,
     })
     startOver()
     await loadHistory()
@@ -395,6 +409,9 @@ async function exportAll(format: ExportFormat) {
                 {{ r.date }}<template v-if="r.payee && r.notes"> · {{ r.notes }}</template>
                 <template v-if="r.matchDate"> · matches one on {{ r.matchDate }}</template>
                 <template v-if="r.currency"> · in {{ r.currency }}</template>
+              </p>
+              <p v-if="r.ruleNames.length" class="text-primary truncate text-xs">
+                {{ ruleChange(r) }}
               </p>
             </div>
             <Badge v-if="r.status !== 'new'" :variant="r.status === 'possible' ? 'secondary' : 'outline'">{{ STATUS_LABEL[r.status] }}</Badge>

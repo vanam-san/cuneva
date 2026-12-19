@@ -89,6 +89,12 @@
     "allow-schedule-create",
     "allow-schedule-update",
     "allow-schedule-delete",
+    "allow-rule-preview",
+    "allow-rule-apply",
+    "allow-schedule-upcoming",
+    "allow-schedule-post",
+    "allow-schedule-skip",
+    "allow-schedule-auto-post",
     "allow-tray-available",
 
     "os:allow-platform",

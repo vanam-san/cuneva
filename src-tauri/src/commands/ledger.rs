@@ -7,7 +7,7 @@ use tauri::State;
 
 use crate::access::Vault;
 use crate::database::repo::{
-    accounts, balances, categories, currencies, meta, payees, tags, transactions,
+    accounts, balances, categories, currencies, meta, payees, rules, tags, transactions,
 };
 use crate::error::AppResult;
 use crate::models::{
@@ -190,9 +190,12 @@ pub fn transaction_get(db: Db<'_>, id: String) -> AppResult<Transaction> {
     transactions::get(&*db.conn()?, &id)
 }
 
+/// Create a transaction. Rules fill an empty payee or category and add tags first.
 #[tauri::command(async)]
-pub fn transaction_create(db: Db<'_>, input: TransactionInput) -> AppResult<Transaction> {
-    transactions::create(&mut *db.conn()?, &input)
+pub fn transaction_create(db: Db<'_>, mut input: TransactionInput) -> AppResult<Transaction> {
+    let mut conn = db.conn()?;
+    rules::fill_input(&conn, &mut input)?;
+    transactions::create(&mut conn, &input)
 }
 
 #[tauri::command(async)]

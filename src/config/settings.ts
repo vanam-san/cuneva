@@ -19,6 +19,19 @@ export const START_PAGES = [
 
 export type MotionPreference = 'system' | 'reduce' | 'full'
 
+/** Local alerts for schedules (Phase 6). Budget alerts follow in Phase 7. */
+export interface AlertSettings {
+  /** A bill due in `billDueDays` days. */
+  billDue: boolean
+  billDueDays: number
+  /** A scheduled item not posted by its due date. */
+  overdue: boolean
+  /** Show names and amounts in alerts. Off by default: alerts can show on the lock screen. */
+  showDetails: boolean
+}
+
+export const BILL_DUE_DAYS = [0, 1, 2, 3, 5, 7, 14] as const
+
 export interface AppSettings {
   locale: LocaleId
   weekStartsOn: 0 | 1
@@ -26,6 +39,7 @@ export interface AppSettings {
   startPage: string
   motion: MotionPreference
   confirmDeletes: boolean
+  alerts: AlertSettings
 }
 
 export const SETTINGS_STORAGE_KEY = 'cuneva:settings'
@@ -37,6 +51,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   startPage: '/',
   motion: 'system',
   confirmDeletes: true,
+  alerts: { billDue: true, billDueDays: 3, overdue: true, showDetails: false },
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
@@ -46,6 +61,7 @@ export function sanitizeSettings(raw: unknown): AppSettings {
   const v = isObject(raw) ? raw : {}
   const d = DEFAULT_SETTINGS
   const bool = (value: unknown, fallback: boolean) => (typeof value === 'boolean' ? value : fallback)
+  const a: Record<string, unknown> = isObject(v.alerts) ? v.alerts : {}
   return {
     locale: LOCALES.some((l) => l.id === v.locale) ? (v.locale as LocaleId) : d.locale,
     weekStartsOn: v.weekStartsOn === 0 || v.weekStartsOn === 1 ? v.weekStartsOn : d.weekStartsOn,
@@ -53,5 +69,11 @@ export function sanitizeSettings(raw: unknown): AppSettings {
     startPage: START_PAGES.some((p) => p.path === v.startPage) ? (v.startPage as string) : d.startPage,
     motion: v.motion === 'reduce' || v.motion === 'full' || v.motion === 'system' ? v.motion : d.motion,
     confirmDeletes: bool(v.confirmDeletes, d.confirmDeletes),
+    alerts: {
+      billDue: bool(a.billDue, d.alerts.billDue),
+      billDueDays: BILL_DUE_DAYS.includes(a.billDueDays as (typeof BILL_DUE_DAYS)[number]) ? (a.billDueDays as number) : d.alerts.billDueDays,
+      overdue: bool(a.overdue, d.alerts.overdue),
+      showDetails: bool(a.showDetails, d.alerts.showDetails),
+    },
   }
 }

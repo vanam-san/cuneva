@@ -1,7 +1,7 @@
 # Project sheet — Cuneva (local-only, Android)
 
 Status: **approved 2026-12-15; Phases 0–1 accepted, Phase 2 complete. Scope changed to Android only on 2026-12-16
-(D10); Phase 3 accepted 2026-12-16; Phase 4 accepted 2026-12-17; Phase 5 complete 2026-12-17, awaiting acceptance.** Phases are in
+(D10); Phase 3 accepted 2026-12-16; Phase 4 accepted 2026-12-17; Phase 5 complete 2026-12-17, awaiting acceptance; Phase 6 complete 2026-12-19, awaiting acceptance.** Phases are in
 [DEVELOPMENT_PHASES.md](DEVELOPMENT_PHASES.md). Agent rules: `AGENTS.md` (inherited from the
 starter) plus the global baseline <https://github.com/vanam-san/agents.md/blob/main/AGENTS.md>.
 
@@ -251,6 +251,9 @@ Visual Studio. Every check and build runs through `scripts/docker.ps1`.
 | D16 | Speed targets | **Decided 2026-12-17 (Phase 5):** with 10,000 transactions, first rows under 500 ms, search under 300 ms, scrolling at 50 fps or better. Built for about half of each; checked on the emulator in Phase 5 and on a real phone in Phase 8. |
 | D17 | Rules on import | **Decided 2026-12-17:** rules run on import from Phase 6, when the rules engine arrives. |
 | D18 | European statements | **Decided 2026-12-17:** CAMT.053 (ISO 20022 XML) and MT940 (SWIFT) import are in Phase 5, with the international number, date, encoding and currency handling. |
+| D19 | Rule order | **Decided 2026-12-19 (Phase 6):** rules run in steps. Payee rules first; then category and tag rules, matched against the cleaned payee; then the payee's usual category fills a category still empty. Within a step the first rule that sets a field wins; tags add up. On manual entry, import and auto-post, rules only fill empty fields. Applying a rule to past transactions fills empty fields by default, skips reconciled rows, transfers and splits, and makes a safety backup first. |
+| D20 | Alert privacy | **Decided 2026-12-19 (Phase 6):** alerts are private on the lock screen and say only how many items are due, with no names or amounts. A "Show details" switch adds them after a warning. Local only: no push, no network. |
+| D21 | Weekend dates | **Decided 2026-12-19 (Phase 6):** per schedule, a date on a Saturday or Sunday stays, moves to the Friday before or moves to the Monday after. The series keeps its own dates; only the due date moves. |
 
 
 ## 10. Name check: "Cuneva" (checked 2026-12-15, web search only; not legal advice)
