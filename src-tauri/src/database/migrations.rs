@@ -30,6 +30,12 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: include_str!("../../migrations/0002_import.sql"),
         rebuilds_tables: true,
     },
+    Migration {
+        version: 3,
+        name: "fx_transfers",
+        sql: include_str!("../../migrations/0003_fx_transfers.sql"),
+        rebuilds_tables: false,
+    },
 ];
 
 pub fn latest_version() -> i64 {
@@ -111,7 +117,7 @@ mod tests {
     fn migrate_is_idempotent() {
         let mut conn = Connection::open_in_memory().unwrap();
         let first = migrate(&mut conn).unwrap();
-        assert_eq!(first, vec![1, 2]);
+        assert_eq!(first, vec![1, 2, 3]);
         assert_eq!(current_version(&conn).unwrap(), latest_version());
         let second = migrate(&mut conn).unwrap();
         assert!(second.is_empty());
@@ -148,7 +154,7 @@ mod tests {
         ))
         .unwrap();
 
-        assert_eq!(migrate(&mut conn).unwrap(), vec![2]);
+        assert_eq!(migrate(&mut conn).unwrap(), vec![2, 3]);
         let linked: i64 = conn
             .query_row(
                 "SELECT count(*) FROM transactions WHERE import_batch_id = ?1",

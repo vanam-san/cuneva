@@ -489,7 +489,7 @@ describe('workflows', () => {
   it('use Bun only, with the pinned version and a frozen lockfile', () => {
     expect(both).not.toMatch(/\b(npm|npx|pnpm|yarn)\b|setup-node/)
     expect(ci.match(/bun-version-file: \.bun-version/g)?.length).toBe(2)
-    expect(release.match(/bun-version-file: \.bun-version/g)?.length).toBe(3)
+    expect(release.match(/bun-version-file: \.bun-version/g)?.length).toBe(2)
     expect(android.match(/bun-version-file: \.bun-version/g)?.length).toBe(1)
     expect(both).not.toMatch(/bun install(?! --frozen-lockfile)/)
   })
@@ -513,10 +513,11 @@ describe('workflows', () => {
   })
 
   it('run every quality gate in CI', () => {
-    for (const cmd of ['bun run lint', 'bun run typecheck', 'bun run test', 'bun run build', 'cargo fmt', 'cargo clippy', '-D warnings', 'cargo test', 'tauri build']) {
+    for (const cmd of ['bun run lint', 'bun run typecheck', 'bun run test', 'bun run build', 'cargo fmt', 'cargo clippy', '-D warnings', 'cargo test']) {
       expect(ci).toContain(cmd)
     }
-    expect(ci).toMatch(/os: \[ubuntu-24\.04, windows-latest, macos-latest\]/)
+    // Android only (D10, Phase 7): one Linux runner, no desktop compile.
+    expect(ci).not.toMatch(/matrix:|windows-|macos-|tauri build/)
   })
 
   it('keep the Rust toolchain in step with the Docker image', () => {
@@ -540,23 +541,24 @@ describe('workflows', () => {
     expect(release).not.toMatch(/gh release (edit|upload|delete)|--clobber/)
   })
 
-  it('build every required platform and gate the names before releasing', () => {
-    for (const target of ['x86_64-pc-windows-msvc', 'aarch64-apple-darwin', 'x86_64-apple-darwin', 'x86_64-unknown-linux-gnu']) {
-      expect(release).toContain(target)
+  it('build the Android packages only and gate the names before releasing', () => {
+    for (const target of ['x86_64-pc-windows-msvc', 'apple-darwin', 'unknown-linux-gnu', 'nsis', 'appimage', '  desktop:']) {
+      expect(release).not.toContain(target)
     }
     expect(android).toContain('android build --ci --apk --aab --target aarch64')
     expect(android).toContain('--release --require "apk:arm64-v8a,aab:arm64-v8a"')
-    expect(release).toContain('nsis:x64,msi:x64,dmg:aarch64,dmg:x64,appimage:amd64,deb:amd64,rpm:x86_64,apk:arm64-v8a,aab:arm64-v8a')
+    expect(release).toContain('--release --require "apk:arm64-v8a,aab:arm64-v8a"')
     expect(release).toContain('sha256sum --check --strict SHA256SUMS.txt')
     expect(android).toContain("versionCode='$expected_code'")
-    expect(release).toMatch(/needs: \[validate, desktop, android\]/)
+    expect(release).toMatch(/needs: \[validate, android\]/)
   })
 
   it('take signing material only from secrets and grant write access only to the publish job', () => {
     expect(both).not.toMatch(/-----BEGIN|password:[ \t]*['"]?\w/i)
-    for (const secret of ['WINDOWS_CERTIFICATE', 'APPLE_CERTIFICATE', 'APPLE_ID', 'ANDROID_KEYSTORE_BASE64', 'ANDROID_KEY_PASSWORD']) {
+    for (const secret of ['ANDROID_KEYSTORE_BASE64', 'ANDROID_KEY_PASSWORD']) {
       expect(release).toContain(`secrets.${secret}`)
     }
+    expect(release).not.toMatch(/WINDOWS_CERTIFICATE|APPLE_/)
     expect(release.match(/contents: write/g)?.length).toBe(1)
     expect(ci + android).not.toContain('contents: write')
     for (const wf of [ci, release, android]) expect(wf).toMatch(/^permissions:\n {2}contents: read/m)
@@ -589,7 +591,7 @@ describe('release tag with the release PR', () => {
     expect(tagWf).not.toContain('secrets: inherit')
     const passed = [...tagWf.matchAll(/^ {6}(\w+): \$\{\{ secrets\.(\w+) \}\}$/gm)].map((m) => m[1])
     const declared = [...release.matchAll(/^ {6}(\w+):\n {8}required: false$/gm)].map((m) => m[1])
-    expect(passed.length).toBe(12)
+    expect(passed.length).toBe(4)
     expect(passed).toEqual(declared)
   })
 
@@ -636,7 +638,7 @@ describe('shared Android build', () => {
     expect(rel).toContain('needs: validate')
     expect(rel).toContain('debug: false')
     // The publish job needs this job by its ID and downloads release-*-* artifacts.
-    expect(release).toMatch(/needs: \[validate, desktop, android\]/)
+    expect(release).toMatch(/needs: \[validate, android\]/)
     expect(rel).toContain('artifact-name: release-android-arm64')
     expect(release).toContain('pattern: release-*-*')
     const names = ['ANDROID_KEYSTORE_BASE64', 'ANDROID_KEYSTORE_PASSWORD', 'ANDROID_KEY_ALIAS', 'ANDROID_KEY_PASSWORD']

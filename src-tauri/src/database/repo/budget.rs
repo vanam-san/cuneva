@@ -1,12 +1,49 @@
-//! Envelope budget amounts: what is assigned to each category in a month (base currency).
-//! The budget maths (activity, available, "To budget") arrives in Phase 7.
+//! Envelope budget: the amounts assigned to each category in a month (base currency) and the
+//! month view built from them and the ledger (Phase 7). The maths is in `services::budget`.
+
+use std::collections::BTreeMap;
 
 use rusqlite::{Connection, params};
+use serde::Serialize;
 
-use super::NOW;
+use super::{NOW, currencies, in_tx};
 use crate::error::AppResult;
 use crate::ids::{check_id, check_month};
 use crate::models::BudgetEntry;
+use crate::money::Money;
+use crate::services::budget::{self as maths, BudgetMonth, MonthInput};
+use crate::services::fx::{Missing, convert_or_count};
+
+/// Income received in the month shown, by category (`None`: starting balances of budget
+/// accounts opened that month).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct IncomeLine {
+    pub category_id: Option<String>,
+    pub amount: Money,
+}
+
+/// The budget screen for one month, every amount in the base currency.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BudgetView {
+    pub currency: String,
+    pub decimals: u8,
+    #[serde(flatten)]
+    pub budget: BudgetMonth,
+    pub income_lines: Vec<IncomeLine>,
+    /// Budget-account transactions this month with no category: they count nowhere.
+    pub uncategorized_count: u32,
+    pub uncategorized_amount: Money,
+    /// Amounts in another currency with no rate on or before their date (D23), left out.
+    pub missing_rates: u32,
+    pub missing_currencies: Vec<String>,
+}
+
+/// The last day of `YYYY-MM` as `YYYY-MM-31` works for text comparison of dates.
+fn month_end(month: &str) -> String {
+    format!("{month}-31")
+}
 
 pub fn month(conn: &Connection, month: &str) -> AppResult<Vec<BudgetEntry>> {
     check_month(month)?;
@@ -47,6 +84,186 @@ pub fn set(conn: &Connection, entry: &BudgetEntry) -> AppResult<BudgetEntry> {
     Ok(entry.clone())
 }
 
+/// The month view: assigned, activity and available per expense category, income, and
+/// "To budget", worked out from every earlier month. Only budget (on-budget) accounts count.
+pub fn view(conn: &Connection, month: &str) -> AppResult<BudgetView> {
+    check_month(month)?;
+    let book = currencies::rate_book(conn)?;
+    let end = month_end(month);
+    let mut missing = Missing::default();
+    let mut months: BTreeMap<String, MonthInput> = BTreeMap::new();
+    let mut income_lines: BTreeMap<Option<String>, Money> = BTreeMap::new();
+
+    let expense: Vec<String> = conn
+        .prepare(
+            "SELECT c.id FROM categories c JOIN category_groups g ON g.id = c.group_id
+              WHERE g.kind = 'expense' ORDER BY g.sort_order, c.sort_order, c.name",
+        )?
+        .query_map([], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+
+    // Amounts assigned and rollover settings, every month up to the one shown.
+    let mut stmt = conn.prepare(
+        "SELECT month, category_id, assigned, rollover FROM budget_months WHERE month <= ?1",
+    )?;
+    let rows = stmt.query_map([month], |r| {
+        Ok((
+            r.get::<_, String>(0)?,
+            r.get::<_, String>(1)?,
+            r.get::<_, Money>(2)?,
+            r.get::<_, bool>(3)?,
+        ))
+    })?;
+    for row in rows {
+        let (m, category, assigned, rollover) = row?;
+        let slot = months.entry(m).or_default();
+        slot.assigned.insert(category.clone(), assigned);
+        slot.rollover.insert(category, rollover);
+    }
+
+    // Categorised activity on budget accounts (split parts, not their parent; a transfer to
+    // or from an off-budget account carries its category). Grouped by day and currency so a
+    // foreign amount is converted at that day's rate.
+    let mut stmt = conn.prepare(
+        "SELECT t.date, t.category_id, g.kind, a.currency, sum(t.amount), count(*)
+           FROM transactions t
+           JOIN accounts a ON a.id = t.account_id
+           JOIN categories c ON c.id = t.category_id
+           JOIN category_groups g ON g.id = c.group_id
+          WHERE a.on_budget = 1 AND t.is_parent = 0 AND t.date <= ?1
+          GROUP BY t.date, t.category_id, a.currency",
+    )?;
+    let rows = stmt.query_map([&end], |r| {
+        Ok((
+            r.get::<_, String>(0)?,
+            r.get::<_, String>(1)?,
+            r.get::<_, String>(2)?,
+            r.get::<_, String>(3)?,
+            r.get::<_, i64>(4)?,
+            r.get::<_, u32>(5)?,
+        ))
+    })?;
+    for row in rows {
+        let (date, category, kind, currency, sum, n) = row?;
+        let Some(amount) =
+            convert_or_count(&book, &mut missing, Money::new(sum)?, &currency, &date, n)?
+        else {
+            continue;
+        };
+        let m = date[..7].to_string();
+        let slot = months.entry(m.clone()).or_default();
+        if kind == "income" {
+            slot.income = slot.income.checked_add(amount)?;
+            if m == month {
+                let line = income_lines.entry(Some(category)).or_default();
+                *line = line.checked_add(amount)?;
+            }
+        } else {
+            let a = slot.activity.entry(category).or_default();
+            *a = a.checked_add(amount)?;
+        }
+    }
+
+    // Starting balances of budget accounts are money to budget in the month they open.
+    let mut stmt = conn.prepare(
+        "SELECT opening_date, currency, opening_balance FROM accounts
+          WHERE on_budget = 1 AND opening_balance <> 0 AND opening_date <= ?1",
+    )?;
+    let rows = stmt.query_map([&end], |r| {
+        Ok((
+            r.get::<_, String>(0)?,
+            r.get::<_, String>(1)?,
+            r.get::<_, Money>(2)?,
+        ))
+    })?;
+    for row in rows {
+        let (date, currency, opening) = row?;
+        let Some(amount) = convert_or_count(&book, &mut missing, opening, &currency, &date, 1)?
+        else {
+            continue;
+        };
+        let m = date[..7].to_string();
+        let slot = months.entry(m.clone()).or_default();
+        slot.income = slot.income.checked_add(amount)?;
+        if m == month {
+            let line = income_lines.entry(None).or_default();
+            *line = line.checked_add(amount)?;
+        }
+    }
+
+    // This month's budget-account rows with no category: neither income nor spending. A
+    // transfer between two budget accounts has no category and is left out.
+    let mut uncategorized_count = 0_u32;
+    let mut uncategorized_amount = Money::ZERO;
+    let mut stmt = conn.prepare(
+        "SELECT t.date, a.currency, sum(t.amount), count(*)
+           FROM transactions t JOIN accounts a ON a.id = t.account_id
+          WHERE a.on_budget = 1 AND t.is_parent = 0 AND t.category_id IS NULL
+            AND t.date BETWEEN ?1 AND ?2
+            AND (t.transfer_id IS NULL OR EXISTS (
+                   SELECT 1 FROM transactions o JOIN accounts oa ON oa.id = o.account_id
+                    WHERE o.transfer_id = t.transfer_id AND o.id <> t.id AND oa.on_budget = 0))
+          GROUP BY t.date, a.currency",
+    )?;
+    let rows = stmt.query_map(params![format!("{month}-01"), end], |r| {
+        Ok((
+            r.get::<_, String>(0)?,
+            r.get::<_, String>(1)?,
+            r.get::<_, i64>(2)?,
+            r.get::<_, u32>(3)?,
+        ))
+    })?;
+    for row in rows {
+        let (date, currency, sum, n) = row?;
+        uncategorized_count += n;
+        if let Some(amount) =
+            convert_or_count(&book, &mut missing, Money::new(sum)?, &currency, &date, n)?
+        {
+            uncategorized_amount = uncategorized_amount.checked_add(amount)?;
+        }
+    }
+
+    let budget = maths::compute(&expense, &months, month)?;
+    Ok(BudgetView {
+        currency: book.base().to_string(),
+        decimals: book.base_decimals(),
+        budget,
+        income_lines: income_lines
+            .into_iter()
+            .map(|(category_id, amount)| IncomeLine {
+                category_id,
+                amount,
+            })
+            .collect(),
+        uncategorized_count,
+        uncategorized_amount,
+        missing_rates: missing.count,
+        missing_currencies: missing.currency_list(),
+    })
+}
+
+/// Copy last month's assigned amounts into `month` for every category that has nothing
+/// assigned there yet. Amounts already entered are kept. Returns how many were copied.
+pub fn copy_last_month(conn: &mut Connection, month: &str) -> AppResult<u32> {
+    check_month(month)?;
+    let previous = maths::previous_month(month)?;
+    in_tx(conn, |tx| {
+        let changed = tx.execute(
+            &format!(
+                "INSERT INTO budget_months (month, category_id, assigned, rollover)
+                 SELECT ?1, p.category_id, p.assigned, coalesce(cur.rollover, p.rollover)
+                   FROM budget_months p
+                   LEFT JOIN budget_months cur ON cur.month = ?1 AND cur.category_id = p.category_id
+                  WHERE p.month = ?2 AND p.assigned <> 0 AND coalesce(cur.assigned, 0) = 0
+                 ON CONFLICT (month, category_id)
+                 DO UPDATE SET assigned = excluded.assigned, updated_at = {NOW}"
+            ),
+            params![month, previous],
+        )?;
+        Ok(changed as u32)
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -55,6 +272,147 @@ mod tests {
     use crate::database::test_conn;
     use crate::error::AppError;
     use crate::ids::new_id;
+
+    fn assign(conn: &Connection, month: &str, category: &str, amount: i64) {
+        set(
+            conn,
+            &BudgetEntry {
+                month: month.into(),
+                category_id: category.into(),
+                assigned: m(amount),
+                rollover: true,
+            },
+        )
+        .unwrap();
+    }
+
+    /// The month view against a hand-computed ledger: two months, a split, a foreign account
+    /// with a rate, one without, an uncategorised row and a transfer between budget accounts.
+    #[test]
+    fn month_view_matches_hand_computed_ledger() {
+        use crate::database::repo::transactions::tests::{account, plain, transfer};
+        use crate::database::repo::{accounts, transactions};
+        use crate::models::{ExchangeRateInput, SplitInput};
+        use crate::money::Rate;
+
+        let mut conn = test_conn();
+        let salary = category(&conn, 0);
+        let rent = category(&conn, 4);
+        let groceries = category(&conn, 9);
+        let mut bank_input = accounts::tests::input("Bank", "INR", true);
+        bank_input.opening_balance = m(1_000_000);
+        let bank = accounts::create(&conn, &bank_input).unwrap().id;
+        let cash = account(&conn, "Cash", "INR", true);
+        let usd = account(&conn, "USD card", "USD", true);
+        let eur = account(&conn, "EUR cash", "EUR", true);
+        currencies::set_rate(
+            &mut conn,
+            &ExchangeRateInput {
+                from_currency: "USD".into(),
+                to_currency: None,
+                date: "2026-01-01".into(),
+                rate: Rate::parse("83.20").unwrap(),
+            },
+        )
+        .unwrap();
+        let with = |mut t: crate::models::TransactionInput, c: &str| {
+            t.category_id = Some(c.to_string());
+            t
+        };
+        for t in [
+            with(plain(&bank, "2026-01-01", 5_000_000), &salary),
+            with(plain(&bank, "2026-01-05", -650_000), &groceries),
+            with(plain(&usd, "2026-01-15", -1_000), &groceries), // $10 = ₹832.00
+            with(plain(&eur, "2026-01-20", -500), &groceries),   // no EUR rate
+            plain(&bank, "2026-01-12", -25_000),                 // no category
+            with(plain(&bank, "2026-02-03", -300_000), &groceries),
+        ] {
+            transactions::create(&mut conn, &t).unwrap();
+        }
+        let mut split = plain(&bank, "2026-01-10", -100_000);
+        split.splits = vec![
+            SplitInput {
+                amount: m(-60_000),
+                category_id: Some(groceries.clone()),
+                payee_id: None,
+                notes: String::new(),
+            },
+            SplitInput {
+                amount: m(-40_000),
+                category_id: Some(rent.clone()),
+                payee_id: None,
+                notes: String::new(),
+            },
+        ];
+        transactions::create(&mut conn, &split).unwrap();
+        let mut move_cash = transfer(&bank, &cash, 200_000);
+        move_cash.date = "2026-01-08".into();
+        transactions::create_transfer(&mut conn, &move_cash).unwrap();
+        assign(&conn, "2026-01", &groceries, 800_000);
+        assign(&conn, "2026-02", &groceries, 500_000);
+
+        let jan = view(&conn, "2026-01").unwrap();
+        assert_eq!(jan.currency, "INR");
+        assert_eq!(
+            jan.budget.income.minor(),
+            6_000_000,
+            "salary + opening balance"
+        );
+        assert_eq!(jan.budget.to_budget.minor(), 5_200_000);
+        let line = |v: &BudgetView, c: &str| {
+            let l = v.budget.lines.iter().find(|l| l.category_id == c).unwrap();
+            [
+                l.carried.minor(),
+                l.assigned.minor(),
+                l.activity.minor(),
+                l.available.minor(),
+            ]
+        };
+        // −6,500 − 832 (USD) − 600 (split part) = −7,932.00
+        assert_eq!(line(&jan, &groceries), [0, 800_000, -793_200, 6_800]);
+        assert_eq!(line(&jan, &rent), [0, 0, -40_000, -40_000]);
+        assert_eq!(jan.budget.overspent, 1);
+        assert_eq!(
+            (jan.missing_rates, jan.missing_currencies.clone()),
+            (1, vec!["EUR".to_string()])
+        );
+        assert_eq!(
+            (jan.uncategorized_count, jan.uncategorized_amount.minor()),
+            (1, -25_000),
+            "the transfer between budget accounts is not uncategorised"
+        );
+        assert_eq!(
+            jan.income_lines,
+            vec![
+                IncomeLine {
+                    category_id: None,
+                    amount: m(1_000_000)
+                },
+                IncomeLine {
+                    category_id: Some(salary.clone()),
+                    amount: m(5_000_000)
+                },
+            ]
+        );
+
+        let feb = view(&conn, "2026-02").unwrap();
+        assert_eq!(line(&feb, &groceries), [6_800, 500_000, -300_000, 206_800]);
+        assert_eq!(line(&feb, &rent), [-40_000, 0, 0, -40_000]);
+        assert_eq!(feb.budget.to_budget.minor(), 4_700_000);
+        assert_eq!(feb.budget.carried_to_budget.minor(), 5_200_000);
+        assert_eq!(feb.uncategorized_count, 0);
+
+        // Copy last month fills only what is still empty.
+        assert_eq!(copy_last_month(&mut conn, "2026-03").unwrap(), 1);
+        assert_eq!(
+            month(&conn, "2026-03").unwrap()[0].assigned.minor(),
+            500_000
+        );
+        assert_eq!(copy_last_month(&mut conn, "2026-03").unwrap(), 0);
+        assign(&conn, "2026-03", &groceries, 123);
+        assert_eq!(copy_last_month(&mut conn, "2026-03").unwrap(), 0);
+        assert_eq!(month(&conn, "2026-03").unwrap()[0].assigned.minor(), 123);
+    }
 
     #[test]
     fn assign_replace_and_cascade() {

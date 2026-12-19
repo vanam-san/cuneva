@@ -92,6 +92,10 @@ fn describe_violation(problem: &str) -> String {
         "transfer_mismatch" => {
             "the two sides of the transfer do not match (amount, direction or date)".into()
         }
+        "transfer_fx" => {
+            "the two sides of a transfer between currencies do not match (the amount sent or its currency)"
+                .into()
+        }
         "transfer_category" => {
             "a transfer between two budget accounts cannot have a category".into()
         }
@@ -1642,6 +1646,67 @@ pub(crate) mod tests {
             .is_err()
         );
         assert!(violations(&conn).unwrap().is_empty());
+    }
+
+    /// D25 (schema 3): a transfer between currencies balances on both sides in SQL too.
+    #[test]
+    fn database_refuses_mismatched_transfers_between_currencies() {
+        let mut conn = test_conn();
+        let usd = account(&conn, "USD wallet", "USD", true);
+        let inr = account(&conn, "Bank", "INR", true);
+        let inr2 = account(&conn, "Cash", "INR", true);
+        let mut input = transfer(&usd, &inr, 5_000);
+        input.rate = Some(Rate::parse("83.20").unwrap());
+        let [from, to] = create_transfer(&mut conn, &input).unwrap();
+        let tid = from.transfer_id.clone().unwrap();
+        assert!(violations(&conn).unwrap().is_empty());
+
+        let open =
+            |c: &Connection| c.execute("INSERT INTO ledger_edits (group_id) VALUES (?1)", [&tid]);
+        let close =
+            |c: &Connection| c.execute("DELETE FROM ledger_edits WHERE group_id = ?1", [&tid]);
+        let tamper = |c: &Connection, sql: &str| {
+            open(c).unwrap();
+            c.execute(sql, [&to.id]).unwrap();
+            // The caller rolls the transaction back, open group and all.
+            close(c).is_err()
+        };
+        let tx = conn.transaction().unwrap();
+        assert!(
+            tamper(
+                &tx,
+                "UPDATE transactions SET original_amount = 4999 WHERE id = ?1"
+            ),
+            "the amount sent no longer matches"
+        );
+        tx.rollback().unwrap();
+        let tx = conn.transaction().unwrap();
+        assert!(
+            tamper(
+                &tx,
+                "UPDATE transactions SET original_currency = 'EUR' WHERE id = ?1"
+            ),
+            "the wrong currency"
+        );
+        tx.rollback().unwrap();
+        // The other side is still free to be read as balanced.
+        assert!(violations(&conn).unwrap().is_empty());
+
+        // Foreign fields on a transfer between two INR accounts are refused.
+        let [same_from, same_to] = create_transfer(&mut conn, &transfer(&inr, &inr2, 100)).unwrap();
+        let sid = same_from.transfer_id.unwrap();
+        conn.execute("INSERT INTO ledger_edits (group_id) VALUES (?1)", [&sid])
+            .unwrap();
+        conn.execute(
+            "UPDATE transactions SET original_amount = -100, original_currency = 'INR', fx_rate = '1'
+              WHERE id = ?1",
+            [&same_to.id],
+        )
+        .unwrap();
+        let err = conn
+            .execute("DELETE FROM ledger_edits WHERE group_id = ?1", [&sid])
+            .unwrap_err();
+        assert!(AppError::from(err).to_string().contains("does not balance"));
     }
 
     #[test]

@@ -79,3 +79,82 @@ function divRoundHalfEven(num: bigint, den: bigint): bigint {
   if (twice > den) return quotient + away
   return quotient % BigInt(2) === zero ? quotient : quotient + away
 }
+
+/** Most decimal places and significant digits a rate keeps (as `src-tauri/src/money.rs`). */
+const MAX_RATE_DECIMALS = 12
+const MAX_RATE_DIGITS = 18
+
+/**
+ * `a / b` for two rates, rounded half-even to 12 decimal places (fewer when the whole part is
+ * long), exactly like `Rate::divide` in Rust. Used for cross and inverse rates.
+ */
+export function divideRate(a: string, b: string): string {
+  const [aw = '0', af = ''] = normalizeRate(a).split('.')
+  const [bw = '0', bf = ''] = normalizeRate(b).split('.')
+  const ten = BigInt(10)
+  const zero = BigInt(0)
+  const num = BigInt(aw + af) * ten ** BigInt(bf.length)
+  const den = BigInt(bw + bf) * ten ** BigInt(af.length)
+  const whole = num / den
+  const wholeDigits = whole === zero ? 0 : whole.toString().length
+  if (wholeDigits > MAX_RATE_DIGITS) throw new Error('the exchange rate is too large')
+  const places = Math.min(MAX_RATE_DECIMALS, MAX_RATE_DIGITS - wholeDigits)
+  let digits = whole
+  let rem = num % den
+  for (let i = 0; i < places; i++) {
+    rem *= ten
+    digits = digits * ten + rem / den
+    rem %= den
+  }
+  const twice = rem * BigInt(2)
+  if (twice > den || (twice === den && digits % BigInt(2) === BigInt(1))) digits += BigInt(1)
+  if (digits === zero) throw new Error('the exchange rate is too small to keep')
+  const text = digits.toString().padStart(places + 1, '0')
+  return normalizeRate(places ? `${text.slice(0, -places)}.${text.slice(-places)}` : text)
+}
+
+/** Group the digits of a whole number: Indian style (12,34,567) or international (1,234,567). */
+export function groupDigits(whole: string, style: 'indian' | 'international'): string {
+  if (whole.length <= 3) return whole
+  const last3 = whole.slice(-3)
+  const rest = whole.slice(0, -3)
+  const size = style === 'indian' ? 2 : 3
+  const groups: string[] = []
+  for (let end = rest.length; end > 0; end -= size) groups.unshift(rest.slice(Math.max(0, end - size), end))
+  return `${groups.join(',')},${last3}`
+}
+
+/**
+ * Money in minor units as text with Indian digit grouping, for INR (D24): ₹1,23,456.78 and
+ * −₹500.00. Built from the digits of `formatMinor`; no floating-point value is involved.
+ */
+export function formatIndian(minor: number, decimals: number, symbol = '₹', sign: 'auto' | 'always' | 'exceptZero' = 'auto'): string {
+  const text = formatMinor(minor, decimals)
+  const negative = text.startsWith('-')
+  const [whole = '0', fraction] = (negative ? text.slice(1) : text).split('.')
+  const body = `${symbol}${groupDigits(whole, 'indian')}${fraction ? `.${fraction}` : ''}`
+  if (negative) return `-${body}`
+  if (sign === 'always' || (sign === 'exceptZero' && minor !== 0)) return `+${body}`
+  return body
+}
+
+/**
+ * A short amount for chart axes in Indian units: ₹950, ₹12.5K, ₹1.2L (lakh), ₹3.4Cr (crore).
+ * Labels only: rounded for display, never stored.
+ */
+export function compactIndian(minor: number, decimals: number, symbol = '₹'): string {
+  const whole = Math.trunc(Math.abs(minor) / 10 ** decimals)
+  const sign = minor < 0 ? '-' : ''
+  const units: [number, string][] = [
+    [1e7, 'Cr'],
+    [1e5, 'L'],
+    [1e3, 'K'],
+  ]
+  for (const [size, suffix] of units) {
+    if (whole >= size) {
+      const value = Math.round((whole / size) * 10) / 10
+      return `${sign}${symbol}${Number.isInteger(value) ? value : value.toFixed(1)}${suffix}`
+    }
+  }
+  return `${sign}${symbol}${whole}`
+}

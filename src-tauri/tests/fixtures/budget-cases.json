@@ -1,0 +1,168 @@
+[
+  {
+    "name": "one month: assigned, spent, To budget",
+    "categories": ["food", "rent"],
+    "months": {
+      "2026-01": {
+        "income": 5000000,
+        "assigned": { "food": 800000, "rent": 2500000 },
+        "activity": { "food": -650000, "rent": -2500000 }
+      }
+    },
+    "target": "2026-01",
+    "expected": {
+      "toBudget": 1700000,
+      "carriedToBudget": 0,
+      "available": 150000,
+      "overspent": 0,
+      "lines": { "food": [0, 800000, -650000, 150000], "rent": [0, 2500000, -2500000, 0] }
+    }
+  },
+  {
+    "name": "rollover on keeps the leftover in the category",
+    "categories": ["food", "rent"],
+    "months": {
+      "2026-01": {
+        "income": 5000000,
+        "assigned": { "food": 800000, "rent": 2500000 },
+        "activity": { "food": -650000, "rent": -2500000 }
+      },
+      "2026-02": { "assigned": { "food": 800000 }, "activity": { "food": -900000 } }
+    },
+    "target": "2026-02",
+    "expected": {
+      "toBudget": 900000,
+      "carriedToBudget": 1700000,
+      "available": 50000,
+      "overspent": 0,
+      "lines": { "food": [150000, 800000, -900000, 50000], "rent": [0, 0, 0, 0] }
+    }
+  },
+  {
+    "name": "rollover off gives the leftover back to To budget",
+    "categories": ["food", "rent"],
+    "months": {
+      "2026-01": {
+        "income": 5000000,
+        "assigned": { "food": 800000, "rent": 2500000 },
+        "rollover": { "food": false },
+        "activity": { "food": -650000, "rent": -2500000 }
+      }
+    },
+    "target": "2026-02",
+    "expected": {
+      "toBudget": 1850000,
+      "carriedToBudget": 1850000,
+      "available": 0,
+      "overspent": 0,
+      "lines": { "food": [0, 0, 0, 0], "rent": [0, 0, 0, 0] }
+    }
+  },
+  {
+    "name": "overspending with rollover on stays with the category",
+    "categories": ["fun"],
+    "months": {
+      "2026-01": { "income": 100000, "assigned": { "fun": 50000 }, "activity": { "fun": -80000 } },
+      "2026-02": { "assigned": { "fun": 40000 } }
+    },
+    "target": "2026-02",
+    "expected": {
+      "toBudget": 10000,
+      "carriedToBudget": 50000,
+      "available": 10000,
+      "overspent": 0,
+      "lines": { "fun": [-30000, 40000, 0, 10000] }
+    }
+  },
+  {
+    "name": "overspending shown in its own month",
+    "categories": ["fun"],
+    "months": {
+      "2026-01": { "income": 100000, "assigned": { "fun": 50000 }, "activity": { "fun": -80000 } }
+    },
+    "target": "2026-01",
+    "expected": {
+      "toBudget": 50000,
+      "carriedToBudget": 0,
+      "available": -30000,
+      "overspent": 1,
+      "lines": { "fun": [0, 50000, -80000, -30000] }
+    }
+  },
+  {
+    "name": "overspending with rollover off is taken from next month's To budget",
+    "categories": ["fun"],
+    "months": {
+      "2026-01": {
+        "income": 100000,
+        "assigned": { "fun": 50000 },
+        "rollover": { "fun": false },
+        "activity": { "fun": -80000 }
+      },
+      "2026-02": { "assigned": { "fun": 40000 } }
+    },
+    "target": "2026-02",
+    "expected": {
+      "toBudget": -20000,
+      "carriedToBudget": 20000,
+      "available": 40000,
+      "overspent": 0,
+      "lines": { "fun": [0, 40000, 0, 40000] }
+    }
+  },
+  {
+    "name": "a month with no data in between, and assigning more than came in",
+    "categories": ["a"],
+    "months": {
+      "2026-01": { "income": 10000, "assigned": { "a": 15000 } },
+      "2026-03": { "activity": { "a": -5000 } }
+    },
+    "target": "2026-03",
+    "expected": {
+      "toBudget": -5000,
+      "carriedToBudget": -5000,
+      "available": 10000,
+      "overspent": 0,
+      "lines": { "a": [15000, 0, -5000, 10000] }
+    }
+  },
+  {
+    "name": "rollover switched off, then on again: the setting is inherited by later months",
+    "categories": ["a"],
+    "months": {
+      "2026-01": { "income": 20000, "assigned": { "a": 10000 }, "rollover": { "a": false }, "activity": { "a": -4000 } },
+      "2026-02": { "rollover": { "a": true } },
+      "2026-03": { "assigned": { "a": 5000 } }
+    },
+    "target": "2026-03",
+    "expected": {
+      "toBudget": 11000,
+      "carriedToBudget": 16000,
+      "available": 5000,
+      "overspent": 0,
+      "lines": { "a": [0, 5000, 0, 5000] }
+    }
+  },
+  {
+    "name": "a refund adds to what is available; money assigned to a removed category still leaves To budget",
+    "categories": ["a"],
+    "months": {
+      "2026-01": { "income": 10000, "assigned": { "a": 3000, "gone": 2000 }, "activity": { "a": 500 } }
+    },
+    "target": "2026-01",
+    "expected": {
+      "toBudget": 5000,
+      "carriedToBudget": 0,
+      "available": 3500,
+      "overspent": 0,
+      "lines": { "a": [0, 3000, 500, 3500] }
+    }
+  },
+  {
+    "name": "a month before any data is empty",
+    "categories": ["a"],
+    "months": { "2026-05": { "income": 100 } },
+    "target": "2026-03",
+    "expected": { "toBudget": 0, "carriedToBudget": 0, "available": 0, "overspent": 0, "lines": { "a": [0, 0, 0, 0] } }
+  }
+]

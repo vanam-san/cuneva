@@ -50,6 +50,30 @@ pub struct ExchangeRateInput {
     pub rate: Rate,
 }
 
+/// How a rate in effect was found.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum RateSource {
+    /// Saved for this pair of currencies.
+    Direct,
+    /// Saved the other way round and inverted.
+    Inverse,
+    /// Worked out through the base currency (EUR→INR and USD→INR give EUR→USD).
+    Cross,
+}
+
+/// The rate to prefill for a pair of currencies on a date.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RateInEffect {
+    pub from_currency: String,
+    pub to_currency: String,
+    pub rate: Rate,
+    /// The day the (oldest) saved rate it comes from is for.
+    pub date: String,
+    pub source: RateSource,
+}
+
 // --------------------------------------------------------------------------- accounts
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

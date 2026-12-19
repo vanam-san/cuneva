@@ -3,7 +3,7 @@
 # A release PR bumps VERSION (bun run version:auto). When it merges into master, this
 # workflow checks the release (versions agree, changelog notes, a bump that covers the
 # Conventional Commits since the last tag), tags the merge commit vX.Y.Z and calls
-# release.yml with that tag, which builds every platform and creates a DRAFT release.
+# release.yml with that tag, which builds the Android APK and AAB and creates a DRAFT release.
 #
 # A push that leaves VERSION at an already tagged version does nothing. A tag pushed with
 # the workflow token does not start other workflows, so release.yml is called directly
@@ -66,14 +66,6 @@ jobs:
     with:
       tag: ${{ needs.tag.outputs.tag }}
     secrets:
-      WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
-      WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
-      APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-      APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-      APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-      APPLE_ID: ${{ secrets.APPLE_ID }}
-      APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}

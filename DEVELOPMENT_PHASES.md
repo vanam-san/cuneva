@@ -1,7 +1,7 @@
 # Development phases — Cuneva
 
 Status: **approved 2026-12-15; Phases 0–1 accepted, Phase 2 complete (2026-12-16); Phase 3 accepted
-(2026-12-16); Phase 4 accepted (2026-12-17); Phase 5 complete (2026-12-17), awaiting acceptance; Phase 6 complete (2026-12-19), awaiting acceptance.** Use with
+(2026-12-16); Phase 4 accepted (2026-12-17); Phase 5 complete (2026-12-17), awaiting acceptance; Phase 6 complete (2026-12-19), awaiting acceptance; Phase 7 complete (2026-12-20), awaiting acceptance.** Use with
 [PROJECT_SHEET.md](PROJECT_SHEET.md) and `AGENTS.md`. Each phase ends at a gate with a completion
 report: what changed, the commands run and their real results, what is untested, and the risks.
 Work stops at every gate for the owner's go-ahead. Every phase refreshes `doc/` when it changes
@@ -337,6 +337,36 @@ mobile. Currency tests cover the cases below.
 - A rate change affects only later dates.
 - A transfer between currencies balances on both sides.
 
+### Phase 7 result (2026-12-20)
+
+| Item | Result | Evidence |
+|---|---|---|
+| Migration 0003 (D25) | Done | `ledger_violations` rebuilt with a `transfer_fx` check: the receiving side's amount sent, currency and rate must match the sending side. Schema 3. A Rust test tampers with each field and is refused. Golden v3 fixture made in the Linux container; v1, v2 and v3 restore. |
+| Envelope budget (D22) | Done | `services/budget.rs` (pure) and `src/lib/budget.ts` run the same 10 hand-computed cases (`budget-cases.json`): rollover on and off, overspending, carried To budget, assignments to unlisted categories, money conserved. Month view in INR, copy last month (fills only empty categories). |
+| Exchange rates (D23) | Done | Rate in effect: saved, inverted or through INR, dated by the older rate. No rate → left out and counted, with a link to add one. Settings › Currency: switch on, history, add, delete. |
+| Rate import | Done | List, RBI (per 1 or per 100, YEN = JPY per 100) and ECB (cross through EUR) CSV layouts; preview with new / replaces / same counts; one transaction with an audit row. 3 synthetic fixtures. Android app only (the browser preview has no parser). |
+| Foreign amounts | Done | Editor: currency picker, rate prefilled from the rate in effect on the date, live INR preview, both amounts saved; transfers between currencies by rate or amount received. |
+| Reports | Done | `repo/reports.rs`: income and expense equal the transaction summary (test `reports_match_sql_totals`), spending by category, trends, net worth at month ends at each date's rate. ECharts: spending, income vs expense, cash flow, net worth, trends; PNG and CSV export. |
+| Indian grouping (D24) | Done | `formatIndian` for INR everywhere through `formatMoney`; compact axis labels (K, L, Cr). |
+| Dashboard | Done | To budget, net worth, income and spending this month, nearly or over spent categories, Upcoming, recent transactions. |
+| Budget alerts | Done | 80% and 100% once per category and month, remembered on the phone; private, no category or amount unless "Show details". Sent with the plugin's `notify`, which the plugin does not store, so setting the schedule alerts again (`cancelAll`) keeps them. Checked after unlock and after each change; one new permission, `notification:allow-notify` (9 in all). |
+| Currency gate cases | **Pass** | $50 × 83.20 = ₹4,160.00; ¥1,500 × 0.5575 = ₹836.25; KWD 12.345 × 271.5 = ₹3,351.67 (half-even); a rate change affects only later dates; a transfer between currencies balances on both sides. In `cargo test`, Vitest and on the emulator. |
+| CI trim | Done | `ci.yml`: frontend job and one Linux Rust job (fmt, clippy, tests), no Windows or macOS runners, no desktop compile. `release.yml`: no desktop job or desktop signing secrets; the release requires the APK and AAB. `release-tag.yml` passes only the 4 Android secrets. The Phase 5 workflow tests now check the Android-only shape. Not run on GitHub (no push). |
+| Emulator run | **38/38 pass** | Android 17 x86_64 debug APK in the `android-emulator` container (7 GB cap), `test-results/phase7-emulator.ts`: gate currency cases through IPC; budget month; 80% alert, private, no name; 100% alert once, 80% not repeated; no repeat after another unlock; Budget, Reports (all 5 charts drawn), Dashboard and Currency pages with no horizontal overflow; report income equals the SQL summary; no WebView errors. 8 screenshots (local, `test-results/phase7-emulator/`, not committed). |
+| Checks in Docker | **All pass** | lint, typecheck, Vitest 14 files / 392 tests, build, `cargo fmt --check`, clippy `-D warnings`, `cargo test` 215 tests (3 ignored, as before) |
+
+**Not run in Phase 7:**
+- Rate import from a real RBI or ECB download: the fixtures follow their layouts with synthetic
+  values. Picking a rate file through the system picker on the emulator was not exercised; the
+  import commands were tested in Rust.
+- The foreign-amount and transfer-rate fields of the editor were checked through typecheck and the
+  IPC commands, not by typing in them on the emulator. PNG and CSV export were not saved on the
+  emulator.
+- The workflows were not run on GitHub.
+- As agreed in the Phase 7 plan, only `.github/workflows` was trimmed. The `windows-cross` image, the
+  desktop smoke harness and the desktop names in the bundle and release scripts go in Phase 8.
+- No real phone (ARM64).
+
 ## Phase 8 — Android packaging and device verification (all in Docker)
 **Work:**
 - Bundle config for Android only (APK and AAB). Remove the desktop parts inherited from the
@@ -352,6 +382,14 @@ mobile. Currency tests cover the cases below.
   Cuneva's own (Kotlin, registered in the manifest for `BOOT_COMPLETED`) that sets the saved alerts
   again. The notification plugin's own restore (2.8.1) saves `null` for each alert and restores
   nothing (found in Phase 6). Checked on the emulator with `adb reboot` and on the real phone.
+- Excel (XLSX) export on the Reports page, next to PNG and CSV (asked for at the Phase 7 gate). A
+  Rust command `report_export` runs the report and writes the view on screen as a one-sheet
+  workbook to a place the user picks, with the existing writer (`export/xlsx.rs`): amounts as
+  numbers with the currency's decimals, dates as Excel dates, an audit row. Its own `allow-*`
+  permission. Disabled in the browser preview. A Rust test reads each view back with `calamine`
+  and compares it with the report totals; one file is saved through the Android picker on the
+  emulator. To decide when planning Phase 8: the view on screen only (default, like CSV), or one
+  workbook with all five views as sheets (needs a multi-sheet writer).
 - The starter's GitHub Actions workflows stay in the repo, trimmed to checks and Android, but are
   not run until you create a repo and approve a push.
 
@@ -362,6 +400,8 @@ mobile. Currency tests cover the cases below.
 - The restore matrix (emulator ↔ phone, golden fixture → Android) is recorded with evidence.
 - Speed on a real ARM64 phone with 10,000 transactions (D16): first rows under 500 ms, search
   under 300 ms and scrolling at 50 fps or better, measured on a release build.
+- A report saved as Excel opens with numbers and dates as typed cells and totals that match the
+  report.
 - Anything not verified is listed.
 
 ## Phase 9 — Quality, docs and release 1.0.0

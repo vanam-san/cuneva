@@ -17,6 +17,7 @@ pub mod ledger;
 pub mod mt940;
 pub mod ofx;
 pub mod qif;
+pub mod rates;
 pub mod text;
 
 use serde::{Deserialize, Serialize};

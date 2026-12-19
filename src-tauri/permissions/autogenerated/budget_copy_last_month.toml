@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-budget-copy-last-month"
+description = "Enables the budget_copy_last_month command without any pre-configured scope."
+commands.allow = ["budget_copy_last_month"]
+
+[[permission]]
+identifier = "deny-budget-copy-last-month"
+description = "Denies the budget_copy_last_month command without any pre-configured scope."
+commands.deny = ["budget_copy_last_month"]

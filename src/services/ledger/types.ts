@@ -40,6 +40,18 @@ export interface ExchangeRateInput {
   rate: string
 }
 
+export type RateSource = 'direct' | 'inverse' | 'cross'
+
+/** The rate to prefill for a pair of currencies on a date. */
+export interface RateInEffect {
+  fromCurrency: string
+  toCurrency: string
+  rate: string
+  /** The day the (oldest) saved rate it comes from is for. */
+  date: string
+  source: RateSource
+}
+
 export const ACCOUNT_TYPES = ['cash', 'checking', 'savings', 'credit_card', 'loan', 'investment', 'asset', 'other'] as const
 export type AccountType = (typeof ACCOUNT_TYPES)[number]
 export const LIABILITY_TYPES: readonly AccountType[] = ['credit_card', 'loan']
@@ -275,6 +287,91 @@ export interface BudgetEntry {
   rollover: boolean
 }
 
+/** One expense category in the budget month (`src-tauri/src/services/budget.rs`). */
+export interface BudgetLine {
+  categoryId: string
+  carried: Minor
+  assigned: Minor
+  activity: Minor
+  available: Minor
+  rollover: boolean
+}
+
+export interface IncomeLine {
+  /** null: starting balances of budget accounts opened that month. */
+  categoryId: string | null
+  amount: Minor
+}
+
+/** The budget screen for one month, every amount in the base currency. */
+export interface BudgetView {
+  currency: string
+  decimals: number
+  month: string
+  carriedToBudget: Minor
+  income: Minor
+  assigned: Minor
+  activity: Minor
+  available: Minor
+  toBudget: Minor
+  overspent: number
+  lines: BudgetLine[]
+  incomeLines: IncomeLine[]
+  uncategorizedCount: number
+  uncategorizedAmount: Minor
+  missingRates: number
+  missingCurrencies: string[]
+}
+
+export interface ReportInput {
+  from: string
+  to: string
+}
+
+export interface MonthFlow {
+  month: string
+  income: Minor
+  /** Money out, negative. */
+  expense: Minor
+  net: Minor
+}
+
+export interface CategoryAmount {
+  /** null: money out with no category. */
+  categoryId: string | null
+  /** Spent (refunds taken off). */
+  amount: Minor
+}
+
+export interface TrendPoint {
+  month: string
+  categoryId: string | null
+  amount: Minor
+}
+
+export interface NetWorthPoint {
+  date: string
+  assets: Minor
+  liabilities: Minor
+  net: Minor
+}
+
+/** Reports for a date range, in the base currency (`src-tauri/src/database/repo/reports.rs`). */
+export interface Report {
+  currency: string
+  decimals: number
+  from: string
+  to: string
+  income: Minor
+  expense: Minor
+  months: MonthFlow[]
+  spending: CategoryAmount[]
+  trends: TrendPoint[]
+  netWorth: NetWorthPoint[]
+  missingRates: number
+  missingCurrencies: string[]
+}
+
 export type TextOp = 'is' | 'contains' | 'startsWith' | 'endsWith'
 export type AmountOp = 'eq' | 'lt' | 'lte' | 'gt' | 'gte'
 export type AmountDirection = 'expense' | 'income'
@@ -468,6 +565,8 @@ export interface LedgerBackend {
   rateSet(input: ExchangeRateInput): Promise<ExchangeRate>
   rateDelete(id: string): Promise<void>
   rateFind(fromCurrency: string, toCurrency: string, date: string): Promise<ExchangeRate | null>
+  /** Saved for the pair, else inverted, else worked out through the base currency. */
+  rateInEffect(fromCurrency: string, toCurrency: string, date: string): Promise<RateInEffect | null>
 
   accountList(includeArchived?: boolean): Promise<Account[]>
   accountCreate(input: AccountInput): Promise<Account>
@@ -513,6 +612,10 @@ export interface LedgerBackend {
 
   budgetMonth(month: string): Promise<BudgetEntry[]>
   budgetSet(entry: BudgetEntry): Promise<BudgetEntry>
+  budgetView(month: string): Promise<BudgetView>
+  /** Copy last month's assigned amounts into categories with nothing assigned; returns how many. */
+  budgetCopyLastMonth(month: string): Promise<number>
+  reportRun(input: ReportInput): Promise<Report>
 
   ruleList(): Promise<Rule[]>
   ruleCreate(input: RuleInput): Promise<Rule>

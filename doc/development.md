@@ -184,9 +184,9 @@ Workflows live in `.github/workflows/`. They use Bun only, and every action is p
 commit SHA.
 
 - **CI (`ci.yml`):** on every pull request and push to `master`. It runs lint, typecheck, tests,
-  build and `release:check`. On Linux, Windows and macOS it then runs clippy, `cargo test` and a
-  debug Tauri compile; `cargo fmt --check` runs on Linux. It also builds an installable arm64
-  debug APK (see below).
+  build and `release:check`. A Linux job then runs `cargo fmt --check`, clippy and `cargo test`
+  (Cuneva is Android only, so there is no desktop compile since Phase 7). It also builds an
+  installable arm64 debug APK (see below).
 - **Android build (`android-build.yml`):** shared by CI and the release, so both build Android
   the same way. It caches Gradle's downloads with `gradle/actions/setup-gradle` (GitHub's cache
   only): runs on `master` save the cache, and pull requests and tags only read it. Gradle retries
@@ -214,13 +214,12 @@ commit SHA.
   `vX.Y.Z` tag. The workflow then:
   1. Validates the tag against `VERSION`, the changelog, the bump and earlier tags, and refuses if
      a release for the tag already exists.
-  2. Builds Windows x64 (NSIS, MSI), macOS aarch64 and x64 (DMG), Linux amd64 (AppImage, deb,
-     rpm, on Ubuntu 22.04) and Android arm64 (APK, AAB, through `android-build.yml`). The
-     APK's own versionName and versionCode are checked with `aapt2`, and its signature with
+  2. Builds Android arm64 (APK, AAB, through `android-build.yml`). The desktop builds were
+     removed in Phase 7 (Android only, PROJECT_SHEET D10). The APK's own versionName and versionCode are checked with `aapt2`, and its signature with
      `apksigner verify`. A release without the Android signing secrets fails at the start of
      the Android job, because an unsigned APK cannot be installed.
-  3. Collects the files under versioned names, applies the name gate and requires every
-     platform. One failed target fails the whole release.
+  3. Collects the files under versioned names, applies the name gate and requires the APK and
+     the AAB. A failed build fails the whole release.
   4. Writes `SHA256SUMS.txt` and `release-manifest.json` from the real files.
   5. Builds the release notes with `bun run release:notes`: the version's changelog groups
      (Added, Changed, Deprecated, Removed, Fixed, Security), a Downloads table of the real files
@@ -235,14 +234,11 @@ commit SHA.
   changes the build; a release run reads the Gradle cache that `master` saved.
 
 **Signing secrets** (repository → Settings → Secrets and variables → Actions). The Android
-release secrets are required for a release; the others are optional. Without them the packages
-are built unsigned and named `…_unsigned` (Android only in a dry run). Linux packages are never
-signed.
+release secrets are required for a release; the debug keystore secret is optional. Without the
+release secrets a dry run builds the APK and AAB unsigned and names them `…_unsigned`.
 
 | Platform | Secrets |
 |---|---|
-| Windows (Authenticode) | `WINDOWS_CERTIFICATE` (base64 .pfx), `WINDOWS_CERTIFICATE_PASSWORD` |
-| macOS (signing + notarization) | `APPLE_CERTIFICATE` (base64 .p12), `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD` (app-specific), `APPLE_TEAM_ID` |
 | Android | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` |
 | Android CI debug APK | `ANDROID_DEBUG_KEYSTORE_BASE64` (keeps one debug key, so CI APKs update in place) |
 

@@ -11,6 +11,7 @@ pub mod categories;
 pub mod currencies;
 pub mod meta;
 pub mod payees;
+pub mod reports;
 pub mod rules;
 pub mod schedules;
 pub mod tags;
