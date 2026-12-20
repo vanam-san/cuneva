@@ -9,6 +9,10 @@ that project's history is in its own changelog.
 
 ## [Unreleased]
 
+### Changed
+
+- Cuneva has its own app icon, a clay tablet with cuneiform wedges, instead of the default one.
+
 ### Fixed
 
 - Deleting a transaction from its edit screen no longer freezes the app: the "Delete this

@@ -1,13 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#6366f1"/>
-      <stop offset="1" stop-color="#0ea5e9"/>
-    </linearGradient>
-  </defs>
-  <rect x="64" y="64" width="896" height="896" rx="208" fill="url(#bg)"/>
-  <rect x="232" y="232" width="248" height="248" rx="56" fill="#fff"/>
-  <rect x="544" y="232" width="248" height="248" rx="56" fill="#fff" fill-opacity=".55"/>
-  <rect x="232" y="544" width="248" height="248" rx="56" fill="#fff" fill-opacity=".55"/>
-  <circle cx="668" cy="668" r="124" fill="#fff"/>
+  <rect x="64" y="64" width="896" height="896" rx="208" fill="#0f766e"/>
+  <rect x="260" y="200" width="504" height="624" rx="72" fill="#fde7c8"/>
+  <g fill="#9a3412">
+    <path d="M330 320 L405 352 L580 357 L580 375 L405 380 L330 412 Z"/>
+    <path d="M620 330 L676 366 L676 386 L620 400 Z"/>
+    <path d="M330 470 L405 502 L540 507 L540 525 L405 530 L330 562 Z"/>
+    <path d="M580 480 L636 516 L636 536 L580 550 Z"/>
+    <path d="M330 620 L405 652 L640 657 L640 675 L405 680 L330 712 Z"/>
+  </g>
 </svg>
