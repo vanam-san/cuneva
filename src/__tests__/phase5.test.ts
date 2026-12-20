@@ -698,11 +698,26 @@ describe('shared Android build', () => {
     expect(job(ci, 'android')).not.toContain('require-signing')
   })
 
-  it('verifies the signature of every signed APK', () => {
-    expect(android).toContain('name: Verify APK signatures')
+  it('verifies the signature of every signed APK and AAB', () => {
+    expect(android).toContain('name: Verify signatures')
     expect(android).toContain('"$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS/apksigner"')
-    expect(android).toContain('"$apksigner" verify --verbose "$apk"')
+    expect(android).toContain('for pkg in dist-artifacts/*.apk dist-artifacts/*.aab; do')
+    expect(android).toContain('"$apksigner" verify --verbose "$pkg"')
+    // jarsigner exits 0 for an unsigned jar, so its "jar verified." line is required.
+    expect(android).toContain('verify="$(jarsigner -verify "$pkg")"')
+    expect(android).toContain("grep -q '^jar verified' <<< \"$verify\"")
     expect(android).toContain('*_unsigned*)')
+  })
+
+  it('refuses unsigned or debug-signed release packages and records the certificate', () => {
+    expect(android).toContain('RELEASE_BUILD: ${{ !inputs.debug }}')
+    expect(android).toContain('REQUIRE_SIGNING: ${{ inputs.require-signing }}')
+    expect(android).toContain('a release must be signed"; exit 1')
+    expect(android).toContain('grep -q "CN=Android Debug" <<< "$certs"')
+    expect(android).toContain('"$apksigner" verify --print-certs "$pkg"')
+    expect(android).toContain('keytool -printcert -jarfile "$pkg"')
+    expect(android).toContain('signing certificate SHA-256')
+    expect(android).toContain('>> "$GITHUB_STEP_SUMMARY"')
   })
 })
 
