@@ -627,3 +627,205 @@ fn every_fixture_keeps_exact_totals_with_rules_on() {
         );
     }
 }
+
+/// A category whose name no other group uses: its group and its own name.
+fn unique_category(conn: &Connection) -> (String, String, String) {
+    let tree = crate::database::repo::categories::tree(conn).unwrap();
+    let all: Vec<(String, String, String)> = tree
+        .iter()
+        .flat_map(|g| {
+            g.categories
+                .iter()
+                .map(move |c| (c.id.clone(), g.name.clone(), c.name.clone()))
+        })
+        .collect();
+    all.iter()
+        .find(|(_, _, name)| {
+            all.iter()
+                .filter(|(_, _, n)| n.eq_ignore_ascii_case(name))
+                .count()
+                == 1
+        })
+        .cloned()
+        .unwrap()
+}
+
+#[test]
+fn categories_tags_and_cleared_come_from_the_file() {
+    let mut conn = test_conn();
+    let acct = account(&conn, "Wallet", "INR", true);
+    let (cat, group, name) = unique_category(&conn);
+    let home = crate::database::repo::tags::create(
+        &conn,
+        &crate::models::TagInput {
+            name: "Home".into(),
+            color: None,
+        },
+    )
+    .unwrap()
+    .id;
+    let file = format!(
+        "Date,Payee,Category,Amount,Tags,Cleared\n\
+         2026-03-01,Shop,{group}: {name},-10.00,home;Unknown tag,no\n\
+         2026-03-02,Cafe,{lower},-5.00,,yes\n\
+         2026-03-03,Bus,No such category,-2.00,,\n",
+        lower = name.to_lowercase()
+    );
+    let p = ledger::preview(
+        &conn,
+        &acct,
+        "t.csv",
+        file.as_bytes(),
+        &ImportOptions::default(),
+    )
+    .unwrap();
+    assert_eq!(p.unknown_categories, vec!["No such category"]);
+    assert_eq!(p.unknown_tags, vec!["Unknown tag"]);
+    assert_eq!(p.rows[0].category_id.as_deref(), Some(cat.as_str()));
+    assert_eq!(p.rows[0].tag_ids, vec![home.clone()]);
+    assert_eq!(p.rows[1].category_id.as_deref(), Some(cat.as_str()));
+    assert_eq!(p.rows[2].category_id, None);
+
+    let r = ledger::commit(
+        &mut conn,
+        &acct,
+        "t.csv",
+        file.as_bytes(),
+        &ImportOptions::default(),
+        &included(&p),
+    )
+    .unwrap();
+    assert_eq!(r.imported, 3);
+    let saved: Vec<(i64, Option<String>, String, i64)> = conn
+        .prepare(
+            "SELECT t.amount, t.category_id, t.cleared,
+                    (SELECT count(*) FROM transaction_tags g WHERE g.transaction_id = t.id)
+               FROM transactions t WHERE t.import_batch_id = ?1 ORDER BY t.date",
+        )
+        .unwrap()
+        .query_map([&r.batch_id], |row| {
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+        })
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(
+        saved,
+        vec![
+            (-1_000, Some(cat.clone()), "uncleared".to_string(), 1),
+            (-500, Some(cat.clone()), "cleared".to_string(), 0),
+            (-200, None, "cleared".to_string(), 0),
+        ]
+    );
+    assert!(transactions::violations(&conn).unwrap().is_empty());
+}
+
+#[test]
+fn a_cuneva_export_imports_into_its_account_once() {
+    let mut conn = test_conn();
+    let main = account(&conn, "Main", "INR", true);
+    let other = account(&conn, "Other", "INR", true);
+    let (cat, _, _) = unique_category(&conn);
+    let shop = payees::create(
+        &conn,
+        &PayeeInput {
+            name: "Shop".into(),
+            default_category_id: None,
+        },
+    )
+    .unwrap()
+    .id;
+    let mut a = transactions::tests::plain(&main, "2026-03-01", -1_250);
+    a.payee_id = Some(shop.clone());
+    a.category_id = Some(cat.clone());
+    a.notes = "-Bonus".into();
+    a.cleared = ClearedState::Cleared;
+    transactions::create(&mut conn, &a).unwrap();
+    transactions::create(
+        &mut conn,
+        &transactions::tests::plain(&main, "2026-03-05", 9_900),
+    )
+    .unwrap();
+    transactions::create(
+        &mut conn,
+        &transactions::tests::plain(&other, "2026-03-02", -700),
+    )
+    .unwrap();
+    transactions::create_transfer(
+        &mut conn,
+        &transactions::tests::transfer(&main, &other, 5_000),
+    )
+    .unwrap();
+    let mut split = transactions::tests::plain(&main, "2026-03-04", -3_000);
+    split.splits = vec![
+        crate::models::SplitInput {
+            amount: transactions::tests::m(-1_000),
+            category_id: Some(cat.clone()),
+            payee_id: None,
+            notes: String::new(),
+        },
+        crate::models::SplitInput {
+            amount: transactions::tests::m(-2_000),
+            category_id: None,
+            payee_id: None,
+            notes: String::new(),
+        },
+    ];
+    transactions::create(&mut conn, &split).unwrap();
+    let (csv, _) = crate::export::export(
+        &conn,
+        crate::export::ExportFormat::Csv,
+        &TransactionFilter::default(),
+    )
+    .unwrap();
+
+    // A fresh device with the same account name and the default categories.
+    let mut fresh = test_conn();
+    let target = account(&fresh, "main", "INR", true);
+    let p = ledger::preview(&fresh, &target, "x.csv", &csv, &ImportOptions::default()).unwrap();
+    assert_eq!(
+        p.new_count, 2,
+        "the two plain Main rows; not Other's, the transfer or the split"
+    );
+    let reasons: Vec<&str> = p.skipped.iter().map(|s| s.reason.as_str()).collect();
+    assert_eq!(
+        reasons
+            .iter()
+            .filter(|r| r.starts_with("a transfer"))
+            .count(),
+        2
+    );
+    assert_eq!(
+        reasons
+            .iter()
+            .filter(|r| r.starts_with("part of a split"))
+            .count(),
+        2
+    );
+    assert_eq!(
+        reasons
+            .iter()
+            .filter(|r| r.contains("“Other”, not this one"))
+            .count(),
+        1
+    );
+    let bonus = p.rows.iter().find(|r| r.amount.minor() == -1_250).unwrap();
+    assert_eq!(
+        bonus.notes, "-Bonus",
+        "the export's formula guard is undone"
+    );
+    // Ids differ between devices; the category is found by its name.
+    let (fresh_cat, _, _) = unique_category(&fresh);
+    assert_eq!(bonus.category_id.as_deref(), Some(fresh_cat.as_str()));
+    ledger::commit(
+        &mut fresh,
+        &target,
+        "x.csv",
+        &csv,
+        &ImportOptions::default(),
+        &included(&p),
+    )
+    .unwrap();
+    let again = ledger::preview(&fresh, &target, "x.csv", &csv, &ImportOptions::default()).unwrap();
+    assert_eq!((again.new_count, again.duplicate_count), (0, 2));
+}

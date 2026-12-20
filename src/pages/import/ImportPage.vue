@@ -2,6 +2,7 @@
 import {
   CircleAlertIcon,
   DownloadIcon,
+  FileSpreadsheetIcon,
   FileUpIcon,
   FolderOpenIcon,
   HistoryIcon,
@@ -34,8 +35,10 @@ import {
   EXPORT_LABEL,
   exportTransactions,
   FORMAT_LABEL,
+  saveCsvTemplate,
   STATUS_LABEL,
   statementApi,
+  TEMPLATE_COLUMNS,
   type CsvField,
   type DateOrder,
   type DecimalSep,
@@ -80,6 +83,13 @@ function ruleChange(r: PreviewRow): string {
     ...r.ruleTagIds.map((t) => ledger.tagById.get(t)?.name),
   ].filter(Boolean)
   return `${r.ruleNames.length === 1 ? 'Rule' : 'Rules'} ${r.ruleNames.join(', ')} → ${set.join(', ')}`
+}
+
+/** "Groceries · home, weekly": the category and tags the file gives a row. */
+function fileLabels(r: PreviewRow): string {
+  return [r.categoryId ? ledger.categoryById.get(r.categoryId)?.name : null, r.tagIds.map((t) => ledger.tagById.get(t)?.name).filter(Boolean).join(', ')]
+    .filter(Boolean)
+    .join(' · ')
 }
 
 async function choose() {
@@ -227,6 +237,19 @@ async function undo(batch: ImportBatch) {
 const accountName = (id: string) => ledger.accountById.get(id)?.name ?? 'Deleted account'
 const when = (iso: string) => new Date(iso).toLocaleString()
 
+// --------------------------------------------------------------------------- template
+const savingTemplate = ref(false)
+async function saveTemplate() {
+  savingTemplate.value = true
+  try {
+    if (await saveCsvTemplate()) toast.success('Template saved', { description: 'Fill it in, then import it here.' })
+  } catch (e) {
+    toast.error('The template was not saved', { description: errorMessage(e) })
+  } finally {
+    savingTemplate.value = false
+  }
+}
+
 // ----------------------------------------------------------------------------- export
 const exporting = ref(false)
 async function exportAll(format: ExportFormat) {
@@ -275,6 +298,27 @@ async function exportAll(format: ExportFormat) {
           </Button>
         </div>
         <p v-if="!ledger.openAccounts.length && ledger.loaded" class="text-muted-foreground text-sm">Add an account first.</p>
+        <details class="rounded-md border p-3 text-sm">
+          <summary class="cursor-pointer font-medium">Make your own file from a template</summary>
+          <div class="text-muted-foreground mt-2 space-y-2">
+            <p>
+              The template has the columns
+              <span class="text-foreground">{{ TEMPLATE_COLUMNS.join(', ') }}</span>. Fill it in a spreadsheet app, save it as CSV, then import it
+              here. Its two example rows are never imported.
+            </p>
+            <ul class="list-disc space-y-1 pl-5">
+              <li>Dates as 2026-01-31. Amounts with a decimal point; money out is negative.</li>
+              <li>Category as written in Cuneva, either “Group: Category” or just the category. Unknown ones import uncategorised.</li>
+              <li>Tags separated by commas or semicolons. Leave Currency empty for the account’s currency.</li>
+              <li>A file exported from Cuneva imports too: each row goes only to its own account, and transfers and splits are skipped. To move everything to another phone, use a backup instead.</li>
+            </ul>
+            <Button variant="outline" size="sm" :disabled="!available || savingTemplate" @click="saveTemplate">
+              <Spinner v-if="savingTemplate" class="size-4" />
+              <FileSpreadsheetIcon v-else aria-hidden="true" />
+              Save the CSV template
+            </Button>
+          </div>
+        </details>
         <Alert v-if="problem" variant="destructive">
           <CircleAlertIcon aria-hidden="true" />
           <AlertTitle>{{ preview ? 'Not imported' : 'This file cannot be read' }}</AlertTitle>
@@ -390,6 +434,18 @@ async function exportAll(format: ExportFormat) {
           </ul>
         </details>
 
+        <Alert v-if="preview.unknownCategories.length || preview.unknownTags.length">
+          <InfoIcon aria-hidden="true" />
+          <AlertTitle>Some names are not in Cuneva</AlertTitle>
+          <AlertDescription>
+            <p v-if="preview.unknownCategories.length">
+              Categories: {{ preview.unknownCategories.join(', ') }}. Those rows import without a category; your rules may still fill one in.
+            </p>
+            <p v-if="preview.unknownTags.length">Tags: {{ preview.unknownTags.join(', ') }}. They are left off.</p>
+            <p>To keep them, add them in Categories or Tags first, then check again.</p>
+          </AlertDescription>
+        </Alert>
+
         <div v-if="preview.possibleCount" class="flex flex-wrap items-center gap-2 text-sm">
           <span class="text-muted-foreground">Possible duplicates have the same amount within three days of a transaction you already have. They are left out unless you tick them.</span>
           <Button variant="outline" size="sm" @click="includeAllPossible">Include all possible duplicates</Button>
@@ -410,6 +466,7 @@ async function exportAll(format: ExportFormat) {
                 <template v-if="r.matchDate"> · matches one on {{ r.matchDate }}</template>
                 <template v-if="r.currency"> · in {{ r.currency }}</template>
               </p>
+              <p v-if="r.categoryId || r.tagIds.length" class="text-muted-foreground truncate text-xs">{{ fileLabels(r) }}</p>
               <p v-if="r.ruleNames.length" class="text-primary truncate text-xs">
                 {{ ruleChange(r) }}
               </p>

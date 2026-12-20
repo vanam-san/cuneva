@@ -122,6 +122,12 @@ pub struct RawRow {
     /// The row's own currency, when the file states one per row.
     pub currency: Option<String>,
     pub cleared: ClearedState,
+    /// A category name from the file (`Group: Category` or just `Category`).
+    pub category: Option<String>,
+    /// Tag names from the file.
+    pub tags: Vec<String>,
+    /// The account the file says the row belongs to (a Cuneva export lists every account).
+    pub account: Option<String>,
 }
 
 impl RawRow {
@@ -136,6 +142,9 @@ impl RawRow {
             reference: None,
             currency: None,
             cleared: ClearedState::Cleared,
+            category: None,
+            tags: Vec::new(),
+            account: None,
         }
     }
 }
@@ -246,6 +255,9 @@ pub struct Line {
     /// The row's currency when it differs from the account's: the row is not imported.
     pub other_currency: Option<String>,
     pub cleared: ClearedState,
+    pub category: Option<String>,
+    pub tags: Vec<String>,
+    pub account: Option<String>,
 }
 
 /// The result of [`normalize`].
@@ -261,6 +273,13 @@ pub struct Normalized {
 
 fn clip(text: &str, max: usize) -> String {
     text.chars().take(max).collect()
+}
+
+/// A name from the file (category, tag, account), squashed; `None` when empty.
+fn name(text: Option<&str>) -> Option<String> {
+    text.map(text::squash)
+        .filter(|t| !t.is_empty())
+        .map(|t| clip(&t, MAX_PAYEE))
 }
 
 /// Read dates and amounts. `currency` and `decimals` are the account's.
@@ -344,6 +363,9 @@ pub fn normalize(
                 .map(str::to_string),
             other_currency,
             cleared: row.cleared,
+            category: name(row.category.as_deref()),
+            tags: row.tags.iter().filter_map(|t| name(Some(t))).collect(),
+            account: name(row.account.as_deref()),
         });
     }
     skipped.sort_by_key(|s| s.line);

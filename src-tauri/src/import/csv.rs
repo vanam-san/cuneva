@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use super::text::{self, ALL_ORDERS, DateOrder};
 use super::{Format, Parsed, RawRow, Sign, Skipped, parsed};
 use crate::error::{AppError, AppResult};
+use crate::models::ClearedState;
 
 /// Separators tried, in order of preference.
 const DELIMITERS: [char; 4] = [',', ';', '\t', '|'];
@@ -36,6 +37,18 @@ pub struct CsvMapping {
     pub notes: Option<usize>,
     pub reference: Option<usize>,
     pub currency: Option<usize>,
+    /// A category name (`Group: Category` or `Category`); unknown names import uncategorised.
+    pub category: Option<usize>,
+    /// Tag names separated by `,` or `;`; unknown tags are left off.
+    pub tags: Option<usize>,
+    /// Cleared or not (`cleared`, `uncleared`, `yes`, `no`).
+    pub cleared: Option<usize>,
+    /// The account name; rows for another account are skipped (a Cuneva export).
+    pub account: Option<usize>,
+    /// A transfer's other account; such rows are skipped (a Cuneva export).
+    pub transfer: Option<usize>,
+    /// A split part (`1 of 2`); such rows are skipped (a Cuneva export).
+    pub split: Option<usize>,
     /// The header names when the mapping was saved, to recognise the same layout next time.
     pub headers: Vec<String>,
 }
@@ -57,10 +70,89 @@ impl CsvMapping {
             self.notes,
             self.reference,
             self.currency,
+            self.category,
+            self.tags,
+            self.cleared,
+            self.account,
+            self.transfer,
+            self.split,
         ]
         .into_iter()
         .flatten()
     }
+}
+
+// ------------------------------------------------------------------------------ template
+
+/// Columns of the CSV template the Import page offers. [`guess`] maps every one of them.
+pub const TEMPLATE_HEADER: [&str; 8] = [
+    "Date",
+    "Payee",
+    "Category",
+    "Amount",
+    "Currency",
+    "Notes",
+    "Tags",
+    "Reference",
+];
+
+/// Payee of the template's example rows: such rows are skipped on import.
+pub const EXAMPLE_PAYEE: &str = "EXAMPLE – delete this row";
+
+/// The CSV template: a UTF-8 byte-order mark (for spreadsheet apps), the header and two
+/// example rows that show the formats. An empty currency means the account's currency.
+pub fn template() -> Vec<u8> {
+    let rows = [
+        TEMPLATE_HEADER.join(","),
+        format!(
+            "2026-01-31,{EXAMPLE_PAYEE},Food: Groceries,-1250.50,,Money out is negative,home;weekly,"
+        ),
+        format!(
+            "2026-02-01,{EXAMPLE_PAYEE},Income: Salary,50000.00,,Money in is positive,,PAY-2026-02"
+        ),
+    ];
+    let mut out = String::from("\u{feff}");
+    for row in rows {
+        out.push_str(&row);
+        out.push_str("\r\n");
+    }
+    out.into_bytes()
+}
+
+/// The header of Cuneva's own CSV export (`export::HEADER`), in order.
+const CUNEVA_EXPORT: [&str; 12] = [
+    "date",
+    "account",
+    "payee",
+    "category",
+    "amount",
+    "currency",
+    "cleared",
+    "notes",
+    "tags",
+    "transfer account",
+    "split",
+    "transaction id",
+];
+
+/// The mapping for a file exported by Cuneva: every column is known.
+fn cuneva_export(lower: &[String]) -> Option<CsvMapping> {
+    (lower.len() == CUNEVA_EXPORT.len() && lower.iter().zip(CUNEVA_EXPORT).all(|(h, e)| h == e))
+        .then(|| CsvMapping {
+            date: Some(0),
+            account: Some(1),
+            payee: Some(2),
+            category: Some(3),
+            amount: Some(4),
+            currency: Some(5),
+            cleared: Some(6),
+            notes: Some(7),
+            tags: Some(8),
+            transfer: Some(9),
+            split: Some(10),
+            reference: Some(11),
+            ..Default::default()
+        })
 }
 
 /// Where the mapping in use came from.
@@ -283,6 +375,16 @@ const NOTES: &[&str] = &[
     "libellé",
 ];
 const NEVER_AMOUNT: &[&str] = &["balance", "saldo", "solde", "kontostand"];
+const CATEGORY: &[&str] = &[
+    "category",
+    "kategorie",
+    "catégorie",
+    "categoría",
+    "categoria",
+];
+/// Matched whole: "tag" inside "Buchungstag" is a date.
+const TAGS_EXACT: &[&str] = &["tags", "tag", "labels", "label", "étiquettes", "etiquetas"];
+const CLEARED_EXACT: &[&str] = &["cleared", "cleared status", "cleared state"];
 
 fn find(
     headers: &[String],
@@ -307,6 +409,9 @@ fn find(
 /// Guess a mapping from header names (lower-cased).
 pub fn guess(headers: &[String]) -> CsvMapping {
     let lower: Vec<String> = headers.iter().map(|h| h.trim().to_lowercase()).collect();
+    if let Some(m) = cuneva_export(&lower) {
+        return m;
+    }
     let mut used = Vec::new();
     let mut m = CsvMapping {
         date: find(&lower, &mut used, DATE, VALUE_DATE)
@@ -329,6 +434,20 @@ pub fn guess(headers: &[String]) -> CsvMapping {
         }
         m.amount = find(&lower, &mut used, AMOUNT, NEVER_AMOUNT);
     }
+    let exact = |used: &mut Vec<usize>, words: &[&str]| {
+        let found = lower
+            .iter()
+            .enumerate()
+            .find(|(i, h)| !used.contains(i) && words.contains(&h.as_str()))
+            .map(|(i, _)| i);
+        if let Some(i) = found {
+            used.push(i);
+        }
+        found
+    };
+    m.tags = exact(&mut used, TAGS_EXACT);
+    m.cleared = exact(&mut used, CLEARED_EXACT);
+    m.category = find(&lower, &mut used, CATEGORY, &[]);
     m.reference = find(&lower, &mut used, REFERENCE, &[]);
     m.currency = find(&lower, &mut used, CURRENCY, &[]);
     m.payee = find(&lower, &mut used, PAYEE, &[]);
@@ -361,6 +480,36 @@ fn direction(cell: &str) -> Sign {
     } else {
         Sign::AsWritten
     }
+}
+
+/// Read a cleared cell. Anything unknown, and an empty cell, keeps the import default
+/// (cleared). A reconciled row imports as cleared: reconciling is done on this device.
+fn cleared(cell: &str) -> Option<ClearedState> {
+    match cell.trim().to_lowercase().as_str() {
+        "uncleared" | "not cleared" | "no" | "n" | "false" | "pending" => {
+            Some(ClearedState::Uncleared)
+        }
+        "cleared" | "reconciled" | "yes" | "y" | "true" | "c" | "r" => Some(ClearedState::Cleared),
+        _ => None,
+    }
+}
+
+/// Undo the apostrophe a CSV export puts before text a spreadsheet would run as a formula
+/// (`export::csv_field`), so `'-Bonus` reads back as `-Bonus`.
+fn unformula(cell: String) -> String {
+    match cell.strip_prefix('\'') {
+        Some(rest) if rest.starts_with(['=', '+', '-', '@']) => rest.to_string(),
+        _ => cell,
+    }
+}
+
+/// Tag names in one cell, separated by `,` or `;`.
+fn tag_names(cell: &str) -> Vec<String> {
+    cell.split([',', ';'])
+        .map(str::trim)
+        .filter(|t| !t.is_empty())
+        .map(str::to_string)
+        .collect()
 }
 
 /// An empty cell, or one that is only zero (`0`, `0.00`, `-`), counts as no amount.
@@ -461,10 +610,30 @@ pub fn parse(
         return Ok(out);
     }
     let cell = |r: &[String], col: Option<usize>| -> String {
-        col.and_then(|c| r.get(c)).cloned().unwrap_or_default()
+        unformula(col.and_then(|c| r.get(c)).cloned().unwrap_or_default())
     };
     for (line, record) in data {
         if record.iter().all(String::is_empty) {
+            continue;
+        }
+        let skip = |reason: &str| Skipped {
+            line: *line,
+            reason: reason.into(),
+        };
+        if mapping.payee.is_some() && cell(record, mapping.payee) == EXAMPLE_PAYEE {
+            out.skipped.push(skip("an example row from the template"));
+            continue;
+        }
+        if !cell(record, mapping.transfer).is_empty() {
+            out.skipped.push(skip(
+                "a transfer between accounts: enter transfers in Cuneva, or restore a backup",
+            ));
+            continue;
+        }
+        if !cell(record, mapping.split).is_empty() {
+            out.skipped.push(skip(
+                "part of a split transaction: enter splits in Cuneva, or restore a backup",
+            ));
             continue;
         }
         let mut row = RawRow::new(*line);
@@ -518,6 +687,14 @@ pub fn parse(
         row.reference = (!reference.is_empty()).then_some(reference);
         let currency = cell(record, mapping.currency);
         row.currency = (!currency.is_empty()).then_some(currency);
+        let category = cell(record, mapping.category);
+        row.category = (!category.is_empty()).then_some(category);
+        row.tags = tag_names(&cell(record, mapping.tags));
+        if let Some(state) = cleared(&cell(record, mapping.cleared)) {
+            row.cleared = state;
+        }
+        let account = cell(record, mapping.account);
+        row.account = (!account.is_empty()).then_some(account);
         out.rows.push(row);
     }
     Ok(out)
@@ -661,6 +838,106 @@ mod tests {
         assert_eq!(p.rows.len(), 2);
         assert_eq!(p.rows[0].sign, Sign::Out);
         assert_eq!(p.rows[1].sign, Sign::In);
+    }
+
+    #[test]
+    fn the_template_maps_every_column_and_its_examples_are_skipped() {
+        let bytes = template();
+        let (text, _) = super::super::text::decode(&bytes);
+        let p = parse(&text, None, None).unwrap();
+        let m = &p.csv.as_ref().unwrap().mapping;
+        assert_eq!(
+            (
+                m.date,
+                m.payee,
+                m.category,
+                m.amount,
+                m.currency,
+                m.notes,
+                m.tags,
+                m.reference
+            ),
+            (
+                Some(0),
+                Some(1),
+                Some(2),
+                Some(3),
+                Some(4),
+                Some(5),
+                Some(6),
+                Some(7)
+            )
+        );
+        assert!(p.rows.is_empty(), "example rows are never imported");
+        assert_eq!(p.skipped.len(), 2);
+        assert!(p.skipped[0].reason.contains("example"));
+        // Once the examples are replaced, a row reads with category, tags and the decimal sign.
+        let filled = format!(
+            "{}\n2026-03-01,Shop,Food: Groceries,-12.50,,weekly,\"home; food\",R1\n",
+            TEMPLATE_HEADER.join(",")
+        );
+        let p = parse(&filled, None, None).unwrap();
+        assert_eq!(p.rows.len(), 1);
+        let r = &p.rows[0];
+        assert_eq!(r.category.as_deref(), Some("Food: Groceries"));
+        assert_eq!(r.tags, vec!["home", "food"]);
+        assert_eq!(r.notes, "weekly");
+        assert_eq!(r.reference.as_deref(), Some("R1"));
+    }
+
+    #[test]
+    fn cleared_cells_and_exported_formulas() {
+        let p = parse(
+            "Date,Payee,Amount,Cleared\n\
+             2026-03-01,'-Bonus,5.00,no\n\
+             2026-03-02,'Quoted,6.00,reconciled\n\
+             2026-03-03,Plain,7.00,\n",
+            None,
+            None,
+        )
+        .unwrap();
+        let rows: Vec<(&str, ClearedState)> = p
+            .rows
+            .iter()
+            .map(|r| (r.payee.as_deref().unwrap(), r.cleared))
+            .collect();
+        assert_eq!(
+            rows,
+            vec![
+                ("-Bonus", ClearedState::Uncleared),
+                ("'Quoted", ClearedState::Cleared),
+                ("Plain", ClearedState::Cleared),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_cuneva_export_is_recognised_and_transfers_and_splits_skipped() {
+        let text = "\u{feff}Date,Account,Payee,Category,Amount,Currency,Cleared,Notes,Tags,Transfer account,Split,Transaction ID\r\n\
+             2026-03-01,Main,Shop,Food: Groceries,-12.50,INR,cleared,,\"home, food\",,,T1\r\n\
+             2026-03-02,Main,,,-100.00,INR,uncleared,,,Savings,,T2\r\n\
+             2026-03-03,Main,Shop,Food: Groceries,-3.00,INR,cleared,,,,1 of 2,T3\r\n";
+        let p = parse(text.trim_start_matches('\u{feff}'), None, None).unwrap();
+        let m = &p.csv.as_ref().unwrap().mapping;
+        assert_eq!(
+            (m.account, m.transfer, m.split, m.reference, m.cleared),
+            (Some(1), Some(9), Some(10), Some(11), Some(6))
+        );
+        assert_eq!(p.rows.len(), 1);
+        assert_eq!(p.rows[0].account.as_deref(), Some("Main"));
+        assert_eq!(p.rows[0].tags, vec!["home", "food"]);
+        assert_eq!(p.rows[0].reference.as_deref(), Some("T1"));
+        let reasons: Vec<_> = p.skipped.iter().map(|s| s.reason.as_str()).collect();
+        assert!(reasons[0].starts_with("a transfer"));
+        assert!(reasons[1].starts_with("part of a split"));
+    }
+
+    #[test]
+    fn bank_headers_do_not_become_tags_or_accounts() {
+        let h = |list: &[&str]| list.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let m = guess(&h(&["Buchungstag", "Betrag", "Account", "Text"]));
+        assert_eq!((m.date, m.amount), (Some(0), Some(1)));
+        assert_eq!((m.tags, m.account, m.category), (None, None, None));
     }
 
     #[test]

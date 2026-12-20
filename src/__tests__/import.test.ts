@@ -10,7 +10,7 @@ import ImportPage from '@/pages/import/ImportPage.vue'
 import TransactionsPage from '@/pages/transactions/TransactionsPage.vue'
 import { buildRoutes } from '@/router/routes'
 import { __resetPreviewLedger, previewLedger } from '@/services/ledger/preview'
-import { exportFileName, locationName, type ImportBatch, type ImportPreview } from '@/services/statements'
+import { exportFileName, locationName, TEMPLATE_COLUMNS, type ImportBatch, type ImportPreview } from '@/services/statements'
 
 type Call = { cmd: string; args: Record<string, unknown> }
 
@@ -49,18 +49,20 @@ const PREVIEW: ImportPreview = {
   currencyDecimals: 2,
   currencyMismatch: false,
   rows: [
-    { index: 0, line: 2, date: '2026-04-01', amount: -45600, payee: null, notes: 'SWIGGY', status: 'new', matchDate: null, currency: null, include: true, rulePayeeId: null, ruleCategoryId: null, ruleTagIds: [], ruleNames: [] },
-    { index: 1, line: 3, date: '2026-04-02', amount: 12500000, payee: null, notes: 'SALARY', status: 'duplicate', matchDate: null, currency: null, include: false, rulePayeeId: null, ruleCategoryId: null, ruleTagIds: [], ruleNames: [] },
-    { index: 2, line: 4, date: '2026-04-03', amount: -500000, payee: null, notes: 'ATM', status: 'possible', matchDate: '2026-04-02', currency: null, include: false, rulePayeeId: null, ruleCategoryId: null, ruleTagIds: [], ruleNames: [] },
+    { index: 0, line: 2, date: '2026-04-01', amount: -45600, payee: null, notes: 'SWIGGY', status: 'new', matchDate: null, currency: null, include: true, categoryId: null, tagIds: [], rulePayeeId: null, ruleCategoryId: null, ruleTagIds: [], ruleNames: [] },
+    { index: 1, line: 3, date: '2026-04-02', amount: 12500000, payee: null, notes: 'SALARY', status: 'duplicate', matchDate: null, currency: null, include: false, categoryId: null, tagIds: [], rulePayeeId: null, ruleCategoryId: null, ruleTagIds: [], ruleNames: [] },
+    { index: 2, line: 4, date: '2026-04-03', amount: -500000, payee: null, notes: 'ATM', status: 'possible', matchDate: '2026-04-02', currency: null, include: false, categoryId: null, tagIds: [], rulePayeeId: null, ruleCategoryId: null, ruleTagIds: [], ruleNames: [] },
   ],
   skipped: [{ line: 9, reason: 'no amount' }],
   warnings: [],
   newCount: 1,
   duplicateCount: 1,
   possibleCount: 1,
+  unknownCategories: [],
+  unknownTags: [],
 }
 
-function backend() {
+function backend(preview: ImportPreview = PREVIEW) {
   const calls: Call[] = []
   const batches: ImportBatch[] = []
   let undoTries = 0
@@ -84,7 +86,11 @@ function backend() {
       case 'plugin:dialog|open':
         return 'content://com.android.providers.downloads.documents/document/april.csv'
       case 'import_preview':
-        return PREVIEW
+        return preview
+      case 'plugin:dialog|save':
+        return 'content://com.android.providers.downloads.documents/document/template.csv'
+      case 'import_csv_template':
+        return null
       case 'import_commit': {
         const include = args.include as number[]
         batches.push({ id: 'batch-1', accountId: ACCOUNT.id, source: 'csv', fileName: 'april.csv', rowCount: include.length, createdAt: '2026-12-17T08:00:00Z', undoneAt: null, remaining: include.length })
@@ -176,6 +182,48 @@ describe('statement import page', () => {
     expect((last.args.options as { csv: Record<string, unknown> }).csv).toMatchObject({ date: 0, amount: 2, payee: 1 })
     page.unmount()
   })
+
+  it('saves the CSV template where the user chooses', async () => {
+    const { calls } = backend()
+    const router = createRouter({ history: createMemoryHistory(), routes: buildRoutes() })
+    await router.push('/import')
+    const page = mount(ImportPage, { global: { plugins: [router] }, attachTo: document.body })
+    await flushPromises()
+    expect(document.body.textContent).toContain('Date, Payee, Category, Amount, Currency, Notes, Tags, Reference')
+    buttonWith('Save the CSV template')!.click()
+    await settle()
+    const save = calls.find((c) => c.cmd === 'plugin:dialog|save')!
+    expect(JSON.stringify(save.args)).toContain('Cuneva_import_template.csv')
+    expect(calls.find((c) => c.cmd === 'import_csv_template')!.args).toEqual({
+      target: 'content://com.android.providers.downloads.documents/document/template.csv',
+    })
+    page.unmount()
+  })
+
+  it('offers category, tags and cleared columns and names what Cuneva does not have', async () => {
+    const { calls } = backend({ ...PREVIEW, unknownCategories: ['Pets'], unknownTags: ['trip', 'work'] })
+    const router = createRouter({ history: createMemoryHistory(), routes: buildRoutes() })
+    await router.push('/import')
+    const page = mount(ImportPage, { global: { plugins: [router] }, attachTo: document.body })
+    await flushPromises()
+    buttonWith('Choose a statement file')!.click()
+    await flushPromises()
+    for (const field of ['category', 'tags', 'cleared']) {
+      const select = document.getElementById(`col-${field}`) as HTMLSelectElement
+      expect(select, field).toBeTruthy()
+      expect(document.querySelector(`label[for="col-${field}"]`), field).toBeTruthy()
+    }
+    expect(document.body.textContent).toContain('Some names are not in Cuneva')
+    expect(document.body.textContent).toContain('Categories: Pets.')
+    expect(document.body.textContent).toContain('Tags: trip, work.')
+    const tags = document.getElementById('col-tags') as HTMLSelectElement
+    tags.value = '1'
+    tags.dispatchEvent(new Event('change'))
+    await flushPromises()
+    const last = calls.filter((c) => c.cmd === 'import_preview').pop()!
+    expect((last.args.options as { csv: Record<string, unknown> }).csv).toMatchObject({ tags: 1 })
+    page.unmount()
+  })
 })
 
 describe('statement helpers', () => {
@@ -187,12 +235,19 @@ describe('statement helpers', () => {
     expect(locationName('/home/me/stmt.ofx')).toBe('stmt.ofx')
   })
 
+  it('lists the same template columns as the Rust template', () => {
+    const rust = readFileSync('src-tauri/src/import/csv.rs', 'utf8')
+    const block = rust.match(/TEMPLATE_HEADER: \[&str; \d+\] = \[([^\]]+)\]/)![1]!
+    const columns = [...block.matchAll(/"([^"]+)"/g)].map((m) => m[1])
+    expect(columns).toEqual([...TEMPLATE_COLUMNS])
+  })
+
   it('invokes only commands the Rust side registers', () => {
     const build = readFileSync('src-tauri/build.rs', 'utf8')
     const registered = new Set([...build.matchAll(/^\s+"([a-z_]+)",$/gm)].map((m) => m[1]!))
     const source = readFileSync('src/services/statements.ts', 'utf8')
     const invoked = [...source.matchAll(/invoke(?:<[^>]+>)?\('([a-z_]+)'/g)].map((m) => m[1]!)
-    expect(invoked.sort()).toEqual(['import_batch_list', 'import_commit', 'import_preview', 'import_undo', 'report_export', 'transaction_export'])
+    expect(invoked.sort()).toEqual(['import_batch_list', 'import_commit', 'import_csv_template', 'import_preview', 'import_undo', 'report_export', 'transaction_export'])
     for (const command of invoked) expect(registered, command).toContain(command)
     const capabilities = readFileSync('src-tauri/capabilities/default.json', 'utf8')
     for (const command of invoked) expect(capabilities).toContain(`allow-${command.replace(/_/g, '-')}`)
