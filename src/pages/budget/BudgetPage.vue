@@ -3,6 +3,7 @@ import { ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon, CopyIcon, InfoIcon,
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { toast } from 'vue-sonner'
+import MonthlyBudgetCard from '@/components/budget/MonthlyBudgetCard.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -206,6 +207,7 @@ const incomeName = (id: string | null) => (id ? (ledger.categoryById.get(id)?.na
         </CardContent>
       </Card>
 
+      <MonthlyBudgetCard :month="month" :month-label="monthLabel" :monthly="view?.monthly ?? null" :currency="currency" :decimals="decimals" :loading="loading" @changed="load" />
       <Alert v-if="view?.overspent" variant="destructive">
         <TriangleAlertIcon aria-hidden="true" />
         <AlertTitle>{{ view.overspent }} categor{{ view.overspent === 1 ? 'y is' : 'ies are' }} overspent</AlertTitle>
@@ -267,7 +269,7 @@ const incomeName = (id: string | null) => (id ? (ledger.categoryById.get(id)?.na
                 <span class="hidden text-right text-sm tabular-nums sm:block">{{ money(line.activity) }}</span>
                 <span
                   class="justify-self-end rounded-full px-2 py-0.5 text-right text-sm font-medium tabular-nums"
-                  :class="line.available < 0 ? 'bg-destructive/15 text-destructive' : line.available > 0 ? 'bg-success/15 text-success' : 'text-muted-foreground'"
+                  :class="line.available < 0 && line.budgeted ? 'bg-destructive/15 text-destructive' : line.available > 0 ? 'bg-success/15 text-success' : 'text-muted-foreground'"
                 >
                   {{ money(line.available) }}
                 </span>

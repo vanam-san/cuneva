@@ -82,6 +82,8 @@ const COMMANDS: &[&str] = &[
     "budget_set",
     "budget_view",
     "budget_copy_last_month",
+    "budget_monthly_set",
+    "budget_monthly_history",
     "report_run",
     "insights_run",
     "report_export",

@@ -11,6 +11,7 @@ import {
   OVERSPENT,
   foldTop,
   monthToDate,
+  monthlyBudgetSeries,
   previousRange,
   sankey,
   spendingTree,
@@ -144,6 +145,22 @@ describe('chart data for the Visualizations page', () => {
     expect(m.average[30]).toBe(610) // (330 + 600 + 900) / 3
   })
 
+  it('lays the monthly budget over a steady run of months, with gaps where it was off', () => {
+    const s = monthlyBudgetSeries(
+      [
+        { month: '2026-01', amount: 1000, carried: 0, available: 1000, spent: 1200, left: -200 },
+        { month: '2026-03', amount: 1000, carried: 0, available: 1000, spent: 600, left: 400 },
+      ],
+      '2026-03',
+      4,
+    )
+    expect(s.months).toEqual(['2025-12', '2026-01', '2026-02', '2026-03'])
+    expect(s.available).toEqual([null, 1000, null, 1000])
+    expect(s.spent).toEqual([null, 1200, null, 600])
+    expect(s.carriedOut).toEqual([null, 0, null, 400])
+    expect(s.over).toEqual([false, true, false, false])
+  })
+
   it('compares with the range of the same length just before', () => {
     expect(previousRange('2026-03-01', '2026-03-31')).toEqual({ from: '2026-01-29', to: '2026-02-28' })
     expect(previousRange('2026-01-01', '2026-01-01')).toEqual({ from: '2025-12-31', to: '2025-12-31' })
@@ -213,10 +230,11 @@ describe('Visualizations page', () => {
     const page = mount(VisualizationsPage, { global: { plugins: [router], stubs: { EChart: true } }, attachTo: document.body })
     await flushPromises()
     const text = document.body.textContent ?? ''
-    for (const title of ['Where the money went', 'This month so far', 'Spending by group', 'Daily spending', 'Top payees', 'Spending by tag', 'Spending by weekday', 'Income sources', 'Account balances']) {
+    for (const title of ['Where the money went', 'This month so far', 'Monthly budget', 'Spending by group', 'Daily spending', 'Top payees', 'Spending by tag', 'Spending by weekday', 'Income sources', 'Account balances']) {
       expect(text).toContain(title)
     }
     expect(text).toContain('Nothing to show for this period.')
+    expect(text).toContain('No monthly budget in the last 12 months.')
     expect(text).not.toContain('could not be made')
     page.unmount()
   })
@@ -236,6 +254,24 @@ describe('Visualizations page', () => {
     const flow = page.findAllComponents({ name: 'EChart' })[0]!
     expect(flow.attributes('label')).toMatch(/Where the money went: .*1,000.* in, .*400.* spent\. .*Left over/)
     expect(document.body.textContent).toContain('Left over')
+    page.unmount()
+  })
+
+  it('draws the monthly budget, and its line on this month so far', async () => {
+    const tree = await ledger.categoryTree()
+    const expense = tree.find((g) => g.kind === 'expense')!.categories[0]!
+    const bank = await ledger.accountCreate({ name: 'Bank', type: 'checking', currency: 'INR', onBudget: true, openingDate: '2026-01-01' })
+    const today = todayIso()
+    await ledger.transactionCreate({ accountId: bank.id, date: today, amount: -40000, categoryId: expense.id })
+    await ledger.budgetMonthlySet(today.slice(0, 7), 100000)
+    const router = createRouter({ history: createMemoryHistory(), routes: buildRoutes() })
+    await router.push('/visualizations')
+    const page = mount(VisualizationsPage, { global: { plugins: [router], stubs: { EChart: true } }, attachTo: document.body })
+    await flushPromises()
+    const labels = page.findAllComponents({ name: 'EChart' }).map((c) => c.attributes('label') ?? '')
+    expect(labels.find((l) => l.startsWith('Spent this month so far'))).toMatch(/Monthly budget: .*1,000/)
+    expect(labels.find((l) => l.startsWith('Monthly budget, last 12 months'))).toMatch(/1 month with a budget, 0 over\. .*400.* spent of .*1,000/)
+    expect(document.body.textContent).not.toContain('No monthly budget in the last 12 months.')
     page.unmount()
   })
 

@@ -61,6 +61,8 @@ export const tauriLedger: LedgerBackend = {
   budgetSet: (entry) => invoke('budget_set', { entry }),
   budgetView: (month) => invoke('budget_view', { month }),
   budgetCopyLastMonth: (month) => invoke('budget_copy_last_month', { month }),
+  budgetMonthlySet: (month, amount) => invoke('budget_monthly_set', { month, amount }),
+  budgetMonthlyHistory: (to, months) => invoke('budget_monthly_history', { to, months }),
   reportRun: (input) => invoke('report_run', { input }),
   insightsRun: (input) => invoke('insights_run', { input }),
 

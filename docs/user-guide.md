@@ -28,6 +28,9 @@ know the current one.
 - **Transactions:** tap **+** to record an expense, income or transfer. A transaction can be split
   across categories. Search and filters are at the top of the list.
 - **Budget:** give each category an amount every month. Money you don't spend can roll over.
+  You can also set one **monthly budget** for all your spending: what you don't spend is added to
+  the next month, and an overspend is not carried. A category you haven't given money to is never
+  shown as overspent.
 - **Schedules:** recurring bills and income. Cuneva can remind you before a bill is due and when
   one is overdue. Reminders are private on the lock screen unless you choose **Show details**, and
   they come back after the phone restarts.

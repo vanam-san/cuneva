@@ -1,0 +1,73 @@
+[
+  {
+    "name": "the leftover is added to next month; an overspend is not carried",
+    "amounts": { "2026-01": 3000000 },
+    "spent": { "2026-01": 2500000, "2026-02": 3700000, "2026-03": 1000000 },
+    "from": "2026-01",
+    "to": "2026-03",
+    "expected": [
+      { "month": "2026-01", "amount": 3000000, "carried": 0, "available": 3000000, "spent": 2500000, "left": 500000 },
+      { "month": "2026-02", "amount": 3000000, "carried": 500000, "available": 3500000, "spent": 3700000, "left": -200000 },
+      { "month": "2026-03", "amount": 3000000, "carried": 0, "available": 3000000, "spent": 1000000, "left": 2000000 }
+    ]
+  },
+  {
+    "name": "changing the amount, turning it off and on again",
+    "amounts": { "2026-01": 100000, "2026-02": 150000, "2026-03": 0, "2026-04": 100000 },
+    "spent": { "2026-01": 60000, "2026-02": 100000, "2026-03": 50000 },
+    "from": "2026-01",
+    "to": "2026-04",
+    "expected": [
+      { "month": "2026-01", "amount": 100000, "carried": 0, "available": 100000, "spent": 60000, "left": 40000 },
+      { "month": "2026-02", "amount": 150000, "carried": 40000, "available": 190000, "spent": 100000, "left": 90000 },
+      { "month": "2026-04", "amount": 100000, "carried": 0, "available": 100000, "spent": 0, "left": 100000 }
+    ]
+  },
+  {
+    "name": "months before the ones asked for still carry into them",
+    "amounts": { "2025-11": 1000 },
+    "spent": { "2025-11": 400, "2026-01": 1500 },
+    "from": "2026-01",
+    "to": "2026-01",
+    "expected": [
+      { "month": "2026-01", "amount": 1000, "carried": 1600, "available": 2600, "spent": 1500, "left": 1100 }
+    ]
+  },
+  {
+    "name": "set in the middle of the months asked for",
+    "amounts": { "2026-02": 500 },
+    "spent": { "2026-01": 999, "2026-02": 100, "2026-03": 700 },
+    "from": "2026-01",
+    "to": "2026-03",
+    "expected": [
+      { "month": "2026-02", "amount": 500, "carried": 0, "available": 500, "spent": 100, "left": 400 },
+      { "month": "2026-03", "amount": 500, "carried": 400, "available": 900, "spent": 700, "left": 200 }
+    ]
+  },
+  {
+    "name": "a refund lowers what was spent",
+    "amounts": { "2026-01": 1000 },
+    "spent": { "2026-01": -200 },
+    "from": "2026-01",
+    "to": "2026-01",
+    "expected": [
+      { "month": "2026-01", "amount": 1000, "carried": 0, "available": 1000, "spent": -200, "left": 1200 }
+    ]
+  },
+  {
+    "name": "no monthly budget set",
+    "amounts": {},
+    "spent": { "2026-01": 5000 },
+    "from": "2026-01",
+    "to": "2026-03",
+    "expected": []
+  },
+  {
+    "name": "set after the months asked for",
+    "amounts": { "2026-05": 1000 },
+    "spent": {},
+    "from": "2026-01",
+    "to": "2026-03",
+    "expected": []
+  }
+]

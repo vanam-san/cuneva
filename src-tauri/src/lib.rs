@@ -118,6 +118,8 @@ pub fn run() {
             commands::planning::budget_set,
             commands::planning::budget_view,
             commands::planning::budget_copy_last_month,
+            commands::planning::budget_monthly_set,
+            commands::planning::budget_monthly_history,
             commands::planning::report_run,
             commands::planning::insights_run,
             commands::planning::report_export,

@@ -35,7 +35,8 @@
       "carriedToBudget": 1700000,
       "available": 50000,
       "overspent": 0,
-      "lines": { "food": [150000, 800000, -900000, 50000], "rent": [0, 0, 0, 0] }
+      "lines": { "food": [150000, 800000, -900000, 50000], "rent": [0, 0, 0, 0] },
+      "unbudgeted": ["rent"]
     }
   },
   {
@@ -55,7 +56,8 @@
       "carriedToBudget": 1850000,
       "available": 0,
       "overspent": 0,
-      "lines": { "food": [0, 0, 0, 0], "rent": [0, 0, 0, 0] }
+      "lines": { "food": [0, 0, 0, 0], "rent": [0, 0, 0, 0] },
+      "unbudgeted": ["food", "rent"]
     }
   },
   {
@@ -163,6 +165,55 @@
     "categories": ["a"],
     "months": { "2026-05": { "income": 100 } },
     "target": "2026-03",
-    "expected": { "toBudget": 0, "carriedToBudget": 0, "available": 0, "overspent": 0, "lines": { "a": [0, 0, 0, 0] } }
+    "expected": { "toBudget": 0, "carriedToBudget": 0, "available": 0, "overspent": 0, "lines": { "a": [0, 0, 0, 0] }, "unbudgeted": ["a"] }
+  },
+  {
+    "name": "spending in a category with nothing assigned is not overspent",
+    "categories": ["food", "misc"],
+    "months": {
+      "2026-01": { "income": 100000, "assigned": { "food": 50000 }, "activity": { "food": -10000, "misc": -20000 } }
+    },
+    "target": "2026-01",
+    "expected": {
+      "toBudget": 50000,
+      "carriedToBudget": 0,
+      "available": 20000,
+      "overspent": 0,
+      "lines": { "food": [0, 50000, -10000, 40000], "misc": [0, 0, -20000, -20000] },
+      "unbudgeted": ["misc"]
+    }
+  },
+  {
+    "name": "spending with nothing assigned is taken from next month's To budget",
+    "categories": ["food", "misc"],
+    "months": {
+      "2026-01": { "income": 100000, "assigned": { "food": 50000 }, "activity": { "food": -10000, "misc": -20000 } }
+    },
+    "target": "2026-02",
+    "expected": {
+      "toBudget": 30000,
+      "carriedToBudget": 30000,
+      "available": 40000,
+      "overspent": 0,
+      "lines": { "food": [40000, 0, 0, 40000], "misc": [0, 0, 0, 0] },
+      "unbudgeted": ["misc"]
+    }
+  },
+  {
+    "name": "a category whose money ran out is unbudgeted the next month, even with rollover on",
+    "categories": ["a"],
+    "months": {
+      "2026-01": { "income": 10000, "assigned": { "a": 5000 }, "activity": { "a": -5000 } },
+      "2026-02": { "activity": { "a": -3000 } }
+    },
+    "target": "2026-03",
+    "expected": {
+      "toBudget": 2000,
+      "carriedToBudget": 2000,
+      "available": 0,
+      "overspent": 0,
+      "lines": { "a": [0, 0, 0, 0] },
+      "unbudgeted": ["a"]
+    }
   }
 ]

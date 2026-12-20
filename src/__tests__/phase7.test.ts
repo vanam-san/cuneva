@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { DEFAULT_SETTINGS, sanitizeSettings } from '@/config/settings'
-import { compute, nextMonth, previousMonth, spentShare, type MonthInput } from '@/lib/budget'
+import { compute, monthly, nextMonth, previousMonth, spentShare, type MonthInput } from '@/lib/budget'
 import { compactIndian, convertMinor, divideRate, formatIndian, groupDigits } from '@/lib/money'
 import { isBudgetAlertId, planBudgetAlerts } from '@/services/alerts'
 import { __resetPreviewLedger, previewLedger as ledger } from '@/services/ledger/preview'
@@ -19,6 +19,7 @@ const cases = JSON.parse(readFileSync('src-tauri/tests/fixtures/budget-cases.jso
     available: number
     overspent: number
     lines: Record<string, [number, number, number, number]>
+    unbudgeted?: string[]
   }
 }[]
 
@@ -36,6 +37,11 @@ describe('envelope budget (shared cases with Rust)', () => {
     }
   })
 
+  it.each(cases.map((c) => [c.name, c] as const))('%s: which categories are budgeted', (_name, c) => {
+    const month = compute(c.categories, c.months, c.target)
+    for (const line of month.lines) expect(line.budgeted, line.categoryId).toBe(!(c.expected.unbudgeted ?? []).includes(line.categoryId))
+  })
+
   it('steps months across years', () => {
     expect(previousMonth('2026-01')).toBe('2025-12')
     expect(nextMonth('2026-12')).toBe('2027-01')
@@ -45,6 +51,28 @@ describe('envelope budget (shared cases with Rust)', () => {
     expect(spentShare({ carried: 0, assigned: 10000, activity: -8000 })).toBe(0.8)
     expect(spentShare({ carried: 5000, assigned: 5000, activity: -12000 })).toBe(1.2)
     expect(spentShare({ carried: -2000, assigned: 2000, activity: -100 })).toBeNull()
+  })
+})
+
+/** The same hand-computed cases `cargo test` checks in `services::budget::monthly`. */
+const monthlyCases = JSON.parse(readFileSync('src-tauri/tests/fixtures/monthly-budget-cases.json', 'utf8')) as {
+  name: string
+  amounts: Record<string, number>
+  spent: Record<string, number>
+  from: string
+  to: string
+  expected: ReturnType<typeof monthly>
+}[]
+
+describe('monthly budget (shared cases with Rust)', () => {
+  it.each(monthlyCases.map((c) => [c.name, c] as const))('%s', (_name, c) => {
+    expect(monthly(c.amounts, c.spent, c.from, c.to)).toEqual(c.expected)
+  })
+
+  it('refuses a negative amount or a bad month', () => {
+    expect(() => monthly({ '2026-01': -1 }, {}, '2026-01', '2026-01')).toThrow()
+    expect(() => monthly({ '2026-1': 1 }, {}, '2026-01', '2026-01')).toThrow()
+    expect(() => monthly({}, {}, '2026-13', '2026-01')).toThrow()
   })
 })
 
@@ -155,6 +183,29 @@ describe('preview ledger: currencies, budget and reports', () => {
     view = await ledger.budgetView('2026-03')
     expect(view.missingRates).toBe(0)
     expect(view.lines.find((l) => l.categoryId === expense.id)!.activity).toBe(-200000 - 83200)
+  })
+
+  it('keeps a monthly budget and carries only what is left (D27)', async () => {
+    const { expense, bank } = await setup()
+    const other = (await ledger.categoryTree()).find((g) => g.kind === 'expense')!.categories[1]!
+    await ledger.transactionCreate({ accountId: bank.id, date: '2026-03-05', amount: -250000, categoryId: expense.id })
+    await ledger.transactionCreate({ accountId: bank.id, date: '2026-04-05', amount: -370000, categoryId: other.id })
+    await ledger.transactionCreate({ accountId: bank.id, date: '2026-05-05', amount: -100000, categoryId: expense.id })
+    expect((await ledger.budgetView('2026-03')).monthly).toBeNull()
+    await ledger.budgetMonthlySet('2026-03', 300000)
+    expect((await ledger.budgetView('2026-03')).monthly).toEqual({ month: '2026-03', amount: 300000, carried: 0, available: 300000, spent: 250000, left: 50000 })
+    expect((await ledger.budgetView('2026-04')).monthly).toMatchObject({ carried: 50000, available: 350000, spent: 370000, left: -20000 })
+    expect((await ledger.budgetView('2026-05')).monthly).toMatchObject({ carried: 0, available: 300000, left: 200000 })
+    // Nothing was assigned to these categories: their spending is not an overspend.
+    expect((await ledger.budgetView('2026-04')).overspent).toBe(0)
+    const history = await ledger.budgetMonthlyHistory('2026-05', 12)
+    expect(history.amount).toBe(300000)
+    expect(history.months.map((m) => m.month)).toEqual(['2026-03', '2026-04', '2026-05'])
+    await ledger.budgetMonthlySet('2026-05', null)
+    expect((await ledger.budgetView('2026-05')).monthly).toBeNull()
+    expect((await ledger.budgetMonthlyHistory('2026-05', 12)).amount).toBeNull()
+    await expect(ledger.budgetMonthlySet('2026-05', -1)).rejects.toThrow()
+    await expect(ledger.budgetMonthlyHistory('2026-05', 0)).rejects.toThrow()
   })
 
   it('copies last month only into categories with nothing assigned', async () => {
