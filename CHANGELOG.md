@@ -9,6 +9,10 @@ that project's history is in its own changelog.
 
 ## [Unreleased]
 
+### Added
+
+- The admin password is optional: skip it at setup, set it later or remove it in Settings → Security.
+
 ## [1.3.0] - 2026-12-20
 
 ### Added

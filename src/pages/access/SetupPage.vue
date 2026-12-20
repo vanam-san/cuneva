@@ -21,7 +21,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Spinner } from '@/components/ui/spinner'
-import { accessApi, accessErrorKind, accessErrorText, newPasswordProblem, normalizePassword } from '@/services/access'
+import { useConfirm } from '@/composables/useConfirm'
+import { accessApi, accessErrorKind, accessErrorText, newPasswordProblem, normalizePassword, NO_PASSWORD_WARNING } from '@/services/access'
 import {
   backupApi,
   chooseBackupSource,
@@ -38,6 +39,7 @@ import { useAccessStore } from '@/stores/access'
 
 const access = useAccessStore()
 const router = useRouter()
+const confirm = useConfirm()
 const preview = computed(() => access.status === 'inactive')
 
 /** Start fresh (choose a currency) or restore a backup (choose a file); both end with a new password. */
@@ -147,22 +149,20 @@ async function load() {
 }
 onMounted(load)
 
-async function finish() {
-  triedSubmit.value = true
-  submitError.value = null
-  if (passwordProblem.value || mismatch.value || preview.value) return
+/** Finish setup with `chosen` as the admin password, or with none (`null`, D26). */
+async function complete(chosen: string | null) {
   submitting.value = true
   try {
     if (mode.value === 'restore') {
       if (!source.value) return
       const restored = summary.value
-      await runRestore(() => access.setupRestore(source.value as string, password.value, openedWith.value))
+      await runRestore(() => access.setupRestore(source.value as string, chosen, openedWith.value))
       openedWith.value = null
       password.value = confirmPassword.value = ''
       reloadAfterRestore(restored ? `Backup restored: ${describeContents(restored)}.` : 'Backup restored.')
       return
     }
-    await access.setup(password.value, baseCurrency.value)
+    await access.setup(chosen, baseCurrency.value)
     password.value = confirmPassword.value = ''
     await router.replace('/')
   } catch (e) {
@@ -170,6 +170,27 @@ async function finish() {
   } finally {
     submitting.value = false
   }
+}
+
+async function finish() {
+  triedSubmit.value = true
+  submitError.value = null
+  if (passwordProblem.value || mismatch.value || preview.value) return
+  await complete(password.value)
+}
+
+/** Use Cuneva without an admin password, after a warning. One can be set later in Settings. */
+async function skipPassword() {
+  submitError.value = null
+  if (preview.value) return
+  const ok = await confirm({
+    title: 'Continue without a password?',
+    description: NO_PASSWORD_WARNING,
+    confirmLabel: 'Continue without a password',
+    cancelLabel: 'Set a password',
+    destructive: true,
+  })
+  if (ok) await complete(null)
 }
 </script>
 
@@ -222,7 +243,7 @@ async function finish() {
           <FilePlus2Icon class="size-5 shrink-0" aria-hidden="true" />
           <span>
             <span class="block font-medium">{{ existingData ? 'Continue with the records on this device' : 'Start fresh' }}</span>
-            <span class="block text-xs">Choose a currency and an admin password.</span>
+            <span class="block text-xs">Choose a currency and, if you like, an admin password.</span>
           </span>
         </Button>
         <Button
@@ -383,6 +404,12 @@ async function finish() {
               <Spinner v-if="submitting" class="size-4" />
               {{ mode === 'restore' ? 'Restore and finish' : 'Finish setup' }}
             </Button>
+          </div>
+          <div class="border-t pt-4 text-center">
+            <Button type="button" variant="link" class="text-muted-foreground h-auto p-0" :disabled="submitting || preview" @click="skipPassword">
+              Skip for now
+            </Button>
+            <p class="text-muted-foreground mt-1 text-xs">Use Cuneva without a password. You can set one later in Settings.</p>
           </div>
         </form>
       </CardContent>

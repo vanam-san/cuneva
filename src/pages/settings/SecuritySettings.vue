@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { InfoIcon, LockIcon } from '@lucide/vue'
+import { InfoIcon, LockIcon, LockOpenIcon, ShieldAlertIcon } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import { toast } from 'vue-sonner'
 import PasswordInput from '@/components/shared/PasswordInput.vue'
@@ -10,12 +10,14 @@ import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
-import { accessErrorText, newPasswordProblem, normalizePassword, type AutoLock } from '@/services/access'
+import { useConfirm } from '@/composables/useConfirm'
+import { accessErrorText, newPasswordProblem, normalizePassword, NO_PASSWORD_WARNING, type AutoLock } from '@/services/access'
 import { reportError } from '@/services/errors'
 import { useAccessStore } from '@/stores/access'
 
 const access = useAccessStore()
 const preview = computed(() => access.status === 'inactive')
+const confirm = useConfirm()
 
 // ------------------------------------------------------------ auto-lock
 interface Choice {
@@ -76,21 +78,50 @@ const mismatch = computed(() => normalizePassword(next.value) !== normalizePassw
 const showNextProblem = computed(() => (tried.value || next.value.length > 0) && nextProblem.value !== null)
 const showMismatch = computed(() => (tried.value || repeat.value.length > 0) && !nextProblem.value && mismatch.value)
 
+/** Change the password, or set a first one when there is none (no current password then). */
 async function changePassword() {
   tried.value = true
   changeError.value = null
-  if (!current.value || nextProblem.value || mismatch.value || preview.value) return
+  const had = access.hasPassword
+  if ((had && !current.value) || nextProblem.value || mismatch.value || preview.value) return
   changing.value = true
   try {
-    await access.changePassword(current.value, next.value)
+    await access.changePassword(had ? current.value : '', next.value)
     current.value = next.value = repeat.value = ''
     tried.value = false
-    toast.success('Admin password changed')
+    toast.success(had ? 'Admin password changed' : 'Admin password set. Cuneva now locks.')
   } catch (e) {
     changeError.value = accessErrorText(e)
     current.value = ''
   } finally {
     changing.value = false
+  }
+}
+
+// ------------------------------------------------------ remove password
+const removeCurrent = ref('')
+const removing = ref(false)
+const removeError = ref<string | null>(null)
+
+async function removePassword() {
+  removeError.value = null
+  if (!removeCurrent.value || preview.value) return
+  const ok = await confirm({
+    title: 'Remove the admin password?',
+    description: NO_PASSWORD_WARNING,
+    confirmLabel: 'Remove password',
+    destructive: true,
+  })
+  if (!ok) return
+  removing.value = true
+  try {
+    await access.removePassword(removeCurrent.value)
+    toast.success('Admin password removed. Cuneva no longer locks.')
+  } catch (e) {
+    removeError.value = accessErrorText(e)
+  } finally {
+    removeCurrent.value = ''
+    removing.value = false
   }
 }
 </script>
@@ -102,8 +133,13 @@ async function changePassword() {
       <AlertTitle>Browser preview</AlertTitle>
       <AlertDescription>The app lock works only in the Android app. These settings are shown here but cannot be changed.</AlertDescription>
     </Alert>
+    <Alert v-if="!access.hasPassword" variant="destructive">
+      <ShieldAlertIcon aria-hidden="true" />
+      <AlertTitle>No admin password</AlertTitle>
+      <AlertDescription>Cuneva never locks, so anyone holding your phone can open it. Set a password below to turn on the app lock.</AlertDescription>
+    </Alert>
 
-    <Card>
+    <Card v-if="access.hasPassword">
       <CardHeader>
         <CardTitle class="text-base">App lock</CardTitle>
         <CardDescription>The admin password locks the app on this device. It does not encrypt your data.</CardDescription>
@@ -154,12 +190,15 @@ async function changePassword() {
 
     <Card>
       <CardHeader>
-        <CardTitle class="text-base">Change the admin password</CardTitle>
-        <CardDescription>You need the current password. The new one applies on this device only.</CardDescription>
+        <CardTitle class="text-base">{{ access.hasPassword ? 'Change the admin password' : 'Set an admin password' }}</CardTitle>
+        <CardDescription v-if="access.hasPassword">You need the current password. The new one applies on this device only.</CardDescription>
+        <CardDescription v-else>
+          It locks the app on this device. It does not encrypt your data, and it is never stored in a backup.
+        </CardDescription>
       </CardHeader>
       <CardContent>
         <form class="space-y-4" novalidate @submit.prevent="changePassword">
-          <div class="space-y-2">
+          <div v-if="access.hasPassword" class="space-y-2">
             <Label for="current-password">Current password</Label>
             <PasswordInput
               id="current-password"
@@ -198,7 +237,35 @@ async function changePassword() {
           <p v-if="changeError" class="text-destructive text-sm" role="alert">{{ changeError }}</p>
           <Button type="submit" :disabled="changing || preview">
             <Spinner v-if="changing" class="size-4" />
-            Change password
+            {{ access.hasPassword ? 'Change password' : 'Set password' }}
+          </Button>
+        </form>
+      </CardContent>
+    </Card>
+
+    <Card v-if="access.hasPassword">
+      <CardHeader>
+        <CardTitle class="text-base">Remove the admin password</CardTitle>
+        <CardDescription>Cuneva then opens without a password and never locks. You can set a new one at any time.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form class="space-y-4" novalidate @submit.prevent="removePassword">
+          <div class="space-y-2">
+            <Label for="remove-current-password">Current password</Label>
+            <PasswordInput
+              id="remove-current-password"
+              v-model="removeCurrent"
+              autocomplete="current-password"
+              :disabled="preview || removing"
+              :aria-invalid="removeError ? true : undefined"
+              :aria-describedby="removeError ? 'remove-password-error' : undefined"
+            />
+          </div>
+          <p v-if="removeError" id="remove-password-error" class="text-destructive text-sm" role="alert">{{ removeError }}</p>
+          <Button type="submit" variant="outline" :disabled="!removeCurrent || removing || preview">
+            <Spinner v-if="removing" class="size-4" />
+            <LockOpenIcon v-else aria-hidden="true" />
+            Remove password
           </Button>
         </form>
       </CardContent>

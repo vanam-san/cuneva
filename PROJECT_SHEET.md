@@ -13,7 +13,7 @@ starter) plus the global baseline <https://github.com/vanam-san/agents.md/blob/m
 | Platforms | **Android only** (arm64-v8a; x86_64 debug for the emulator), phones and tablets. Windows, Linux, macOS and iOS are out of scope (D10). |
 | Storage | One SQLite file (rusqlite, `bundled`, so every device runs the same SQLite version) |
 | Portability | A backup made on any Android device restores on any other, including a fresh install |
-| Access | One local **admin** password (Argon2id), app lock and auto-lock |
+| Access | One optional local **admin** password (Argon2id, D26), app lock and auto-lock |
 | Inspiration | Actual Budget (envelope budget, schedules, rules, local-first), Sure (accounts, merchants, tags, CSV mapping, net worth), [fintrack](https://github.com/AshishKapoor/fintrack) (ledger integrity, day/week/month views, keyboard-first register, quick-add with autocomplete, budget and bill alerts, OFX/QIF import, XLSX/JSON export). Ideas only; no code is copied. |
 | Initial version | 0.1.0 (pre-release) → 1.2.0 at Phase 9 (first release; 1.2.0 because the starter's `v1.1.0` tag stays on GitHub) |
 | Lockfiles | `bun.lock`, `src-tauri/Cargo.lock` |
@@ -87,7 +87,7 @@ This covers a malformed restored file as well as bugs.
 
 | Area | Requirement |
 |---|---|
-| First run | Choose **Create new** or **Restore from backup**, then set the admin password. Restore also sets a new password. |
+| First run | Choose **Create new** or **Restore from backup**, then set the admin password, or skip it after a warning (D26). Restore also sets a new password, or none. |
 | Lock | Unlock screen; manual lock; auto-lock after N minutes idle (default 5); lock when the app goes to the background (on by default, after a 30 s grace period, paused while a system file picker is open; can be switched off); slower retries after repeated failures. |
 | Accounts | CRUD, archive, balances per account and in total, net worth (assets minus liabilities), off-budget accounts |
 | Transactions | CRUD, transfers between accounts, splits, cleared and reconciled state, search, filters (date, account, category, payee, tag, amount), bulk edit and delete. **Day, week and month views.** |
@@ -106,7 +106,7 @@ This covers a malformed restored file as well as bugs.
 | Foreign-currency accounts | An account can hold another currency, such as a USD wallet. Transfers between currencies ask for the rate or for both amounts. |
 | Exchange rates | Rates are entered by hand in Settings → Currencies, with a date history. Reports and net worth convert to INR with the rate in effect on each date. No online rate lookup, because the app is local-only. |
 | Backup and restore | Manual export to a location the user picks (Storage Access Framework). Optional encryption with a backup password set once (D5). Optional automatic daily backups in app-private storage, keeping 7, and a reminder to export, because uninstalling the app deletes app-private storage (D8). Safety backup before every restore and migration. |
-| Settings | General, appearance, currency, security (change admin password, auto-lock), data (backup, restore, wipe), about |
+| Settings | General, appearance, currency, security (set, change or remove the admin password, auto-lock), data (backup, restore, wipe), about |
 
 **Out of scope for v1.0:**
 - syncing or merging two devices (a restore replaces the data)
@@ -174,7 +174,7 @@ restore as before.
      the restored data opens. This is the "reset admin password on installation with an old
      restore file" flow.
    - **Existing install:** the current admin password is required to restore, and it stays
-     unchanged.
+     unchanged. Without an admin password (D26) the restore is confirmed in its dialog only.
 
 ## 6. Security and privacy notes
 
@@ -190,6 +190,10 @@ restore as before.
   leaves the device.
 - `access.json` is always written to a temporary file and renamed into place, so an interrupted
   password change leaves either the old or the new password working.
+- The admin password is optional (D26). Without one, `access.json` holds no verifier, the app
+  never locks, and anyone holding the phone can open it; setup and Settings say so before the
+  password is skipped or removed. Removing it needs the current password, which counts toward
+  the retry wait.
 - Deleting `access.json` brings back the setup wizard with the existing data. This is the same
   trade-off as above: the lock protects the app, not the file.
 - Sensitive IPC commands return `Locked` until the app is unlocked. The frontend clears its stores
@@ -259,6 +263,7 @@ Visual Studio. Every check and build runs through `scripts/docker.ps1`.
 | D23 | Missing exchange rate | **Decided 2026-12-19 (Phase 7):** an amount in another currency is converted with the latest rate saved on or before its date. With no such rate it is left out of converted totals (budget, reports, net worth, dashboard) and counted: the screen says "N amounts have no exchange rate" and links to adding one. Nothing is guessed and nothing is fetched online. |
 | D24 | Number grouping | **Decided 2026-12-19 (Phase 7):** rupee amounts always use Indian grouping (₹1,23,456.78), whatever the language; other currencies use the language's international grouping. |
 | D25 | Transfers between currencies | **Decided 2026-12-19 (Phase 7):** migration 0003 rebuilds the `ledger_violations` view so SQLite checks both sides: the receiving side keeps the amount sent, its currency and the rate, and they must match the sending side exactly. Schema 3; backups of schema 1 and 2 still restore (golden fixtures v1, v2 and v3). |
+| D26 | Optional admin password | **Decided 2026-12-20 (after 1.3.0):** the admin password can be skipped at setup (fresh or restore) after a warning, set later in Settings → Security, and removed there with the current password. `access.json` then has `"verifier": null`; the app never locks and auto-lock settings are kept for a later password. Older versions treat such a file as damaged and run setup again (the data stays). |
 
 
 ## 10. Name check: "Cuneva" (checked 2026-12-15, web search only; not legal advice)

@@ -1,5 +1,6 @@
-//! `access.json`: the device-local access file. It holds the password verifier, the failed-try
-//! counter and the auto-lock settings. It never goes into the data file or a backup.
+//! `access.json`: the device-local access file. It holds the password verifier (if the owner set a
+//! password), the failed-try counter and the auto-lock settings. It never goes into the data file
+//! or a backup.
 //!
 //! Every write goes to `access.json.tmp`, is flushed to disk and then renamed over the old file.
 //! A rename within one directory is atomic, so after a crash or power cut the file holds either
@@ -64,8 +65,10 @@ impl AutoLock {
 pub struct AccessFile {
     pub format: String,
     pub format_version: u32,
-    /// Argon2id PHC string.
-    pub verifier: String,
+    /// Argon2id PHC string, or `None` when the owner chose to use Cuneva without a password
+    /// (PROJECT_SHEET D26).
+    #[serde(default)]
+    pub verifier: Option<String>,
     /// Wrong passwords since the last right one.
     #[serde(default)]
     pub failed_attempts: u32,
@@ -77,7 +80,7 @@ pub struct AccessFile {
 }
 
 impl AccessFile {
-    pub fn new(verifier: String) -> Self {
+    pub fn new(verifier: Option<String>) -> Self {
         Self {
             format: FORMAT.into(),
             format_version: FORMAT_VERSION,
@@ -147,7 +150,8 @@ fn parse(bytes: &[u8]) -> Option<AccessFile> {
     if file.format != FORMAT || file.format_version != FORMAT_VERSION {
         return None;
     }
-    if file.verifier.is_empty() || file.auto_lock.check().is_err() {
+    // A missing verifier means "no password"; an empty one is damage.
+    if file.verifier.as_deref() == Some("") || file.auto_lock.check().is_err() {
         return None;
     }
     Some(file)
@@ -186,7 +190,42 @@ mod tests {
     use super::*;
 
     fn sample() -> AccessFile {
-        AccessFile::new("$argon2id$v=19$m=64,t=1,p=1$c2FsdA$aGFzaA".into())
+        AccessFile::new(Some("$argon2id$v=19$m=64,t=1,p=1$c2FsdA$aGFzaA".into()))
+    }
+
+    #[test]
+    fn a_file_written_by_1_3_0_still_loads_with_its_password() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(ACCESS_FILE_NAME);
+        fs::write(
+            &path,
+            br#"{"format":"cuneva-access","format_version":1,"verifier":"$argon2id$v=19$m=64,t=1,p=1$c2FsdA$aGFzaA","failed_attempts":2,"retry_after_ms":0,"auto_lock":{"idleMinutes":5,"lockOnBackground":true,"backgroundGraceSeconds":30}}"#,
+        )
+        .unwrap();
+        match load(&path, 1).unwrap() {
+            Loaded::Ok(read) => {
+                assert_eq!(read.verifier, sample().verifier);
+                assert_eq!(read.failed_attempts, 2);
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_file_without_a_password_round_trips() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(ACCESS_FILE_NAME);
+        let open = AccessFile::new(None);
+        save(&path, &open).unwrap();
+        assert!(
+            fs::read_to_string(&path)
+                .unwrap()
+                .contains("\"verifier\": null")
+        );
+        match load(&path, 1).unwrap() {
+            Loaded::Ok(read) => assert_eq!(read, open),
+            other => panic!("{other:?}"),
+        }
     }
 
     #[test]
@@ -227,7 +266,7 @@ mod tests {
         // Block the temporary file: creating it fails, as a full disk would.
         fs::create_dir(tmp_path(&path)).unwrap();
         let mut changed = sample();
-        changed.verifier = "$argon2id$other".into();
+        changed.verifier = Some("$argon2id$other".into());
         assert!(save(&path, &changed).is_err());
         match load(&path, 1).unwrap() {
             Loaded::Ok(read) => assert_eq!(read, sample()),

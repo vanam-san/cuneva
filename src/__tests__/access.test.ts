@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { useAppLock } from '@/composables/useAppLock'
+import { confirmState, settleConfirm } from '@/composables/useConfirm'
 import { buildRoutes } from '@/router/routes'
 import {
   accessErrorKind,
@@ -41,6 +42,7 @@ function mockAccess(initial: Partial<AccessDetails> & { password?: string } = {}
     failedAttempts: 0,
     autoLock: { ...DEFAULT_AUTO_LOCK },
     damagedFileMoved: false,
+    hasPassword: password !== null,
     ...rest,
   }
   const calls: Call[] = []
@@ -59,7 +61,8 @@ function mockAccess(initial: Partial<AccessDetails> & { password?: string } = {}
           existingData: false,
         }
       case 'access_setup':
-        password = args.password as string
+        password = (args.password as string | null) ?? null
+        state.hasPassword = password !== null
         state.state = 'unlocked'
         return { ...state }
       case 'access_unlock':
@@ -73,14 +76,20 @@ function mockAccess(initial: Partial<AccessDetails> & { password?: string } = {}
         state.state = 'unlocked'
         return { ...state }
       case 'access_lock':
-        state.state = 'locked'
+        if (state.hasPassword) state.state = 'locked'
         return { ...state }
       case 'access_touch':
         if (state.state !== 'unlocked') throw 'locked: unlock Cuneva to continue'
         return { ...state }
       case 'access_change_password':
-        if (args.current !== password) throw 'wrong password: that is not the admin password'
+        if (password !== null && args.current !== password) throw 'wrong password: that is not the admin password'
         password = args.newPassword as string
+        state.hasPassword = true
+        return { ...state }
+      case 'access_remove_password':
+        if (args.current !== password) throw 'wrong password: that is not the admin password'
+        password = null
+        state.hasPassword = false
         return { ...state }
       case 'access_set_auto_lock':
         state.autoLock = args.autoLock as AccessDetails['autoLock']
@@ -107,7 +116,8 @@ function mockAccess(initial: Partial<AccessDetails> & { password?: string } = {}
         }
       case 'access_setup_restore':
         if (state.state !== 'needs-setup') throw 'not saved: setup is already complete on this device'
-        password = args.password as string
+        password = (args.password as string | null) ?? null
+        state.hasPassword = password !== null
         state.state = 'unlocked'
         return { ...state }
       case 'plugin:log|log':
@@ -504,6 +514,118 @@ describe('lock screens', () => {
     await page.find('select#idle-lock').setValue('15')
     await flushPromises()
     expect(access.autoLock.idleMinutes).toBe(15)
+    page.unmount()
+  })
+
+  it('setup: skipping the password warns first, then sets up without one', async () => {
+    const backend = mockAccess()
+    const access = useAccessStore()
+    await access.init()
+    const page = await mountPage(SetupPage, '/setup')
+    await flushPromises()
+    await page.findAll('button').find((b) => b.text().includes('Start fresh'))!.trigger('click')
+    await page.findAll('button').find((b) => b.text().includes('Next'))!.trigger('click')
+    const skip = () => page.findAll('button').find((b) => b.text().includes('Skip for now'))!
+
+    // Cancelling the warning changes nothing.
+    await skip().trigger('click')
+    expect(confirmState.open).toBe(true)
+    expect(confirmState.description).toContain('anyone holding your phone can open Cuneva')
+    settleConfirm(false)
+    await flushPromises()
+    expect(backend.calls.some((c) => c.cmd === 'access_setup')).toBe(false)
+
+    await skip().trigger('click')
+    settleConfirm(true)
+    await flushPromises()
+    expect(backend.calls.find((c) => c.cmd === 'access_setup')!.args).toEqual({ password: null, baseCurrency: 'INR' })
+    expect(access.status).toBe('unlocked')
+    expect(access.hasPassword).toBe(false)
+    // Without a password the app does not lock.
+    await access.lock()
+    expect(backend.calls.some((c) => c.cmd === 'access_lock')).toBe(false)
+    expect(access.status).toBe('unlocked')
+    page.unmount()
+  })
+
+  it('setup: a backup can be restored without setting a password', async () => {
+    const reload = vi.spyOn(pageReload, 'reload').mockImplementation(() => undefined)
+    const backend = mockAccess()
+    const access = useAccessStore()
+    await access.init()
+    const page = await mountPage(SetupPage, '/setup')
+    await flushPromises()
+    await page.findAll('button').find((b) => b.text().includes('Restore from a backup'))!.trigger('click')
+    await page.findAll('button').find((b) => b.text().includes('Choose a backup file'))!.trigger('click')
+    await flushPromises()
+    await page.findAll('button').find((b) => b.text().includes('Next'))!.trigger('click')
+    await page.findAll('button').find((b) => b.text().includes('Skip for now'))!.trigger('click')
+    settleConfirm(true)
+    await flushPromises()
+    expect(backend.calls.find((c) => c.cmd === 'access_setup_restore')!.args).toMatchObject({ password: null, backupPassword: null })
+    expect(reload).toHaveBeenCalledOnce()
+    reload.mockRestore()
+    page.unmount()
+  })
+
+  it('security settings: without a password, offers to set one and hides the lock controls', async () => {
+    const backend = mockAccess({ hasPassword: false, state: 'unlocked' })
+    const access = useAccessStore()
+    await access.init()
+    const page = await mountPage(SecuritySettings, '/settings/security')
+    expect(page.text()).toContain('No admin password')
+    expect(page.text()).toContain('Set an admin password')
+    expect(page.find('select#idle-lock').exists()).toBe(false)
+    expect(page.find('input#current-password').exists()).toBe(false)
+    expect(page.text()).not.toContain('Remove the admin password')
+
+    await page.find('input#next-password').setValue('my first password')
+    await page.find('input#repeat-password').setValue('my first password')
+    await page.find('form').trigger('submit')
+    await flushPromises()
+    expect(backend.calls.find((c) => c.cmd === 'access_change_password')!.args).toEqual({ current: '', newPassword: 'my first password' })
+    expect(backend.password()).toBe('my first password')
+    expect(access.hasPassword).toBe(true)
+    expect(page.find('select#idle-lock').exists()).toBe(true)
+    expect(page.text()).toContain('Remove the admin password')
+    page.unmount()
+  })
+
+  it('security settings: removes the password with the current one, after a warning', async () => {
+    const backend = mockAccess({ password: 'right password' })
+    const access = useAccessStore()
+    await access.init()
+    await access.unlock('right password')
+    const page = await mountPage(SecuritySettings, '/settings/security')
+    const field = () => page.find('input#remove-current-password')
+    const submit = () => field().element.closest('form')!.dispatchEvent(new Event('submit'))
+
+    await field().setValue('wrong password')
+    submit()
+    await flushPromises()
+    expect(confirmState.title).toBe('Remove the admin password?')
+    settleConfirm(true)
+    await flushPromises()
+    expect(page.find('#remove-password-error').text()).toContain('That is not the admin password.')
+    expect(access.hasPassword).toBe(true)
+
+    // Cancelling keeps the password.
+    await field().setValue('right password')
+    submit()
+    await flushPromises()
+    settleConfirm(false)
+    await flushPromises()
+    expect(backend.calls.filter((c) => c.cmd === 'access_remove_password')).toHaveLength(1)
+
+    await field().setValue('right password')
+    submit()
+    await flushPromises()
+    settleConfirm(true)
+    await flushPromises()
+    expect(backend.password()).toBeNull()
+    expect(access.hasPassword).toBe(false)
+    expect(page.text()).toContain('No admin password')
+    expect(page.find('select#idle-lock').exists()).toBe(false)
     page.unmount()
   })
 

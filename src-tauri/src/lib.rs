@@ -46,6 +46,7 @@ pub fn run() {
             commands::access::access_lock,
             commands::access::access_touch,
             commands::access::access_change_password,
+            commands::access::access_remove_password,
             commands::access::access_set_auto_lock,
             commands::backup::access_setup_restore,
             commands::backup::backup_status,

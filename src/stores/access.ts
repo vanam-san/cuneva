@@ -8,9 +8,10 @@ import { backupApi } from '@/services/backup'
  * State of the admin app lock (PROJECT_SHEET §4, Phase 3). Rust holds the real lock; this store
  * mirrors it for routing and the lock screens.
  *
- * - `needs-setup`: no admin password yet; only the setup wizard is reachable.
+ * - `needs-setup`: not set up yet; only the setup wizard is reachable.
  * - `locked`: an admin password exists and the app is locked; only the unlock screen is reachable.
- * - `unlocked`: the app is open; the setup and unlock screens send you to the dashboard.
+ * - `unlocked`: the app is open; the setup and unlock screens send you to the dashboard. Without an
+ *   admin password (`hasPassword` false, D26) it stays here and never locks.
  * - `inactive`: a plain browser preview, which has no lock; nothing is gated and every screen,
  *   including setup and unlock, can be opened (with a notice).
  */
@@ -43,6 +44,8 @@ export const useAccessStore = defineStore('access', () => {
 
   const autoLock = computed<AutoLock>(() => details.value?.autoLock ?? DEFAULT_AUTO_LOCK)
   const retryAfterSeconds = computed(() => details.value?.retryAfterSeconds ?? 0)
+  /** An admin password is set. The browser preview shows the screens as if one were. */
+  const hasPassword = computed(() => details.value?.hasPassword ?? true)
 
   function apply(next: AccessDetails) {
     const was = status.value
@@ -78,17 +81,19 @@ export const useAccessStore = defineStore('access', () => {
     }
   }
 
-  const setup = (password: string, baseCurrency: string) => call(() => accessApi.setup(password, baseCurrency))
+  const setup = (password: string | null, baseCurrency: string) => call(() => accessApi.setup(password, baseCurrency))
   const unlock = (password: string) => call(() => accessApi.unlock(password))
   const changePassword = (current: string, next: string) => call(() => accessApi.changePassword(current, next))
+  const removePassword = (current: string) => call(() => accessApi.removePassword(current))
   const setAutoLock = (value: AutoLock) => call(() => accessApi.setAutoLock(value))
   /**
-   * First run: restore a backup (a location from the file picker) and set a new admin password.
+   * First run: restore a backup (a location from the file picker) and set a new admin password, or
+   * none (`null`).
    * The page reloads right after, so the new "unlocked" state is not applied here: it would start
    * the unlock work (redirect, schedule chores, ledger load), whose replies would then arrive in
    * the reloading page as errors. The reloaded page reads the state from Rust.
    */
-  async function setupRestore(source: string, password: string, backupPassword?: string | null): Promise<void> {
+  async function setupRestore(source: string, password: string | null, backupPassword?: string | null): Promise<void> {
     try {
       await backupApi.setupRestore(source, password, backupPassword)
     } catch (e) {
@@ -98,7 +103,7 @@ export const useAccessStore = defineStore('access', () => {
   }
 
   async function lock() {
-    if (status.value !== 'unlocked') return
+    if (status.value !== 'unlocked' || !hasPassword.value) return
     await call(() => accessApi.lock())
   }
 
@@ -120,6 +125,7 @@ export const useAccessStore = defineStore('access', () => {
     details,
     autoLock,
     retryAfterSeconds,
+    hasPassword,
     init,
     refresh,
     setup,
@@ -127,6 +133,7 @@ export const useAccessStore = defineStore('access', () => {
     unlock,
     lock,
     changePassword,
+    removePassword,
     setAutoLock,
     markLocked,
     onLock,

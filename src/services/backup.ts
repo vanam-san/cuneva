@@ -90,10 +90,11 @@ export const backupApi = {
   setEncryption: (enabled: boolean, password?: string | null) =>
     invoke<BackupStatus>('backup_set_encryption', { enabled, password: backupPw(password) }),
   setAuto: (enabled: boolean) => invoke<BackupStatus>('backup_set_auto', { enabled }),
-  setupRestore: (source: string, password: string, backupPassword?: string | null) =>
+  /** `password` null: open the restored data without an admin password (D26). */
+  setupRestore: (source: string, password: string | null, backupPassword?: string | null) =>
     invoke<AccessDetails>('access_setup_restore', {
       source,
-      password: normalizePassword(password),
+      password: password === null ? null : normalizePassword(password),
       backupPassword: backupPw(backupPassword),
     }),
 }

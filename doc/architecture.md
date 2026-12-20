@@ -191,10 +191,13 @@ flowchart TB
   as the state changes.
 - **App lock (Phase 3).** Rust is the authority; the UI mirrors it.
   - `access/` holds the lock state and `access.json` (device-local, next to `cuneva.db`, never in
-    the data file or a backup): an Argon2id PHC verifier (64 MiB, t=3, p=1), the failed-try
-    count and retry deadline, and the auto-lock settings. Writes go to `access.json.tmp`, are
-    fsynced and renamed, so an interrupted password change leaves the old password working. An
-    unreadable file is moved to `access.json.damaged-<ms>` and setup runs again (the data stays).
+    the data file or a backup): an Argon2id PHC verifier (64 MiB, t=3, p=1), or `null` when the
+    owner chose no password (D26: the status reports `hasPassword: false`, the app counts as
+    unlocked and never locks, and `access_remove_password` / `access_change_password` remove or
+    set one), the failed-try count and retry deadline, and the auto-lock settings. Writes go to
+    `access.json.tmp`, are fsynced and renamed, so an interrupted password change leaves the old
+    password working. An unreadable file is moved to `access.json.damaged-<ms>` and setup runs
+    again (the data stays).
   - `Vault` (the only managed state) pairs the database with the lock. `conn()` returns `Locked`
     unless unlocked, so every ledger and planning command is gated. `prefs_conn()` serves the
     `settings` key-value commands, which the lock screens need; `setup_conn()` works only before
