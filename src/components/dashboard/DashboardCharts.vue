@@ -7,6 +7,7 @@ import EChart from '@/components/charts/EChart.vue'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useChartTheme } from '@/composables/useChartTheme'
+import { cssVarColor } from '@/lib/cssColor'
 import { foldTop, monthToDate, monthToDateStart } from '@/lib/insights'
 import { compactIndian, formatMinor } from '@/lib/money'
 import { todayIso } from '@/lib/register'
@@ -22,6 +23,8 @@ import { formatMoney, useLedgerStore } from '@/stores/ledger'
 const props = defineProps<{
   /** This month's spending by category, from the dashboard's report. */
   spending: CategoryAmount[]
+  /** This month's monthly budget (amount + carried in, D27), drawn as a line; null when none is set. */
+  budgetLine?: number | null
 }>()
 
 const api = ledgerBackend()
@@ -86,6 +89,9 @@ const lineOption = computed<EChartsOption>(() => ({
   series: [
     { name: 'This month', type: 'line', data: mtd.value.current, showSymbol: false, lineStyle: { width: 2.5 }, color: theme.value.primary },
     { name: 'Last month', type: 'line', data: mtd.value.previous, showSymbol: false, lineStyle: { type: [8, 4] }, color: theme.value.palette[1] },
+    ...(props.budgetLine == null
+      ? []
+      : [{ name: 'Monthly budget', type: 'line' as const, data: mtd.value.days.map(() => props.budgetLine), showSymbol: false, lineStyle: { type: 'dashed' as const, width: 1.5 }, color: cssVarColor('--destructive', '#dc2626') }]),
   ],
 }))
 </script>
@@ -96,7 +102,7 @@ const lineOption = computed<EChartsOption>(() => ({
       <CardHeader class="flex flex-row items-start justify-between gap-2">
         <div class="space-y-1.5">
           <CardTitle class="text-base">This month so far</CardTitle>
-          <CardDescription>Running total spent, against last month.</CardDescription>
+          <CardDescription>{{ budgetLine == null ? 'Running total spent, against last month.' : 'Running total spent, against last month and your monthly budget.' }}</CardDescription>
         </div>
         <RouterLink to="/visualizations" class="text-muted-foreground flex items-center gap-1 text-sm underline-offset-4 hover:underline">
           Visualizations <ArrowRightIcon class="size-4" aria-hidden="true" />
@@ -111,7 +117,7 @@ const lineOption = computed<EChartsOption>(() => ({
           :option="lineOption"
           :theme="theme"
           height="210px"
-          :label="`Spent this month so far: ${money(mtd.current.at(-1) ?? 0)}. Last month by the same day: ${money(mtd.previous[mtd.current.length - 1] ?? 0)}.`"
+          :label="`Spent this month so far: ${money(mtd.current.at(-1) ?? 0)}. Last month by the same day: ${money(mtd.previous[mtd.current.length - 1] ?? 0)}.${budgetLine == null ? '' : ` Monthly budget: ${money(budgetLine)}.`}`"
         />
       </CardContent>
     </Card>

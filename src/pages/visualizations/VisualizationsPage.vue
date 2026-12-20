@@ -24,6 +24,7 @@ import {
   foldTop,
   monthToDate,
   monthToDateStart,
+  monthlyBudgetSeries,
   previousRange,
   sankey,
   spendingTree,
@@ -34,7 +35,7 @@ import {
 import { compactIndian, formatMinor } from '@/lib/money'
 import { todayIso } from '@/lib/register'
 import { errorMessage } from '@/services/db'
-import { ledgerBackend, PREVIEW_NOTICE, type Insights } from '@/services/ledger'
+import { ledgerBackend, PREVIEW_NOTICE, type Insights, type MonthlyBudgetHistory } from '@/services/ledger'
 import { formatMoney, useLedgerStore } from '@/stores/ledger'
 
 // Only this page draws a Sankey diagram, so its code stays in this page's chunk.
@@ -60,6 +61,9 @@ const detail = ref(false)
 const data = ref<Insights | null>(null)
 const before = ref<Insights | null>(null)
 const recent = ref<Insights | null>(null)
+/** The monthly budget (D27) over the last 12 months, whatever the period chosen. */
+const budgetHistory = ref<MonthlyBudgetHistory | null>(null)
+const BUDGET_MONTHS = 12
 const loading = ref(true)
 const error = ref<string | null>(null)
 
@@ -86,15 +90,17 @@ async function load() {
     const accountIds = account.value ? [account.value] : undefined
     const today = todayIso()
     const prior = previousRange(from.value, to.value)
-    const [now, last, month] = await Promise.all([
+    const [now, last, month, history] = await Promise.all([
       api.insightsRun({ from: from.value, to: to.value, accountIds }),
       compare.value ? api.insightsRun({ ...prior, accountIds }) : Promise.resolve(null),
       api.insightsRun({ from: monthToDateStart(today), to: today, accountIds }),
+      api.budgetMonthlyHistory(today.slice(0, 7), BUDGET_MONTHS),
     ])
     if (mine !== ticket) return
     data.value = now
     before.value = last
     recent.value = month
+    budgetHistory.value = history
   } catch (e) {
     if (mine === ticket) error.value = errorMessage(e)
   } finally {
@@ -220,6 +226,14 @@ const sankeyCsv = () =>
 const mtd = computed(() => monthToDate(recent.value?.days ?? [], todayIso()))
 const mtdEmpty = computed(() => !mtd.value.current.some(Boolean) && !mtd.value.previous.some(Boolean))
 
+/** This month's monthly budget (amount + carried in), drawn as a line when one is set. It covers
+ * every budget account, so it is left out while the charts show one account. */
+const budgetThisMonth = computed(() => {
+  if (account.value) return null
+  const thisMonth = todayIso().slice(0, 7)
+  return budgetHistory.value?.months.find((m) => m.month === thisMonth)?.available ?? null
+})
+
 const mtdOption = computed<EChartsOption>(() => ({
   tooltip: { trigger: 'axis', valueFormatter: tooltipMoney },
   legend: { top: 0 },
@@ -230,8 +244,25 @@ const mtdOption = computed<EChartsOption>(() => ({
     { name: 'This month', type: 'line', data: mtd.value.current, showSymbol: false, lineStyle: { width: 2.5 }, color: theme.value.primary },
     { name: 'Last month', type: 'line', data: mtd.value.previous, showSymbol: false, lineStyle: { type: [8, 4] }, color: theme.value.palette[1] },
     { name: '3-month average', type: 'line', data: mtd.value.average, showSymbol: false, lineStyle: { type: 'dotted' }, color: theme.value.muted },
+    ...(budgetThisMonth.value === null
+      ? []
+      : [
+          {
+            name: 'Monthly budget',
+            type: 'line' as const,
+            data: mtd.value.days.map(() => budgetThisMonth.value),
+            showSymbol: false,
+            lineStyle: { type: 'dashed' as const, width: 1.5 },
+            color: cssVarColor('--destructive', '#dc2626'),
+          },
+        ]),
   ],
 }))
+
+const mtdLabel = computed(() => {
+  const base = `Spent this month so far: ${money(mtd.value.current.at(-1) ?? 0)}. Last month by the same day: ${money(mtd.value.previous[mtd.value.current.length - 1] ?? 0)}.`
+  return budgetThisMonth.value === null ? base : `${base} Monthly budget: ${money(budgetThisMonth.value)}.`
+})
 
 const mtdCsv = () =>
   toCsv(mtd.value.days, [
@@ -239,6 +270,51 @@ const mtdCsv = () =>
     { header: `This month ${csvAmount.value}`, value: (d) => (d <= mtd.value.current.length ? plain(mtd.value.current[d - 1]!) : '') },
     { header: `Last month ${csvAmount.value}`, value: (d) => plain(mtd.value.previous[d - 1]!) },
     { header: `3-month average ${csvAmount.value}`, value: (d) => plain(mtd.value.average[d - 1]!) },
+    ...(budgetThisMonth.value === null ? [] : [{ header: `Monthly budget ${csvAmount.value}`, value: () => plain(budgetThisMonth.value!) }]),
+  ])
+
+// ---------------------------------------------------------------------- 2b. Monthly budget
+
+const budgetSeries = computed(() => monthlyBudgetSeries(budgetHistory.value?.months ?? [], todayIso().slice(0, 7), BUDGET_MONTHS))
+const budgetOn = computed(() => !!budgetHistory.value?.months.length)
+
+const budgetOption = computed<EChartsOption>(() => {
+  const s = budgetSeries.value
+  const danger = cssVarColor('--destructive', '#dc2626')
+  return {
+    tooltip: { trigger: 'axis', valueFormatter: (v: unknown) => (v === null || v === undefined || v === '-' ? '—' : money(Number(v))) },
+    legend: { top: 0 },
+    grid: { left: 8, right: 16, top: 36, bottom: 8, containLabel: true },
+    xAxis: { type: 'category', data: s.months.map(monthName) },
+    yAxis: valueAxis.value,
+    series: [
+      { name: 'Available', type: 'bar', data: s.available, color: theme.value.palette[0], barGap: '10%' },
+      {
+        name: 'Spent',
+        type: 'bar',
+        data: s.spent.map((v, i) => (v === null ? null : { value: v, itemStyle: s.over[i] ? { color: danger } : undefined })),
+        color: theme.value.palette[1],
+      },
+      { name: 'Carried to next month', type: 'line', data: s.carriedOut, showSymbol: true, symbolSize: 5, color: theme.value.palette[2], connectNulls: false },
+    ],
+  } as EChartsOption
+})
+
+const budgetLabel = computed(() => {
+  const months = budgetHistory.value?.months ?? []
+  const over = months.filter((m) => m.left < 0).length
+  const last = months.at(-1)
+  return `Monthly budget, last ${BUDGET_MONTHS} months: ${months.length} month${months.length === 1 ? '' : 's'} with a budget, ${over} over.${last ? ` ${monthName(last.month)}: ${money(last.spent)} spent of ${money(last.available)}.` : ''}`
+})
+
+const budgetCsv = () =>
+  toCsv(budgetHistory.value?.months ?? [], [
+    { header: 'Month', value: (m) => m.month },
+    { header: `Monthly amount ${csvAmount.value}`, value: (m) => plain(m.amount) },
+    { header: `Carried in ${csvAmount.value}`, value: (m) => plain(m.carried) },
+    { header: `Available ${csvAmount.value}`, value: (m) => plain(m.available) },
+    { header: `Spent ${csvAmount.value}`, value: (m) => plain(m.spent) },
+    { header: `Left ${csvAmount.value}`, value: (m) => plain(m.left) },
   ])
 
 // ---------------------------------------------------------------------- 3. Treemap
@@ -529,15 +605,29 @@ const noSpending = computed(() => !data.value?.spending.some((s) => s.amount > 0
 
       <ChartCard
         title="This month so far"
-        description="Running total spent, against last month and the 3-month average."
+        :description="budgetThisMonth === null ? 'Running total spent, against last month and the 3-month average.' : 'Running total spent, against last month, the 3-month average and your monthly budget.'"
         :option="mtdOption"
         :theme="theme"
-        :label="`Spent this month so far: ${money(mtd.current.at(-1) ?? 0)}. Last month by the same day: ${money(mtd.previous[mtd.current.length - 1] ?? 0)}.`"
+        :label="mtdLabel"
         :file-stem="`cuneva-month-to-date-${todayIso()}`"
         :csv="mtdCsv"
         :loading="busy"
         :empty="mtdEmpty"
         empty-text="Nothing spent in the last four months."
+        height="280px"
+      />
+
+      <ChartCard
+        title="Monthly budget"
+        description="The last 12 months: what each month had (its amount plus what was left before) and what was spent. A red bar went over; nothing is carried from it."
+        :option="budgetOption"
+        :theme="theme"
+        :label="budgetLabel"
+        :file-stem="`cuneva-monthly-budget-${todayIso().slice(0, 7)}`"
+        :csv="budgetCsv"
+        :loading="busy"
+        :empty="!budgetOn"
+        empty-text="No monthly budget in the last 12 months. Set one on the Budget page."
         height="280px"
       />
 

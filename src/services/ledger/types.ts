@@ -295,6 +295,35 @@ export interface BudgetLine {
   activity: Minor
   available: Minor
   rollover: boolean
+  /** Whether the category has money this month (assigned or carried in); never overspent when not. */
+  budgeted: boolean
+}
+
+/** One month of the optional overall monthly budget (D27), in the base currency. */
+export interface MonthlyBudgetMonth {
+  month: string
+  /** The monthly amount in force that month. */
+  amount: Minor
+  /** What was left the month before; never negative (an overspend is not carried). */
+  carried: Minor
+  /** amount + carried */
+  available: Minor
+  /** Spending in expense categories (a refund lowers it). */
+  spent: Minor
+  /** available − spent; negative when the month went over. */
+  left: Minor
+}
+
+/** The overall monthly budget over several months, for the chart. */
+export interface MonthlyBudgetHistory {
+  currency: string
+  decimals: number
+  /** The amount in force in the last month asked for; null when the monthly budget is off. */
+  amount: Minor | null
+  /** Every month asked for in which the monthly budget was on, oldest first. */
+  months: MonthlyBudgetMonth[]
+  missingRates: number
+  missingCurrencies: string[]
 }
 
 export interface IncomeLine {
@@ -316,6 +345,8 @@ export interface BudgetView {
   toBudget: Minor
   overspent: number
   lines: BudgetLine[]
+  /** The overall monthly budget for this month; null when none is on. */
+  monthly: MonthlyBudgetMonth | null
   incomeLines: IncomeLine[]
   uncategorizedCount: number
   uncategorizedAmount: Minor
@@ -660,6 +691,10 @@ export interface LedgerBackend {
   budgetView(month: string): Promise<BudgetView>
   /** Copy last month's assigned amounts into categories with nothing assigned; returns how many. */
   budgetCopyLastMonth(month: string): Promise<number>
+  /** Set the overall monthly budget from `month` on; null (or 0) turns it off from then. */
+  budgetMonthlySet(month: string, amount: Minor | null): Promise<void>
+  /** The overall monthly budget for the `months` months ending with `to`. */
+  budgetMonthlyHistory(to: string, months: number): Promise<MonthlyBudgetHistory>
   reportRun(input: ReportInput): Promise<Report>
   insightsRun(input: InsightsInput): Promise<Insights>
 

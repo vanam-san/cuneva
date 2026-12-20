@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-budget-monthly-history"
+description = "Enables the budget_monthly_history command without any pre-configured scope."
+commands.allow = ["budget_monthly_history"]
+
+[[permission]]
+identifier = "deny-budget-monthly-history"
+description = "Denies the budget_monthly_history command without any pre-configured scope."
+commands.deny = ["budget_monthly_history"]

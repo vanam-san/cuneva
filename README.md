@@ -30,8 +30,8 @@ tablets did: locally, in your own hands.
 - **Local only.** No server, no account, no telemetry, no network calls.
 - **Accounts and transactions:** transfers, splits, payees, tags, day/week/month views and
   quick-add.
-- **Envelope budget** with rollover, **rules** that auto-categorize, and **recurring** bills and
-  income.
+- **Envelope budget** with rollover, an optional **monthly budget** that carries what is left,
+  **rules** that auto-categorize, and **recurring** bills and income.
 - **Reports and dashboard:** spending by category, income vs. expense, cash flow, net worth, with
   PNG, CSV and Excel export.
 - **Visualizations:** where the money went (income flowing into spending), a daily spending

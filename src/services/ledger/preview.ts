@@ -1,4 +1,4 @@
-import { compute as computeBudget, nextMonth, previousMonth, type MonthInput } from '@/lib/budget'
+import { compute as computeBudget, monthly as monthlyBudget, nextMonth, previousMonth, type MonthInput } from '@/lib/budget'
 import { convertMinor, divideRate, formatMinor, isMinor, normalizeRate } from '@/lib/money'
 import { Recurrence } from '@/lib/recurrence'
 import { isEmptyOutcome, ruleMatches, runRules, type Subject } from '@/lib/rules'
@@ -62,6 +62,8 @@ interface Store {
   /** Top-level rows; split parts live inside `splits`. */
   transactions: Transaction[]
   budget: BudgetEntry[]
+  /** The overall monthly budget (D27): the amount set from each month on; 0 turns it off. */
+  monthlyBudget?: { fromMonth: string; amount: number }[]
   rules: Rule[]
   schedules: Schedule[]
   /** The last day auto-post ran (to notice a clock set back). */
@@ -505,16 +507,13 @@ function kindOf(s: Store): (categoryId: string | null) => CategoryGroup['kind'] 
   return (id) => (id ? (cats.get(id) ?? null) : null)
 }
 
-function budgetView(s: Store, month: string): BudgetView {
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) fail(`month “${month}” is not valid (YYYY-MM)`)
-  const base = s.currencies.find((c) => c.isBase) ?? fail('no base currency')
+/** Every month up to `month` as the budget maths needs it (mirrors `repo::budget::ledger_months`). */
+function ledgerMonths(s: Store, month: string, missing: Missing, incomeLines: Map<string | null, number>): Record<string, MonthInput> {
   const end = `${month}-31`
-  const missing: Missing = { count: 0, currencies: new Set() }
   const kind = kindOf(s)
   const accounts = new Map(s.accounts.map((a) => [a.id, a]))
   const months: Record<string, MonthInput> = {}
   const slot = (m: string) => (months[m] ??= { income: 0, assigned: {}, rollover: {}, activity: {} })
-  const incomeLines = new Map<string | null, number>()
   for (const b of s.budget) {
     if (b.month > month) continue
     slot(b.month).assigned![b.categoryId] = b.assigned
@@ -539,6 +538,26 @@ function budgetView(s: Store, month: string): BudgetView {
     slot(a.openingDate.slice(0, 7)).income! += amount
     if (a.openingDate.startsWith(month)) incomeLines.set(null, (incomeLines.get(null) ?? 0) + amount)
   }
+  return months
+}
+
+/** What was spent in each month: expense activity, a refund lowering it. */
+function spentByMonth(months: Record<string, MonthInput>): Record<string, number> {
+  return Object.fromEntries(Object.entries(months).map(([m, input]) => [m, -Object.values(input.activity ?? {}).reduce((a, b) => a + b, 0)]))
+}
+
+function monthlyAmounts(s: Store, month: string): Record<string, number> {
+  return Object.fromEntries((s.monthlyBudget ?? []).filter((b) => b.fromMonth <= month).map((b) => [b.fromMonth, b.amount]))
+}
+
+function budgetView(s: Store, month: string): BudgetView {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) fail(`month “${month}” is not valid (YYYY-MM)`)
+  const base = s.currencies.find((c) => c.isBase) ?? fail('no base currency')
+  const missing: Missing = { count: 0, currencies: new Set() }
+  const kind = kindOf(s)
+  const accounts = new Map(s.accounts.map((a) => [a.id, a]))
+  const incomeLines = new Map<string | null, number>()
+  const months = ledgerMonths(s, month, missing, incomeLines)
   let uncategorizedCount = 0
   let uncategorizedAmount = 0
   for (const leaf of leaves(s)) {
@@ -557,6 +576,7 @@ function budgetView(s: Store, month: string): BudgetView {
     currency: base.code,
     decimals: base.decimals,
     ...budget,
+    monthly: monthlyBudget(monthlyAmounts(s, month), spentByMonth(months), month, month).pop() ?? null,
     incomeLines: [...incomeLines].map(([categoryId, amount]) => ({ categoryId, amount })).sort((a, b) => (a.categoryId ?? '').localeCompare(b.categoryId ?? '')),
     uncategorizedCount,
     uncategorizedAmount,
@@ -1081,6 +1101,35 @@ export const previewLedger: LedgerBackend = {
       return entry
     }),
   budgetView: (month) => read((s) => budgetView(s, month)),
+  budgetMonthlySet: (month, amount) =>
+    mutate((s) => {
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) fail(`month “${month}” is not valid (YYYY-MM)`)
+      const value = amount ?? 0
+      checkMinor(value, 'monthly budget')
+      if (value < 0) fail('the monthly budget cannot be negative')
+      s.monthlyBudget = [...(s.monthlyBudget ?? []).filter((b) => b.fromMonth !== month), { fromMonth: month, amount: value }]
+    }),
+  budgetMonthlyHistory: (to, count) =>
+    read((s) => {
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(to)) fail(`month “${to}” is not valid (YYYY-MM)`)
+      if (!Number.isInteger(count) || count < 1 || count > 120) fail('ask for 1 to 120 months')
+      const base = s.currencies.find((c) => c.isBase) ?? fail('no base currency')
+      let from = to
+      for (let i = 1; i < count; i++) from = previousMonth(from)
+      const missing: Missing = { count: 0, currencies: new Set() }
+      const months = ledgerMonths(s, to, missing, new Map())
+      const amounts = monthlyAmounts(s, to)
+      const latest = Object.keys(amounts).sort().at(-1)
+      const amount = latest ? amounts[latest]! : 0
+      return {
+        currency: base.code,
+        decimals: base.decimals,
+        amount: amount > 0 ? amount : null,
+        months: monthlyBudget(amounts, spentByMonth(months), from, to),
+        missingRates: missing.count,
+        missingCurrencies: [...missing.currencies].sort(),
+      }
+    }),
   budgetCopyLastMonth: (month) =>
     mutate((s) => {
       const previous = previousMonth(month)

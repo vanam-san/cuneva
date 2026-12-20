@@ -12,7 +12,7 @@ use tauri::State;
 use super::backup::open_location;
 use crate::access::Vault;
 use crate::backup::store::{BackupStore, Kind};
-use crate::database::repo::budget::BudgetView;
+use crate::database::repo::budget::{BudgetView, MonthlyBudgetHistory};
 use crate::database::repo::insights::{self, Insights, InsightsInput};
 use crate::database::repo::reports::{self, Report, ReportInput};
 use crate::database::repo::rules::{RuleApplyResult, RulePreview};
@@ -21,6 +21,7 @@ use crate::database::repo::{budget, rules, schedules};
 use crate::error::{AppError, AppResult};
 use crate::export::report::{self as export_report, ReportView};
 use crate::models::{BudgetEntry, Rule, RuleInput, Schedule, ScheduleInput, Transaction};
+use crate::money::Money;
 use crate::services::dates;
 use crate::services::rules::Mode;
 
@@ -47,6 +48,22 @@ pub fn budget_set(db: Db<'_>, entry: BudgetEntry) -> AppResult<BudgetEntry> {
 #[tauri::command(async)]
 pub fn budget_view(db: Db<'_>, month: String) -> AppResult<BudgetView> {
     budget::view(&*db.conn()?, &month)
+}
+
+/// Set the overall monthly budget from `month` (`YYYY-MM`) on; `None` or 0 turns it off.
+#[tauri::command(async)]
+pub fn budget_monthly_set(db: Db<'_>, month: String, amount: Option<Money>) -> AppResult<()> {
+    budget::set_monthly(&*db.conn()?, &month, amount)
+}
+
+/// The overall monthly budget for the `months` months ending with `to`.
+#[tauri::command(async)]
+pub fn budget_monthly_history(
+    db: Db<'_>,
+    to: String,
+    months: u32,
+) -> AppResult<MonthlyBudgetHistory> {
+    budget::monthly_history(&*db.conn()?, &to, months)
 }
 
 /// Copy last month's assigned amounts into categories with nothing assigned yet.

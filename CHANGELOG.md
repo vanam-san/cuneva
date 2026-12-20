@@ -12,6 +12,15 @@ that project's history is in its own changelog.
 ### Added
 
 - The admin password is optional: skip it at setup, set it later or remove it in Settings → Security.
+- Set an optional monthly budget on the Budget page: one amount for all your spending each
+  month, with what you did not spend added to the next month. An overspend is not carried.
+- The Visualizations page has a Monthly budget chart for the last 12 months, and the "This month
+  so far" charts on Visualizations and the dashboard show your monthly budget as a line.
+
+### Changed
+
+- A category with no money assigned is no longer shown as overspent when you spend from it; that
+  spending comes out of next month's To budget instead.
 
 ## [1.3.0] - 2026-12-20
 

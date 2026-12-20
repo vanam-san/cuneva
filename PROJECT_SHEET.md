@@ -68,6 +68,7 @@ Timestamps are ISO-8601 UTC.
 | `transactions` | account, date, amount (signed minor units, in the account's currency), payee, category, notes, cleared or reconciled state, `transfer_id` (linked pair), `parent_id` (split children), `schedule_id`, `import_batch_id`. Foreign-currency entry adds `original_amount`, `original_currency` and `fx_rate`. |
 | `currencies` | ISO 4217 code, symbol, decimal places, enabled flag. INR is the base currency; others are switched on in Settings. |
 | `budget_months` | month, category, assigned amount, rollover flag (envelope budget) |
+| `monthly_budget` | optional overall monthly budget: the amount from a month on (0 turns it off), D27 |
 | `rules` | Ordered conditions and actions as JSON: payee, notes or amount match → set category, payee or tags |
 | `schedules` | Recurring transaction template, RRULE-like frequency, next date, auto-post flag |
 | `exchange_rates` | Manual rates from a currency to the base currency, by date |
@@ -94,7 +95,7 @@ This covers a malformed restored file as well as bugs.
 | Fast entry | A floating **quick-add** button with a large amount pad, on phones and tablets. **Choosing a payee fills in its usual category.** (The keyboard-first register and command palette are not in v1.0, D9.) |
 | Alerts (local) | Local OS notifications, never email or webhooks: a category reaching 80% or 100% of its budget, a bill due in N days, an overdue scheduled item. Each can be switched off. |
 | Categories, payees, tags | CRUD, merge payees, hide categories |
-| Budget | Monthly envelope budget: assigned, activity, available, "To budget". Rollover on or off per category. Copy last month. Overspending warnings. |
+| Budget | Monthly envelope budget: assigned, activity, available, "To budget". Rollover on or off per category. Copy last month. Overspending warnings for categories that have money. An optional overall monthly budget whose leftover carries into the next month (D27). |
 | Rules | Auto-categorize new or imported transactions; preview matches; apply to past transactions |
 | Schedules | Bills and income that recur; upcoming list; post now or skip; auto-post on app open |
 | Reports | Spending by category, income vs. expense, cash flow, net worth over time, trends; date-range filter; export to PNG or CSV |
@@ -240,7 +241,7 @@ Visual Studio. Every check and build runs through `scripts/docker.ps1`.
 |---|---|---|
 | D1 | Product name and app identifier | **Decided: Cuneva** (from "cuneiform", the earliest record-keeping), `dev.vanam.cuneva`. Name check in §10. Registry and Play Store checks are due before the first public release (Phase 9). |
 | D2 | Base currency | **Decided:** INR by default; other currencies with manually entered exchange rates, per transaction and per account |
-| D3 | Budget model | Envelope budget (Actual) with per-category rollover; no separate "simple limits" mode |
+| D3 | Budget model | Envelope budget (Actual) with per-category rollover, plus an optional overall monthly budget (D27) |
 | D4 | Users | One admin; no extra user profiles in v1.0 |
 | D5 | Backup encryption | **Decided 2026-12-16 (brought into Phase 4):** optional. A backup password, separate from the admin password, is set once; a switch then makes every backup encrypted or not. Argon2id → X25519 key pair (only the public key is stored), XChaCha20-Poly1305 (§5). Unencrypted backups need a one-time acknowledgement |
 | D6 | Toolchain | **Decided:** Docker only, no host installs. (The Windows cross-compile part is superseded by D10.) |
@@ -264,6 +265,7 @@ Visual Studio. Every check and build runs through `scripts/docker.ps1`.
 | D24 | Number grouping | **Decided 2026-12-19 (Phase 7):** rupee amounts always use Indian grouping (₹1,23,456.78), whatever the language; other currencies use the language's international grouping. |
 | D25 | Transfers between currencies | **Decided 2026-12-19 (Phase 7):** migration 0003 rebuilds the `ledger_violations` view so SQLite checks both sides: the receiving side keeps the amount sent, its currency and the rate, and they must match the sending side exactly. Schema 3; backups of schema 1 and 2 still restore (golden fixtures v1, v2 and v3). |
 | D26 | Optional admin password | **Decided 2026-12-20 (after 1.3.0):** the admin password can be skipped at setup (fresh or restore) after a warning, set later in Settings → Security, and removed there with the current password. `access.json` then has `"verifier": null`; the app never locks and auto-lock settings are kept for a later password. Older versions treat such a file as damaged and run setup again (the data stays). |
+| D27 | Monthly budget and unbudgeted categories | **Decided 2026-12-20:** an optional overall monthly budget, off by default: one amount in the base currency that applies from the month it is set until changed (0 turns it off). Each month has its amount plus what was left the month before; an overspend is not carried, so the next month starts from its amount again. "Spent" is the expense-category activity of budget accounts, as on the Budget page. It is shown on the Budget page, the dashboard and the Visualizations page, and is separate from the envelope maths. Schema 4 (`monthly_budget`). Also: an expense category with nothing assigned and nothing carried in that month is unbudgeted. It is never counted or alerted as overspent, and what it spent is taken from next month's "To budget" whatever its rollover setting. |
 
 
 ## 10. Name check: "Cuneva" (checked 2026-12-15, web search only; not legal advice)

@@ -87,6 +87,8 @@
     "allow-budget-set",
     "allow-budget-view",
     "allow-budget-copy-last-month",
+    "allow-budget-monthly-set",
+    "allow-budget-monthly-history",
     "allow-report-run",
     "allow-insights-run",
     "allow-report-export",

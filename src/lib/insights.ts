@@ -3,7 +3,7 @@
  * units of the base currency; only labels are formatted elsewhere). Pure functions, so they
  * are tested on their own.
  */
-import type { CategoryAmount, DayFlow, Insights } from '@/services/ledger'
+import type { CategoryAmount, DayFlow, Insights, MonthlyBudgetMonth } from '@/services/ledger'
 
 export const EVERYTHING_ELSE = 'Everything else'
 
@@ -228,4 +228,32 @@ export function totals(i: Insights): { income: number; spent: number; balance: n
   const income = i.income.reduce((t, s) => t + s.amount, 0)
   const spent = i.spending.reduce((t, s) => t + s.amount, 0)
   return { income, spent, balance: income - spent }
+}
+
+export interface MonthlyBudgetSeries {
+  /** `YYYY-MM`, oldest first: every month asked for, whether the budget was on or not. */
+  months: string[]
+  /** Amount + carried in; null in a month with no monthly budget. */
+  available: (number | null)[]
+  spent: (number | null)[]
+  /** What was left and carried into the next month (an overspend carries nothing). */
+  carriedOut: (number | null)[]
+  over: boolean[]
+}
+
+/**
+ * The monthly budget chart (D27): the `count` months ending with `to`, with gaps where the
+ * monthly budget was off, so the axis stays a steady run of months.
+ */
+export function monthlyBudgetSeries(months: MonthlyBudgetMonth[], to: string, count: number): MonthlyBudgetSeries {
+  const byMonth = new Map(months.map((m) => [m.month, m]))
+  const axis = Array.from({ length: count }, (_, i) => shiftMonth(to, i - count + 1))
+  const rows = axis.map((m) => byMonth.get(m) ?? null)
+  return {
+    months: axis,
+    available: rows.map((r) => r?.available ?? null),
+    spent: rows.map((r) => r?.spent ?? null),
+    carriedOut: rows.map((r) => (r ? Math.max(0, r.left) : null)),
+    over: rows.map((r) => !!r && r.left < 0),
+  }
 }
