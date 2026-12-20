@@ -9,6 +9,8 @@ that project's history is in its own changelog.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-20
+
 ### Added
 
 - Save a CSV template from the Import page, fill it in a spreadsheet and import it.
