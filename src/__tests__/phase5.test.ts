@@ -719,6 +719,13 @@ describe('shared Android build', () => {
     expect(android).toContain('signing certificate SHA-256')
     expect(android).toContain('>> "$GITHUB_STEP_SUMMARY"')
   })
+
+  it('skips the release-only lint check that downloads its tool at build time', () => {
+    // lintVital fetched lint and Groovy from Maven Central on every release; a 429 there
+    // failed the 1.2.1 release build.
+    const gradle = read('src-tauri/gen/android/app/build.gradle.kts')
+    expect(gradle).toMatch(/lint \{\s*checkReleaseBuilds = false\s*\}/)
+  })
 })
 
 describe('release notes', () => {

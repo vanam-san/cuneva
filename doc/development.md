@@ -232,7 +232,9 @@ commit SHA.
      lists each file's signing certificate SHA-256, so a changed key is easy to spot (Android
      will not update an installed copy signed with another key). A release without the Android
      signing secrets fails at the start of the Android job, because an unsigned APK cannot be
-     installed.
+     installed. Release builds skip Android's release-only lint check (`lint {
+     checkReleaseBuilds = false }` in `app/build.gradle.kts`): it downloaded its tool from Maven
+     Central on every release, and a rate limit there (HTTP 429) failed the 1.2.1 build.
   3. Collects the files under versioned names, applies the name gate and requires the APK and
      the AAB. A failed build fails the whole release.
   4. Writes `SHA256SUMS.txt` and `release-manifest.json` from the real files.
