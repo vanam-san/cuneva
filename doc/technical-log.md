@@ -539,3 +539,17 @@ Git on the next refresh.
   list is now rendered with `v-if`, so rows only mount inside a visible list, and its scroll
   margin is measured again whenever it mounts. A Vitest case mounts the Transactions page with
   preview data and fails if any row is measured while the list is hidden.
+
+## Uncommitted — docs(readme): add app screenshots
+
+Working-tree snapshot; its commit ID is assigned when it is committed. Reconcile this entry from
+Git on the next refresh.
+
+- **Changed paths:** `M README.md` (new "Screenshots" section);
+  `A docs/screenshots/{phone-dashboard,phone-budget,phone-reports,tablet-budget-dark}.png`;
+  `M doc/technical-log.md`.
+- **Description:** The README had no pictures of the app. Four screenshots of 1.2.2 (phone
+  dashboard, budget and reports, and the 10-inch tablet budget in dark mode), taken on the
+  Android 17 emulator in Docker from a debug build with sample data, are added under
+  `docs/screenshots/` and shown in a new README section. Documentation only: no version bump or
+  release.
