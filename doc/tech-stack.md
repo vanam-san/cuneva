@@ -137,7 +137,7 @@ points to.
 | Runners | `ubuntu-24.04` (every job) | fixed image label |
 | Android SDK in CI | `platforms;android-37.0`, build-tools 37.0.0, NDK 30.0.16248370 | installed with the runner's preinstalled `sdkmanager` in `android-build.yml`; same values as the Android Dockerfile |
 | Gradle download retries | 8 attempts, 2000 ms initial back-off | Gradle internal system properties set in the runner's `~/.gradle/gradle.properties` (Gradle 9.9.2 retries HTTP 408 and 429; defaults 3 and 1000 ms) |
-| `gh` CLI | runner-provided, unpinned | checks for an existing release and creates the draft |
+| `gh` CLI | runner-provided, unpinned | checks for an existing release and publishes the release |
 | `git` | runner-provided, unpinned | `release-tag.yml` creates and pushes the `vX.Y.Z` tag; `version:auto` and `release:check` read tags and commit messages (checkouts use `fetch-depth: 0`) |
 
 ## SQL approach

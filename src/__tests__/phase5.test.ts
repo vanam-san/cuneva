@@ -526,11 +526,14 @@ describe('workflows', () => {
     expect(android).toMatch(new RegExp(`JAVA_VERSION: '${jdk}'`))
   })
 
-  it('validate the tag, refuse existing releases and only create drafts', () => {
+  it('validate the tag, refuse existing releases and publish only for a tag', () => {
     expect(release).toMatch(/tags: \['v\*\.\*\.\*'\]/)
     expect(release).toContain('release:check --release --tag "$RELEASE_TAG"')
     expect(release).toContain('gh release view "$RELEASE_TAG"')
-    expect(release).toContain('--draft --verify-tag')
+    // A pushed tag publishes the release (owner decision); a dry run creates none.
+    expect(release).toContain('--verify-tag --latest')
+    expect(release).not.toContain('--draft')
+    expect(release).toMatch(/- name: Publish GitHub release\n(\s+#.*\n)*\s+if: needs\.validate\.outputs\.publish == 'true'/)
     expect(release).not.toMatch(/gh release (edit|upload|delete)|--clobber/)
   })
 

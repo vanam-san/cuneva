@@ -145,7 +145,7 @@ flowchart TB
   subgraph GitHub["GitHub Actions (.github/workflows/)"]
     ci["ci.yml (PR, push to master)<br/>Bun: lint · typecheck · test · build · release:check<br/>Linux: fmt · clippy · cargo test · Android debug APK"]
     tagwf["release-tag.yml (push to master changing VERSION)<br/>skip if tagged → release:check --release (bump vs commits)<br/>→ tag merge commit vX.Y.Z → call release.yml"]
-    rel["release.yml (called with the tag, pushed tag, or manual dry run)<br/>validate → build Android APK + AAB<br/>→ collect + gate → checksums + manifest → notes → draft release"]
+    rel["release.yml (called with the tag, pushed tag, or manual dry run)<br/>validate → build Android APK + AAB<br/>→ collect + gate → checksums + manifest → notes → published release"]
     androidwf["android-build.yml (workflow_call)<br/>setup-gradle cache · Gradle 429 retries · tauri android build<br/>debug APK (CI) or release APK + AAB (release)"]
     gcache[("GitHub Actions cache<br/>Gradle downloads, saved on master")]
     secrets[("Repository secrets<br/>Android release keystore (required for a release)<br/>optional Android debug keystore")]
@@ -280,8 +280,8 @@ flowchart TB
     (breaking → major, `feat` → minor, `fix`/`perf` → patch). `version:auto` applies it, and
     `release:check` refuses a smaller bump.
   - The tag goes out with the release PR: `release-tag.yml` tags the merge commit when `VERSION`
-    changes on `master` and calls `release.yml`. The release workflow only creates a draft
-    release; publishing is a manual step.
+    changes on `master` and calls `release.yml`. The release workflow publishes the
+    release once every gate passes; a dry run publishes nothing.
 - **Error handling.**
   - `services/errors.ts` installs `app.config.errorHandler`, `router.onError` and window
     `unhandledrejection` / `error` / `vite:preloadError` listeners. Every error is written to the

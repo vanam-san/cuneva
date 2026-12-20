@@ -100,8 +100,8 @@ breaking changes with `!` or a `BREAKING CHANGE:` footer. Pull request titles us
   PR whose bump is smaller than its commits need.
 - **Releases:** a maintainer opens a release PR (`bun run version:auto`, title
   `chore(release): vX.Y.Z`). Merging it tags the merge commit `vX.Y.Z` automatically
-  (`release-tag.yml`), and the release workflow builds the Android app and creates a draft GitHub
-  release for a maintainer to publish; see the [development guide](doc/development.md#releases).
+  (`release-tag.yml`), and the release workflow builds the Android app and publishes the GitHub
+  release as soon as every check passes; see the [development guide](doc/development.md#releases).
   Do not push release tags by hand. Never reuse or overwrite a released version.
 - **CI:** `.github/workflows/ci.yml` runs on every pull request. Workflows use Bun only (no
   Node, npm or other package-manager setup), and actions are pinned to commit SHAs.

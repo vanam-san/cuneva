@@ -3,7 +3,7 @@
 # A release PR bumps VERSION (bun run version:auto). When it merges into master, this
 # workflow checks the release (versions agree, changelog notes, a bump that covers the
 # Conventional Commits since the last tag), tags the merge commit vX.Y.Z and calls
-# release.yml with that tag, which builds the Android APK and AAB and creates a DRAFT release.
+# release.yml with that tag, which builds the Android APK and AAB and publishes the release.
 #
 # A push that leaves VERSION at an already tagged version does nothing. A tag pushed with
 # the workflow token does not start other workflows, so release.yml is called directly
@@ -61,7 +61,7 @@ jobs:
     needs: tag
     if: needs.tag.outputs.tag != ''
     permissions:
-      contents: write # release.yml's publish job creates the draft release
+      contents: write # release.yml's publish job publishes the release
     uses: ./.github/workflows/release.yml
     with:
       tag: ${{ needs.tag.outputs.tag }}

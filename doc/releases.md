@@ -1,13 +1,11 @@
 # Releases
 
-Sources: `git ls-remote --tags origin` (`v1.1.0`, `v1.2.0`, `v1.2.1`) and the GitHub releases
-of `vanam-san/cuneva` (one draft, `v1.2.0`), checked 2026-12-20.
-
-**Cuneva has no published releases yet.**
+Sources: `git ls-remote --tags origin` (`v1.1.0`, `v1.2.0`, `v1.2.1`, `v1.2.2`) and the GitHub
+releases of `vanam-san/cuneva` (`v1.2.2` published and Latest, `v1.2.0` a draft), checked 2026-12-20.
 
 | Version | Date | Summary |
 |---|---|---|
-| 1.2.2 | Prepared 2026-12-20, not tagged yet | No app changes. Release builds skip Android's release-only lint check, whose download from Maven Central failed the 1.2.1 build. The first release with the 1.2.1 signing check. Android versionCode 1002002. The `v1.2.2` tag and its draft release are made when the release PR `chore(release): v1.2.2` merges. |
+| 1.2.2 | Published 2026-12-20 (`d304c5d`), Latest | No app changes. Release builds skip Android's release-only lint check, whose download from Maven Central failed the 1.2.1 build. The first release with the 1.2.1 signing check. Android versionCode 1002002. The first published Cuneva release: its draft was published by hand; later releases publish themselves. |
 | 1.2.1 | Tagged 2026-12-20 (`e1811d6`); **no release** | No app changes. The release build fails if the APK or AAB is unsigned or signed with an Android debug key, verifies the AAB signature, and lists the signing certificate's SHA-256 in the run summary. Its release build failed (Maven Central returned HTTP 429 to a Gradle download), so it has no downloads; 1.2.2 replaces it. The tag stays. |
 | 1.2.0 | Tagged 2026-12-20 (`a396661`); draft release, not published | First Cuneva release, Android only (APK and AAB, arm64-v8a, both signed). Accounts and transactions with transfers and splits, statement import, envelope budget, rules, schedules with private alerts, reports with PNG, CSV and Excel export, multiple currencies, the admin password lock and portable backups that restore on any Android device. |
 
@@ -21,6 +19,7 @@ newer than 1.1.0 while that tag exists. That is why the first Cuneva release is 
 
 Releases are produced by `.github/workflows/release.yml`. Merging a release PR that changes
 `VERSION` runs `release-tag.yml`, which tags the merge commit and calls it; a pushed `vX.Y.Z` tag
-also starts it. The workflow creates a draft GitHub release with versioned packages,
-`SHA256SUMS.txt` and `release-manifest.json`. A maintainer then publishes it. See the
+also starts it. The workflow publishes the GitHub release, marked Latest, with versioned packages,
+`SHA256SUMS.txt` and `release-manifest.json` once every gate passes (no draft step since
+2026-12-20). See the
 [development guide](development.md#releases).

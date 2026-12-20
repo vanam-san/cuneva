@@ -145,7 +145,7 @@ scripts/                version.ts, release-check.ts, release-manifest.ts, relea
                         (+ a11y-allowlist.json), docker.ps1; lib/ holds the tested
                         naming/version rules and the adb/DevTools helpers
 .github/workflows/      ci.yml (checks + debug APK on every PR), release-tag.yml (release PR merged
-                        → tag → release.yml), release.yml (tag → draft release),
+                        → tag → release.yml), release.yml (tag → published release),
                         android-build.yml (Android build shared by CI and the release)
 docker/                 toolchain image, Android toolchain + emulator image
 doc/                    architecture diagram, technical log, stack inventory, releases
@@ -217,7 +217,8 @@ commit SHA.
      version that is already tagged, runs `release:check --release --tag vX.Y.Z`, tags the merge
      commit and pushes the tag, then calls `release.yml` with it. A tag pushed with the workflow
      token starts no other workflow, so the call is direct and the release runs once.
-  3. Publish the draft release on GitHub once you have checked it.
+  3. The release is published by itself, marked Latest, once every check passes (no draft step;
+     owner decision, 2026-12-20). To fix a bad release, ship a new patch release.
 
   Do not push release tags by hand. If the tag job failed before tagging, fix the cause and run
   Release tag again by hand on `master` (Actions → Release tag → Run workflow). A tag pushed by
@@ -241,8 +242,8 @@ commit SHA.
   5. Builds the release notes with `bun run release:notes`: the version's changelog groups
      (Added, Changed, Deprecated, Removed, Fixed, Security), a Downloads table of the real files
      with their signing status, and a link to the diff since the previous release tag.
-  6. Creates a **draft** GitHub release with those notes. A maintainer reviews it and publishes
-     it on GitHub.
+  6. Publishes the GitHub release with those notes, marked Latest. `gh` uploads every file
+     before the release goes public. A dry run publishes nothing.
 - **Dry run:** start the Release workflow by hand (Actions → Release → Run workflow). It runs the
   same builds and checks and keeps the packages as workflow artifacts, but creates no release.
   Without the Android signing secrets it still builds, with the APK and AAB marked `_unsigned`.

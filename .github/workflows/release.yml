@@ -3,9 +3,10 @@
 # Merging a release PR runs release-tag.yml, which tags VERSION and calls this workflow
 # with that tag; pushing a tag vX.Y.Z by hand also starts it. Either way it builds the Android
 # APK and AAB (Cuneva targets Android only, PROJECT_SHEET D10), collects them under versioned
-# names, computes SHA256 checksums and the JSON manifest from the real files, and creates a
-# DRAFT GitHub release. A maintainer reviews and publishes
-# the draft. Any failed target fails the run; nothing partial is released.
+# names, computes SHA256 checksums and the JSON manifest from the real files, and publishes
+# the GitHub release for the tag, marked Latest (owner decision, 2026-12-20: a pushed tag
+# releases, with no draft step). Any failed target or gate fails the run before the release
+# is created; nothing partial is released.
 #
 # Run it by hand (workflow_dispatch) for a dry run: the same builds and checks, with
 # the packages uploaded as workflow artifacts and no release created.
@@ -113,12 +114,12 @@ jobs:
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
 
   publish:
-    name: Checksums, manifest and draft release
+    name: Checksums, manifest and release
     needs: [validate, android]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
-      contents: write # create the draft release (release runs only)
+      contents: write # publish the release (release runs only)
     defaults:
       run:
         shell: bash
@@ -159,14 +160,16 @@ jobs:
           else
             bun run release:notes || echo "::warning::Release notes could not be built; a real release would fail here."
           fi
-      - name: Create draft GitHub release
+      - name: Publish GitHub release
+        # Only for a tag (never a dry run). gh uploads every file before the release goes
+        # public, so it is never visible without its packages.
         if: needs.validate.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$RELEASE_TAG" dist-artifacts/* \
             --repo "$GITHUB_REPOSITORY" \
-            --draft --verify-tag \
+            --verify-tag --latest \
             --title "Cuneva $RELEASE_TAG" \
             --notes-file release-notes.md
-          echo "Draft release $RELEASE_TAG created. Review it on GitHub and publish it manually."
+          echo "Release $RELEASE_TAG published: https://github.com/$GITHUB_REPOSITORY/releases/tag/$RELEASE_TAG"

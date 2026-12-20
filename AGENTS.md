@@ -27,7 +27,8 @@ When documents conflict, the mandatory Bun rules below win; report any unresolve
 - Never invent build results, test results, artifacts or checksums. Only claim what was run.
 - Do not commit, push, tag or publish without the owner's explicit authorization. A release tag
   goes out with its release PR: approving and merging the release PR is the authorization for its
-  tag (see "Versioning and releases"). Never push a release tag by hand in a separate step.
+  tag and for publishing its release (see "Versioning and releases"). Never push a release tag by
+  hand in a separate step.
 - Keep secrets and signing material out of source control.
 - Refresh the generated `doc/` folder (architecture, technical log, tech stack, releases) as part
   of any change that affects it.
@@ -111,8 +112,9 @@ owner before starting the next phase.
   version file and rolls the changelog; `--dry-run` previews), and open a release PR titled
   `chore(release): vX.Y.Z`. CI's `release:check` fails a bump smaller than the commits need.
   When the PR merges, `.github/workflows/release-tag.yml` re-runs the release gate, tags the merge
-  commit `vX.Y.Z` and calls `release.yml`, which creates a **draft** release for the owner to
-  publish. The tag therefore goes out with the PR; do not tag separately.
+  commit `vX.Y.Z` and calls `release.yml`, which builds and **publishes** the release, with no
+  draft step (owner decision, 2026-12-20). A pushed `vX.Y.Z` tag always releases, so the tag goes
+  out with the PR; do not tag separately.
 - Release notes are built by `bun run release:notes`: the version's CHANGELOG groups, a Downloads
   table from the release manifest and a link to the diff since the previous tag. Write
   `CHANGELOG.md` entries for app users, one line each; tests, CI, docs and agent files stay out

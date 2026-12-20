@@ -486,11 +486,10 @@ own history is in its repository.
     the earlier local commits), and the Phase 8 and 9 snapshots are reconciled with `8a9da87` and
     `a396661`.
 
-## aedd44e — fix(build): skip the release lint check that downloads at build time
+## 586b1ccae8d455b34312ca9409955814cebbbee4 — fix(build): skip the release lint check that downloads at build time
 
-Local commit on the release branch; its ID may change if the PR is rebased when it merges.
-Reconcile this entry from Git on the next refresh.
-
+- **Date:** 2026-12-20 11:33:10 +0530
+- **Scope:** 3 files, +17 / −1.
 - **Changed paths:** `M src-tauri/gen/android/app/build.gradle.kts` (`lint { checkReleaseBuilds
   = false }`), `M src/__tests__/phase5.test.ts`, `M doc/development.md`.
 - **Description:** Android's release-only lint check (lintVital) downloaded its lint tool and
@@ -498,13 +497,28 @@ Reconcile this entry from Git on the next refresh.
   cache never need them. A 429 there failed the 1.2.1 release build. Release builds now skip it;
   debug builds never ran it.
 
-## Uncommitted — chore(release): v1.2.2
+## d304c5de1b6f39c2259e4e72ef9f10e7f1bc9dc8 — chore(release): v1.2.2
 
-Working-tree snapshot; its commit ID is assigned when it is committed. Reconcile this entry from
-Git on the next refresh.
-
+- **Date:** 2026-12-20 11:37:05 +0530
+- **Scope:** 9 files, +60 / −27.
 - **Changed paths:** `M` version 1.2.2: `VERSION`, `package.json`,
   `src-tauri/{tauri.conf.json,Cargo.toml,Cargo.lock}`, `CHANGELOG.md` (`[1.2.2] - 2026-12-20`);
   `M README.md` (status line); `M doc/{releases,technical-log}.md`.
 - **Description:** Version 1.2.2 (Android versionCode 1002001 → 1002002), from `bun run
-  version:auto` (the `fix` commit above). The first release with the 1.2.1 signing check.
+  version:auto` (the `fix` commit above). The first release with the 1.2.1 signing check. Merging
+  it tagged this commit `v1.2.2`; the release built, and its draft was published by hand as the
+  first public Cuneva release.
+
+## Uncommitted — ci(release): publish the release when its tag is pushed
+
+Working-tree snapshot; its commit ID is assigned when it is committed. Reconcile this entry from
+Git on the next refresh.
+
+- **Changed paths:** `M .github/workflows/{release,release-tag}.yml`,
+  `M src/__tests__/phase5.test.ts`, `M AGENTS.md`, `M CONTRIBUTING.md`,
+  `M doc/{architecture,development,releases,tech-stack,technical-log}.md`.
+- **Description:** A pushed `vX.Y.Z` tag (normally from `release-tag.yml` when a release PR
+  merges) now publishes the GitHub release, marked Latest, instead of creating a draft (owner
+  decision, 2026-12-20). The gates are unchanged: nothing is created if a build or check fails,
+  an existing release is never replaced, and a manual dry run publishes nothing. No version bump:
+  a `ci` change needs no release.
