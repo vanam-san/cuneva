@@ -9,6 +9,8 @@ that project's history is in its own changelog.
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-20
+
 ### Added
 
 - The admin password is optional: skip it at setup, set it later or remove it in Settings → Security.

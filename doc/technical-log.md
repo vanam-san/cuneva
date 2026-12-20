@@ -654,11 +654,10 @@ own history is in its repository.
   versionCode 1002002 → 1003000, and rolls the changelog. Merged as PR #8 (`d99c96a`), which
   tagged `v1.3.0`.
 
-## Uncommitted — feat(access): make the admin password optional
+## 37532cd7d715cd04d8df6f88856c3946e5e92b79 — feat(access): make the admin password optional
 
-Working-tree snapshot; its commit ID is assigned when it is committed. Reconcile this entry from
-Git on the next refresh.
-
+- **Date:** 2026-12-20 19:36:08 +0530
+- **Scope:** 22 files, +713 / −107.
 - **Changed paths:** `M src-tauri/src/access/{mod,store}.rs`, `M src-tauri/src/commands/{access,backup}.rs`,
   `M src-tauri/src/backup/mod.rs`, `M src-tauri/src/lib.rs`, `M src-tauri/build.rs`,
   `M src-tauri/capabilities/default.json`,
@@ -681,11 +680,10 @@ Git on the next refresh.
     without the field, and a fresh-install restore without a password; Vitest for the skip
     warning, a restore without a password, and setting and removing the password in Security.
 
-## Uncommitted — feat(budget): add an optional monthly budget and stop flagging unbudgeted categories
+## 35ba10f8aa39f0ece99a3c06456f3ef26220bdbe — feat(budget): add an optional monthly budget and stop flagging unbudgeted categories
 
-Working-tree snapshot on branch `feat/monthly-budget`; its commit ID is assigned when it is
-committed. Reconcile this entry from Git on the next refresh.
-
+- **Date:** 2026-12-20 19:49:37 +0530
+- **Scope:** 31 files, +1,169 / −106.
 - **Changed paths:** `A src-tauri/migrations/0004_monthly_budget.sql`,
   `M src-tauri/src/database/migrations.rs`, `M src-tauri/src/services/budget.rs`,
   `M src-tauri/src/database/repo/budget.rs`, `M src-tauri/src/commands/planning.rs`,
@@ -718,3 +716,15 @@ committed. Reconcile this entry from Git on the next refresh.
   - Tests: shared JSON cases in Rust and Vitest for both rules (new budget and monthly cases,
     `unbudgeted` lists), the repository month view and history, the preview ledger, the chart
     series helper and the Visualizations page.
+## Uncommitted — chore(release): v1.4.0
+
+Working-tree snapshot on branch `release/v1.4.0`; its commit ID is assigned when it is committed.
+Reconcile this entry from Git on the next refresh.
+
+- **Changed paths:** `M` version 1.4.0: `VERSION`, `package.json`,
+  `src-tauri/{tauri.conf.json,Cargo.toml,Cargo.lock}`, `CHANGELOG.md` (`[1.4.0] - 2026-12-20`);
+  `M README.md` (status line); `M doc/{releases,technical-log}.md`.
+- **Description:** `bun run version:auto` bumps 1.3.0 → 1.4.0 (two `feat` commits: the optional
+  admin password and the monthly budget) and Android versionCode 1003000 → 1004000, and rolls the
+  changelog; `bun run release:check` passes. The tag `v1.4.0` is created when the release PR
+  merges.
