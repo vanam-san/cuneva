@@ -79,6 +79,7 @@
     "allow-import-undo",
     "allow-import-batch-list",
     "allow-transaction-export",
+    "allow-import-csv-template",
     "allow-balance-accounts",
     "allow-balance-totals",
     "allow-budget-month",

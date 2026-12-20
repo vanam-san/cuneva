@@ -110,6 +110,7 @@ pub fn run() {
             commands::import::rate_import_commit,
             commands::import::import_batch_list,
             commands::import::transaction_export,
+            commands::import::import_csv_template,
             commands::ledger::balance_accounts,
             commands::ledger::balance_totals,
             commands::planning::budget_month,

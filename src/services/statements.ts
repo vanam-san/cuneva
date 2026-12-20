@@ -55,10 +55,31 @@ export interface CsvMapping {
   notes?: number | null
   reference?: number | null
   currency?: number | null
+  category?: number | null
+  tags?: number | null
+  cleared?: number | null
+  /** Rows for another account are skipped (a Cuneva export). */
+  account?: number | null
+  /** Transfer rows are skipped (a Cuneva export). */
+  transfer?: number | null
+  /** Split parts are skipped (a Cuneva export). */
+  split?: number | null
   headers?: string[]
 }
 
-export type CsvField = 'date' | 'amount' | 'debit' | 'credit' | 'direction' | 'payee' | 'notes' | 'reference' | 'currency'
+export type CsvField =
+  | 'date'
+  | 'amount'
+  | 'debit'
+  | 'credit'
+  | 'direction'
+  | 'payee'
+  | 'notes'
+  | 'reference'
+  | 'currency'
+  | 'category'
+  | 'tags'
+  | 'cleared'
 
 export const CSV_FIELDS: { field: CsvField; label: string; hint: string }[] = [
   { field: 'date', label: 'Date', hint: 'Required' },
@@ -70,6 +91,9 @@ export const CSV_FIELDS: { field: CsvField; label: string; hint: string }[] = [
   { field: 'notes', label: 'Description', hint: 'Narration or memo' },
   { field: 'reference', label: 'Reference', hint: 'The bank’s id for the row: best duplicate detection' },
   { field: 'currency', label: 'Currency', hint: 'Rows in another currency are flagged' },
+  { field: 'category', label: 'Category', hint: 'A category name, or Group: Category' },
+  { field: 'tags', label: 'Tags', hint: 'Tag names separated by , or ;' },
+  { field: 'cleared', label: 'Cleared', hint: 'cleared / uncleared, or yes / no' },
 ]
 
 export interface CsvInfo {
@@ -105,6 +129,9 @@ export interface PreviewRow {
   matchDate: string | null
   currency: string | null
   include: boolean
+  /** The file's category and tags, where Cuneva has them. */
+  categoryId: string | null
+  tagIds: string[]
   /** What the rules set on this line: a payee, a category, tags, and which rules. */
   rulePayeeId: string | null
   ruleCategoryId: string | null
@@ -135,6 +162,9 @@ export interface ImportPreview {
   newCount: number
   duplicateCount: number
   possibleCount: number
+  /** Names in the file that Cuneva does not have: rows import without them. */
+  unknownCategories: string[]
+  unknownTags: string[]
 }
 
 export interface ImportResult {
@@ -194,6 +224,19 @@ export const statementApi = {
     invoke('import_commit', { location: file.location, accountId, options, include, fileName: file.fileName }),
   undo: (batchId: string, confirmReconciled = false): Promise<UndoResult> => invoke('import_undo', { batchId, confirmReconciled }),
   batches: (accountId?: string | null): Promise<ImportBatch[]> => invoke('import_batch_list', { accountId: accountId ?? null }),
+}
+
+/** Columns of the CSV template, in order (`TEMPLATE_HEADER` in `src-tauri/src/import/csv.rs`). */
+export const TEMPLATE_COLUMNS = ['Date', 'Payee', 'Category', 'Amount', 'Currency', 'Notes', 'Tags', 'Reference'] as const
+
+export const TEMPLATE_FILE_NAME = 'Cuneva_import_template.csv'
+
+/** Ask where to save, then write the CSV import template. False when cancelled. */
+export async function saveCsvTemplate(): Promise<boolean> {
+  const target = await saveLocation(TEMPLATE_FILE_NAME, [{ name: 'CSV', extensions: ['csv'] }])
+  if (!target) return false
+  await invoke('import_csv_template', { target })
+  return true
 }
 
 export const EXPORT_LABEL: Record<ExportFormat, string> = {

@@ -9,6 +9,12 @@ that project's history is in its own changelog.
 
 ## [Unreleased]
 
+### Added
+
+- Save a CSV template from the Import page, fill it in a spreadsheet and import it.
+- CSV imports can set each row's category, tags and cleared state.
+- A CSV exported from Cuneva imports back into its account; transfers and splits are skipped.
+
 ### Changed
 
 - Cuneva has its own app icon, a clay tablet with cuneiform wedges, instead of the default one.

@@ -14,7 +14,7 @@ use super::{
     normalize, parse,
 };
 use crate::database::repo::rules::Engine;
-use crate::database::repo::{in_tx, meta, payees, transactions};
+use crate::database::repo::{categories, in_tx, meta, payees, tags, transactions};
 use crate::error::{AppError, AppResult};
 use crate::ids::{check_id, new_id};
 use crate::models::PayeeInput;
@@ -54,6 +54,10 @@ pub struct PreviewRow {
     pub currency: Option<String>,
     /// Imported unless the user changes it.
     pub include: bool,
+    /// The file's category, when it names one Cuneva has.
+    pub category_id: Option<String>,
+    /// The file's tags that Cuneva has.
+    pub tag_ids: Vec<String>,
     /// What the rules set on this line (D17): a payee, a category, tags, and which rules.
     pub rule_payee_id: Option<String>,
     pub rule_category_id: Option<String>,
@@ -82,6 +86,10 @@ pub struct ImportPreview {
     pub new_count: usize,
     pub duplicate_count: usize,
     pub possible_count: usize,
+    /// Category names in the file that Cuneva does not have: those rows import uncategorised.
+    pub unknown_categories: Vec<String>,
+    /// Tag names in the file that Cuneva does not have: they are left off.
+    pub unknown_tags: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -119,13 +127,15 @@ pub struct ImportBatch {
 
 // ------------------------------------------------------------------------------ helpers
 
-fn account_currency(conn: &Connection, account_id: &str) -> AppResult<(String, u8)> {
+/// The account's name, its currency and that currency's decimals.
+fn account_info(conn: &Connection, account_id: &str) -> AppResult<(String, String, u8)> {
     check_id(account_id, "account")?;
     conn.query_row(
-        "SELECT a.currency, c.decimals FROM accounts a JOIN currencies c ON c.code = a.currency
+        "SELECT a.name, a.currency, c.decimals FROM accounts a
+           JOIN currencies c ON c.code = a.currency
           WHERE a.id = ?1",
         [account_id],
-        |r| Ok((r.get(0)?, r.get(1)?)),
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
     )
     .optional()?
     .ok_or_else(|| AppError::NotFound(format!("account {account_id}")))
@@ -222,10 +232,30 @@ fn analyze(
     bytes: &[u8],
     options: &ImportOptions,
 ) -> AppResult<Analysis> {
-    let (currency, decimals) = account_currency(conn, account_id)?;
+    let (account_name, currency, decimals) = account_info(conn, account_id)?;
     let saved = saved_mapping(conn, account_id)?;
     let parsed = parse(bytes, file_name, options, saved.as_ref())?;
-    let normalized = normalize(&parsed, options, &currency, decimals);
+    let mut normalized = normalize(&parsed, options, &currency, decimals);
+    // A file that lists several accounts (a Cuneva export): only this account's rows.
+    let this_account = account_name.trim().to_lowercase();
+    let (mine, others): (Vec<Line>, Vec<Line>) = std::mem::take(&mut normalized.lines)
+        .into_iter()
+        .partition(|l| {
+            l.account
+                .as_deref()
+                .is_none_or(|a| a.to_lowercase() == this_account)
+        });
+    normalized.lines = mine;
+    if !others.is_empty() {
+        normalized.skipped.extend(others.iter().map(|l| Skipped {
+            line: l.line,
+            reason: format!(
+                "for the account “{}”, not this one",
+                l.account.as_deref().unwrap_or_default()
+            ),
+        }));
+        normalized.skipped.sort_by_key(|s| s.line);
+    }
     let refs = import_refs(&normalized.lines);
     let mismatch = parsed
         .currency
@@ -309,10 +339,79 @@ fn analyze(
     })
 }
 
+// --------------------------------------------------------------------- categories, tags
+
+/// Category and tag names from a file, matched to Cuneva's without regard to case.
+struct Names {
+    /// `group: category` always; plain `category` when no other group has that name (`None`
+    /// marks a name in more than one group).
+    categories: HashMap<String, Option<String>>,
+    tags: HashMap<String, String>,
+}
+
+impl Names {
+    fn load(conn: &Connection) -> AppResult<Self> {
+        let mut by_name: HashMap<String, Option<String>> = HashMap::new();
+        let mut full: HashMap<String, Option<String>> = HashMap::new();
+        for group in categories::tree(conn)? {
+            for c in group.categories {
+                full.insert(
+                    format!("{}: {}", group.name, c.name).to_lowercase(),
+                    Some(c.id.clone()),
+                );
+                by_name
+                    .entry(c.name.to_lowercase())
+                    .and_modify(|id| {
+                        if id.as_deref() != Some(c.id.as_str()) {
+                            *id = None;
+                        }
+                    })
+                    .or_insert(Some(c.id));
+            }
+        }
+        by_name.extend(full);
+        let tags = tags::list(conn)?
+            .into_iter()
+            .map(|t| (t.name.to_lowercase(), t.id))
+            .collect();
+        Ok(Self {
+            categories: by_name,
+            tags,
+        })
+    }
+
+    fn category(&self, name: Option<&str>) -> Option<String> {
+        name.and_then(|n| self.categories.get(&n.to_lowercase()).cloned().flatten())
+    }
+
+    fn tag_ids(&self, names: &[String]) -> Vec<String> {
+        let mut ids: Vec<String> = Vec::new();
+        for id in names
+            .iter()
+            .filter_map(|n| self.tags.get(&n.to_lowercase()))
+        {
+            if !ids.contains(id) {
+                ids.push(id.clone());
+            }
+        }
+        ids
+    }
+
+    /// What the file sets on a line, as the rules see it: rules only fill what is empty.
+    fn current(&self, line: &Line) -> Current {
+        Current {
+            payee_id: None,
+            category_id: self.category(line.category.as_deref()),
+            tag_ids: self.tag_ids(&line.tags),
+        }
+    }
+}
+
 // ------------------------------------------------------------------------------ preview
 
 /// The rules on one imported line: matched against the bank's payee text and notes.
-fn run_rules(engine: &Engine, account_id: &str, line: &Line) -> Outcome {
+/// `current` holds the category and tags the file gives.
+fn run_rules(engine: &Engine, account_id: &str, line: &Line, current: &Current) -> Outcome {
     if engine.is_empty() {
         return Outcome::default();
     }
@@ -323,7 +422,7 @@ fn run_rules(engine: &Engine, account_id: &str, line: &Line) -> Outcome {
             amount: line.amount.minor(),
             account_id: account_id.to_string(),
         },
-        &Current::default(),
+        current,
         Mode::FillEmpty,
         true,
     )
@@ -338,6 +437,29 @@ pub fn preview(
 ) -> AppResult<ImportPreview> {
     let a = analyze(conn, account_id, file_name, bytes, options)?;
     let engine = Engine::load(conn)?;
+    let names = Names::load(conn)?;
+    let mut unknown_categories: Vec<String> = Vec::new();
+    let mut unknown_tags: Vec<String> = Vec::new();
+    fn note_unknown(list: &mut Vec<String>, name: &str) {
+        let lower = name.to_lowercase();
+        if list.len() < 200 && !list.iter().any(|n| n.to_lowercase() == lower) {
+            list.push(name.to_string());
+        }
+    }
+    for line in &a.normalized.lines {
+        if let Some(c) = &line.category
+            && names.category(Some(c)).is_none()
+        {
+            note_unknown(&mut unknown_categories, c);
+        }
+        for t in &line.tags {
+            if !names.tags.contains_key(&t.to_lowercase()) {
+                note_unknown(&mut unknown_tags, t);
+            }
+        }
+    }
+    unknown_categories.sort_by_key(|n| n.to_lowercase());
+    unknown_tags.sort_by_key(|n| n.to_lowercase());
     let rows: Vec<PreviewRow> = a
         .normalized
         .lines
@@ -345,8 +467,11 @@ pub fn preview(
         .zip(&a.statuses)
         .enumerate()
         .map(|(index, (line, (status, match_date)))| {
-            let out = run_rules(&engine, account_id, line);
+            let current = names.current(line);
+            let out = run_rules(&engine, account_id, line, &current);
             PreviewRow {
+                category_id: current.category_id,
+                tag_ids: current.tag_ids,
                 index,
                 line: line.line,
                 date: line.date.clone(),
@@ -389,6 +514,8 @@ pub fn preview(
         new_count: count(RowStatus::New),
         duplicate_count: count(RowStatus::Duplicate),
         possible_count: count(RowStatus::Possible),
+        unknown_categories,
+        unknown_tags,
         rows,
         skipped: a.normalized.skipped.clone(),
         warnings,
@@ -467,13 +594,15 @@ pub fn commit(
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
         )?;
         let engine = Engine::load(tx)?;
+        let names = Names::load(tx)?;
         let mut usual: HashMap<String, Option<String>> = HashMap::new();
         let mut add_tag = tx.prepare_cached(
             "INSERT OR IGNORE INTO transaction_tags (transaction_id, tag_id) VALUES (?1, ?2)",
         )?;
         let mut ruled = 0usize;
         for (line, import_ref) in &chosen {
-            let out = run_rules(&engine, account_id, line);
+            let current = names.current(line);
+            let out = run_rules(&engine, account_id, line, &current);
             if !out.rule_ids.is_empty() {
                 ruled += 1;
             }
@@ -513,8 +642,12 @@ pub fn commit(
                     (Some(id.clone()), category.clone())
                 }
             };
-            // A rule's category comes before the payee's usual one.
-            let category_id = out.category_id.clone().or(category_id);
+            // The file's category first, then a rule's, then the payee's usual one.
+            let category_id = current
+                .category_id
+                .clone()
+                .or_else(|| out.category_id.clone())
+                .or(category_id);
             let id = new_id();
             insert.execute(params![
                 id,
@@ -528,7 +661,7 @@ pub fn commit(
                 batch_id,
                 import_ref,
             ])?;
-            for tag_id in &out.tag_ids {
+            for tag_id in current.tag_ids.iter().chain(&out.tag_ids) {
                 add_tag.execute(params![id, tag_id])?;
             }
         }

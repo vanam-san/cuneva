@@ -163,6 +163,19 @@ pub fn transaction_export(
     Ok(count)
 }
 
+/// Write the CSV import template to `target` (a location from the save dialog). It holds
+/// only column names and two example rows, never ledger data.
+#[tauri::command(async)]
+pub fn import_csv_template(app: AppHandle, target: String) -> AppResult<()> {
+    let mut out = open_location(&app, &target, true)?;
+    out.write_all(&crate::import::csv::template())?;
+    out.flush()?;
+    if let Err(e) = out.sync_all() {
+        log::debug!("sync after template: {e}");
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
