@@ -9,6 +9,13 @@ that project's history is in its own changelog.
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-20
+
+### Changed
+
+- No app changes. Release downloads are now checked to be signed with Cuneva's release key, not
+  a debug key, before they are published.
+
 ## [1.2.0] - 2026-12-20
 
 ### Added
