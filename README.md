@@ -45,6 +45,17 @@ tablets did: locally, in your own hands.
 > The admin password locks the app; it does not encrypt your data. Backups can be encrypted with
 > a separate backup password; keep that password somewhere safe, because it cannot be recovered.
 
+## Screenshots
+
+Cuneva 1.2.2 on an Android 17 emulator, with sample data.
+
+<p>
+  <img src="docs/screenshots/phone-dashboard.png" width="200" alt="Dashboard on a phone: To budget, net worth, income and spending this month, and budget progress">
+  <img src="docs/screenshots/phone-budget.png" width="200" alt="Budget on a phone: the month's income, assigned and available money">
+  <img src="docs/screenshots/phone-reports.png" width="200" alt="Reports on a phone: spending by category for the last six months as a donut chart">
+  <img src="docs/screenshots/tablet-budget-dark.png" width="278" alt="Budget on a tablet in dark mode: categories with assigned, spent and available amounts">
+</p>
+
 ## Development
 
 No host toolchain is needed: everything runs in Docker (Docker Desktop with the Linux engine).
