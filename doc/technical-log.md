@@ -461,24 +461,50 @@ own history is in its repository.
   starter's tag `v1.1.0`, which `release:check` counts as a release. Merging it tagged this commit
   `v1.2.0`, and the release run made a draft release with a signed APK and AAB.
 
-## Uncommitted — ci(android) signing check and release v1.2.1
+## 09f15e79a91231177b348ae6412552a9dee724cc — ci(android): verify the release signer and the AAB signature
 
-Working-tree snapshot; the commit IDs are assigned when it is committed (a `ci(android)` commit,
-then `chore(release): v1.2.1`). Reconcile this entry from Git on the next refresh.
+- **Date:** 2026-12-20 11:07:22 +0530
+- **Scope:** 3 files, +61 / −10.
+- **Changed paths:** `M .github/workflows/android-build.yml` (the signature step),
+  `M src/__tests__/phase5.test.ts` (the workflow tests for it), `M doc/development.md`.
+- **Description:** The release build's signature step also checks the AAB (`jarsigner -verify`,
+  which must report "jar verified"), fails a release whose APK or AAB is unsigned or signed with
+  an Android debug key, and writes each file's signing certificate SHA-256 to the run summary.
 
-- **Changed paths:**
-  - `M .github/workflows/android-build.yml` (the signature step), `M src/__tests__/phase5.test.ts`
-    (the workflow tests for it)
-  - `M README.md` (status line)
-  - `M` version 1.2.1: `VERSION`, `package.json`, `src-tauri/{tauri.conf.json,Cargo.toml,Cargo.lock}`,
-    `CHANGELOG.md` (`[1.2.1] - 2026-12-20`)
-  - `M doc/{development,releases,technical-log}.md`
+## e1811d6bbf3cbd7c61380c3a378cfd454ea29fb9 — chore(release): v1.2.1
+
+- **Date:** 2026-12-20 11:07:22 +0530
+- **Scope:** 9 files, +59 / −21.
+- **Changed paths:** `M` version 1.2.1: `VERSION`, `package.json`,
+  `src-tauri/{tauri.conf.json,Cargo.toml,Cargo.lock}`, `CHANGELOG.md` (`[1.2.1] - 2026-12-20`);
+  `M README.md` (status line); `M doc/{releases,technical-log}.md`.
 - **Description:**
-  - The release build's signature step also checks the AAB (`jarsigner -verify`, which must
-    report "jar verified"), fails a release whose APK or AAB is unsigned or signed with an
-    Android debug key, and writes each file's signing certificate SHA-256 to the run summary.
   - Version 1.2.1 (Android versionCode 1002000 → 1002001), a deliberate patch release with no app
-    changes.
-  - This log: the planning and budget entries now carry their `master` commit IDs (the same trees
-    as the earlier local commits), and the Phase 8 and 9 snapshots are reconciled with `8a9da87`
-    and `a396661`.
+    changes. Merging it tagged this commit `v1.2.1`, but the release build failed (Maven Central
+    returned HTTP 429 to the lint tool download), so 1.2.1 has no release.
+  - This log: the planning and budget entries carry their `master` commit IDs (the same trees as
+    the earlier local commits), and the Phase 8 and 9 snapshots are reconciled with `8a9da87` and
+    `a396661`.
+
+## aedd44e — fix(build): skip the release lint check that downloads at build time
+
+Local commit on the release branch; its ID may change if the PR is rebased when it merges.
+Reconcile this entry from Git on the next refresh.
+
+- **Changed paths:** `M src-tauri/gen/android/app/build.gradle.kts` (`lint { checkReleaseBuilds
+  = false }`), `M src/__tests__/phase5.test.ts`, `M doc/development.md`.
+- **Description:** Android's release-only lint check (lintVital) downloaded its lint tool and
+  Groovy from Maven Central on every release, because the debug builds that fill the CI Gradle
+  cache never need them. A 429 there failed the 1.2.1 release build. Release builds now skip it;
+  debug builds never ran it.
+
+## Uncommitted — chore(release): v1.2.2
+
+Working-tree snapshot; its commit ID is assigned when it is committed. Reconcile this entry from
+Git on the next refresh.
+
+- **Changed paths:** `M` version 1.2.2: `VERSION`, `package.json`,
+  `src-tauri/{tauri.conf.json,Cargo.toml,Cargo.lock}`, `CHANGELOG.md` (`[1.2.2] - 2026-12-20`);
+  `M README.md` (status line); `M doc/{releases,technical-log}.md`.
+- **Description:** Version 1.2.2 (Android versionCode 1002001 → 1002002), from `bun run
+  version:auto` (the `fix` commit above). The first release with the 1.2.1 signing check.
