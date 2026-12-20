@@ -7,7 +7,7 @@ of `vanam-san/cuneva` (one draft, `v1.2.0`), checked 2026-12-20.
 
 | Version | Date | Summary |
 |---|---|---|
-| 1.2.2 | Prepared 2026-12-20, not tagged yet | No app changes. Release builds skip Android's release-only lint check, whose download from Maven Central failed the 1.2.1 build. The first release with the 1.2.1 signing check. Android versionCode 1002002. The `v1.2.2` tag and its draft release are made when the release PR `chore(release): v1.2.2` merges. |
+| 1.2.2 | Tagged 2026-12-20 (`d304c5d`) | No app changes. Release builds skip Android's release-only lint check, whose download from Maven Central failed the 1.2.1 build. The first release with the 1.2.1 signing check. Android versionCode 1002002. The `v1.2.2` tag is in the local repository; whether its release build finished was not checked in this refresh. |
 | 1.2.1 | Tagged 2026-12-20 (`e1811d6`); **no release** | No app changes. The release build fails if the APK or AAB is unsigned or signed with an Android debug key, verifies the AAB signature, and lists the signing certificate's SHA-256 in the run summary. Its release build failed (Maven Central returned HTTP 429 to a Gradle download), so it has no downloads; 1.2.2 replaces it. The tag stays. |
 | 1.2.0 | Tagged 2026-12-20 (`a396661`); draft release, not published | First Cuneva release, Android only (APK and AAB, arm64-v8a, both signed). Accounts and transactions with transfers and splits, statement import, envelope budget, rules, schedules with private alerts, reports with PNG, CSV and Excel export, multiple currencies, the admin password lock and portable backups that restore on any Android device. |
 
