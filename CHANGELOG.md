@@ -14,6 +14,10 @@ that project's history is in its own changelog.
 - Save a CSV template from the Import page, fill it in a spreadsheet and import it.
 - CSV imports can set each row's category, tags and cleared state.
 - A CSV exported from Cuneva imports back into its account; transfers and splits are skipped.
+- A Visualizations page draws where your money went (income flowing into spending), a daily
+  spending calendar, this month against last month, spending by group, payee, tag and weekday,
+  income sources and account balances, for any period and one account or all.
+- The dashboard shows this month's running spending against last month, and spending by category.
 
 ### Changed
 

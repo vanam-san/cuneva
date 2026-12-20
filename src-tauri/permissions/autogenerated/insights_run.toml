@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-insights-run"
+description = "Enables the insights_run command without any pre-configured scope."
+commands.allow = ["insights_run"]
+
+[[permission]]
+identifier = "deny-insights-run"
+description = "Denies the insights_run command without any pre-configured scope."
+commands.deny = ["insights_run"]

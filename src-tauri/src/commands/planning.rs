@@ -13,6 +13,7 @@ use super::backup::open_location;
 use crate::access::Vault;
 use crate::backup::store::{BackupStore, Kind};
 use crate::database::repo::budget::BudgetView;
+use crate::database::repo::insights::{self, Insights, InsightsInput};
 use crate::database::repo::reports::{self, Report, ReportInput};
 use crate::database::repo::rules::{RuleApplyResult, RulePreview};
 use crate::database::repo::schedules::{AutoPostResult, Occurrence, PostEdit};
@@ -58,6 +59,12 @@ pub fn budget_copy_last_month(db: Db<'_>, month: String) -> AppResult<u32> {
 #[tauri::command(async)]
 pub fn report_run(db: Db<'_>, input: ReportInput) -> AppResult<Report> {
     reports::run(&*db.conn()?, &input)
+}
+
+/// The Visualizations page: the same money as a report, cut by day, payee, tag and account.
+#[tauri::command(async)]
+pub fn insights_run(db: Db<'_>, input: InsightsInput) -> AppResult<Insights> {
+    insights::run(&*db.conn()?, &input)
 }
 
 /// Write one view of a report as an Excel workbook to the place the user picked (Phase 8).

@@ -93,13 +93,13 @@ pub struct Report {
     pub missing_currencies: Vec<String>,
 }
 
-fn month_index(month: &str) -> i64 {
+pub(crate) fn month_index(month: &str) -> i64 {
     let y: i64 = month[..4].parse().unwrap_or(0);
     let m: i64 = month[5..7].parse().unwrap_or(1);
     y * 12 + m - 1
 }
 
-fn month_text(index: i64) -> String {
+pub(crate) fn month_text(index: i64) -> String {
     format!(
         "{:04}-{:02}",
         index.div_euclid(12),
@@ -107,12 +107,12 @@ fn month_text(index: i64) -> String {
     )
 }
 
-fn month_end(index: i64) -> String {
+pub(crate) fn month_end(index: i64) -> String {
     let (y, m) = (index.div_euclid(12), (index.rem_euclid(12) + 1) as u32);
     format!("{y:04}-{m:02}-{:02}", days_in_month(y, m))
 }
 
-fn add(slot: &mut Money, amount: Money) -> AppResult<()> {
+pub(crate) fn add(slot: &mut Money, amount: Money) -> AppResult<()> {
     *slot = slot.checked_add(amount)?;
     Ok(())
 }

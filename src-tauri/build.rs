@@ -82,6 +82,7 @@ const COMMANDS: &[&str] = &[
     "budget_view",
     "budget_copy_last_month",
     "report_run",
+    "insights_run",
     "report_export",
     "rule_list",
     "rule_create",

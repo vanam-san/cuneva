@@ -372,6 +372,51 @@ export interface Report {
   missingCurrencies: string[]
 }
 
+export interface InsightsInput {
+  from: string
+  to: string
+  /** Only these accounts; empty or missing for every account. */
+  accountIds?: string[]
+}
+
+export interface DayFlow {
+  date: string
+  income: Minor
+  /** Spent: positive (refunds taken off). */
+  spent: Minor
+}
+
+export interface NamedAmount {
+  /** null: spending with no payee. */
+  id: string | null
+  name: string
+  amount: Minor
+}
+
+export interface AccountSeries {
+  accountId: string
+  /** Balance at each month end in `Insights.months`, in the base currency. */
+  balances: Minor[]
+}
+
+/** The Visualizations page's data (`src-tauri/src/database/repo/insights.rs`). */
+export interface Insights {
+  currency: string
+  decimals: number
+  from: string
+  to: string
+  days: DayFlow[]
+  spending: CategoryAmount[]
+  /** Income by category; null is money in with no category. */
+  income: CategoryAmount[]
+  payees: NamedAmount[]
+  tags: NamedAmount[]
+  months: string[]
+  accounts: AccountSeries[]
+  missingRates: number
+  missingCurrencies: string[]
+}
+
 export type TextOp = 'is' | 'contains' | 'startsWith' | 'endsWith'
 export type AmountOp = 'eq' | 'lt' | 'lte' | 'gt' | 'gte'
 export type AmountDirection = 'expense' | 'income'
@@ -616,6 +661,7 @@ export interface LedgerBackend {
   /** Copy last month's assigned amounts into categories with nothing assigned; returns how many. */
   budgetCopyLastMonth(month: string): Promise<number>
   reportRun(input: ReportInput): Promise<Report>
+  insightsRun(input: InsightsInput): Promise<Insights>
 
   ruleList(): Promise<Rule[]>
   ruleCreate(input: RuleInput): Promise<Rule>
