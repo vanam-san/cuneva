@@ -39,7 +39,8 @@ describe('no placeholder pages in v1.0', () => {
       const template = read(f).split('<template>').slice(1).join('<template>')
       expect(template, f).not.toMatch(/PhaseNotice|\(Phase \d\)|Coming in Phase/)
     }
-  })
+    // Reads every .vue file: slow when the checkout is on a mounted drive (WSL, Docker).
+  }, 30_000)
 
   it('says where the data is and how to erase it on the Data page', () => {
     const page = read('src/pages/settings/DataSettings.vue')
