@@ -9,6 +9,12 @@ that project's history is in its own changelog.
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-20
+
+### Fixed
+
+- No app changes. The release downloads build again; version 1.2.1 never produced any.
+
 ## [1.2.1] - 2026-12-20
 
 ### Changed
