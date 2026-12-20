@@ -2,6 +2,7 @@
 import { EyeIcon, EyeOffIcon, HashIcon, InfoIcon, PencilIcon, PlusIcon, TagsIcon, Trash2Icon } from '@lucide/vue'
 import { computed, onMounted, ref } from 'vue'
 import { toast } from 'vue-sonner'
+import LoadErrorState from '@/components/shared/LoadErrorState.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -136,7 +137,8 @@ async function removeTag(t: Tag) {
       <AlertDescription>{{ PREVIEW_NOTICE }}</AlertDescription>
     </Alert>
 
-    <div v-if="!ledger.loaded" class="text-muted-foreground flex items-center gap-2 text-sm" role="status">
+    <LoadErrorState v-if="ledger.error && !ledger.loaded" title="Categories could not be loaded" :message="ledger.error" @retry="ledger.load(true)" />
+    <div v-else-if="!ledger.loaded" class="text-muted-foreground flex items-center gap-2 text-sm" role="status">
       <Spinner class="size-4" /> Loading categories…
     </div>
 

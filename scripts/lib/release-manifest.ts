@@ -2,17 +2,17 @@
  * Release name gate, checksums and the JSON release manifest.
  *
  * Every file published with a release must be named
- * `<Base>_<VERSION>_<arch>[_<locale>][_unsigned][_debug]<ext>`, e.g.
- * `Cuneva_1.0.0_x64-setup.exe` or `Cuneva_1.0.0_arm64-v8a.apk`.
- * `parseReleaseFileName` rejects anything else (generic names such as `setup.exe` or
- * `app-release.apk`, another version, an architecture that does not fit the format),
+ * `<Base>_<VERSION>_<abi>[_unsigned][_debug].<apk|aab>`, e.g.
+ * `Cuneva_1.0.0_arm64-v8a.apk`. Cuneva ships for Android only (D10).
+ * `parseReleaseFileName` rejects anything else (generic names such as `app-release.apk`,
+ * a desktop package, another version, an architecture that does not fit the format),
  * so a release cannot ship a file without its version in the name.
  *
  * Pure functions only; tested in src/__tests__/phase5.test.ts.
  */
 
-export type Platform = 'windows' | 'macos' | 'linux' | 'android'
-export type Format = 'nsis' | 'msi' | 'dmg' | 'appimage' | 'deb' | 'rpm' | 'apk' | 'aab'
+export type Platform = 'android'
+export type Format = 'apk' | 'aab'
 
 interface FormatRule {
   format: Format
@@ -20,16 +20,9 @@ interface FormatRule {
   platform: Platform
   /** Architecture labels the tooling really produces for this format. */
   arches: string[]
-  locale?: boolean
 }
 
 const RULES: FormatRule[] = [
-  { format: 'nsis', suffix: '-setup.exe', platform: 'windows', arches: ['x64', 'x86', 'arm64'] },
-  { format: 'msi', suffix: '.msi', platform: 'windows', arches: ['x64', 'x86', 'arm64'], locale: true },
-  { format: 'dmg', suffix: '.dmg', platform: 'macos', arches: ['aarch64', 'x64', 'universal'] },
-  { format: 'appimage', suffix: '.AppImage', platform: 'linux', arches: ['amd64', 'aarch64'] },
-  { format: 'deb', suffix: '.deb', platform: 'linux', arches: ['amd64', 'arm64', 'i386'] },
-  { format: 'rpm', suffix: '.rpm', platform: 'linux', arches: ['x86_64', 'aarch64', 'i686'] },
   { format: 'apk', suffix: '.apk', platform: 'android', arches: ['arm64-v8a', 'armeabi-v7a', 'x86_64', 'x86', 'universal'] },
   { format: 'aab', suffix: '.aab', platform: 'android', arches: ['arm64-v8a', 'armeabi-v7a', 'x86_64', 'x86', 'universal'] },
 ]
@@ -39,7 +32,6 @@ export interface ParsedReleaseFile {
   platform: Platform
   format: Format
   architecture: string
-  locale?: string
   signed: boolean
   debug: boolean
 }
@@ -62,13 +54,11 @@ export function parseReleaseFileName(filename: string, base: string, version: st
     throw new Error(`${filename}: "${rest.split('_')[0]}" is not a ${rule.format} architecture (${rule.arches.join(', ')})`)
   }
   const parts = rest === architecture ? [] : rest.slice(architecture.length + 1).split('_')
-  let locale: string | undefined
-  if (rule.locale && parts[0] && /^[a-z]{2}-[A-Z]{2}$/.test(parts[0])) locale = parts.shift()
   const unsigned = parts[0] === 'unsigned' && !!parts.shift()
   const debug = parts[0] === 'debug' && !!parts.shift()
   if (parts.length) throw new Error(`${filename}: unexpected qualifier "${parts.join('_')}"`)
 
-  return { filename, platform: rule.platform, format: rule.format, architecture, locale, signed: !unsigned && !debug, debug }
+  return { filename, platform: rule.platform, format: rule.format, architecture, signed: !unsigned && !debug, debug }
 }
 
 export interface ReleaseArtifact {
@@ -130,7 +120,7 @@ export function sha256SumsText(artifacts: Pick<ReleaseArtifact, 'filename' | 'sh
 }
 
 /**
- * Required outputs, as `format` or `format:arch` (e.g. `dmg:aarch64`). Returns the
+ * Required outputs, as `format` or `format:arch` (e.g. `apk:arm64-v8a`). Returns the
  * requirements no artifact satisfies, so a release with a failed target is refused.
  */
 export function missingRequirements(artifacts: Pick<ReleaseArtifact, 'format' | 'architecture'>[], required: string[]): string[] {

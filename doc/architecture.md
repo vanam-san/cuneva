@@ -1,11 +1,12 @@
 # Architecture
 
-Generated from the repository structure at commit `bbed46c` (Phase 6) plus the uncommitted Phase 7
-change (budget, reports, dashboard, currencies and rates, budget alerts, CI trim). Refresh when components or their relationships change.
+Generated from the repository structure at commit `d1eb196` (Phase 7) plus the uncommitted Phase 8
+change (Android only: desktop parts removed, Android manifest and build helper, schedule alerts
+after a restart, Excel report export, emulator check). Refresh when components or their relationships change.
 
-> **Android only (2026-12-16).** The tray, desktop capability, Windows cross-compile image and
-> desktop smoke harness below are inherited from the starter and are removed in Phase 8. The
-> desktop CI and release jobs were removed in Phase 7.
+> **Android only (PROJECT_SHEET D10).** The desktop parts inherited from the starter (tray, desktop
+> capability, Windows cross-compile image, desktop WebDriver smoke and accessibility harness) were
+> removed in Phase 8.
 
 ```mermaid
 flowchart TB
@@ -22,18 +23,18 @@ flowchart TB
     ledgerui["components/ledger/<br/>TransactionRegister: keyset pages of 200, SQL summary,<br/>@tanstack/vue-virtual on #main-content (2 columns ≥ 768 px), views, filters, bulk<br/>TransactionEditor (quick-add, transfer, splits, another currency with a live INR preview,<br/>transfer rate or amount received) · AmountPad · TransactionRow<br/>BulkEditDialog · CategorySelect · AccountDialog · RateImportDialog (preview, then import)"]
     planningui["components/planning/<br/>RuleEditor (live match count, shadow warning) · RuleApplyDialog<br/>ScheduleEditor (next dates, weekend shift, N payments) · UpcomingList<br/>PostOccurrenceDialog · OverdueBanner (in both layouts)"]
     ui["components/ui/<br/>shadcn-vue (reka-ui) primitives"]
-    pages["pages/<br/>SectionPage (Coming in Phase N) · settings (General, Appearance, Security, About)<br/>transactions · accounts (list, :id detail + reconcile) · categories · payees (merge)<br/>import (wizard, history, undo, export)<br/>access/SetupPage (wizard: start fresh or restore) · access/UnlockPage (retry countdown)<br/>backup/BackupPage (export · restore · backups on this device) · NotFoundPage<br/>rules · schedules · settings/Notifications (schedule and budget alerts)<br/>budget (month view, assign, rollover, copy last month) · reports (5 ECharts views, PNG, CSV)<br/>dashboard (To budget, net worth, nearly spent, Upcoming, recent) · settings/Currency (rates, import)"]
+    pages["pages/<br/>SectionPage (fallback, unused in v1.0) · settings (General, Appearance, Security, Data, About)<br/>transactions · accounts (list, :id detail + reconcile) · categories · payees (merge)<br/>import (wizard, history, undo, export)<br/>access/SetupPage (wizard: start fresh or restore) · access/UnlockPage (retry countdown)<br/>backup/BackupPage (export · restore · backups on this device) · NotFoundPage<br/>rules · schedules · settings/Notifications (schedule and budget alerts)<br/>budget (month view, assign, rollover, copy last month) · reports (5 ECharts views, PNG, CSV)<br/>dashboard (To budget, net worth, nearly spent, Upcoming, recent) · settings/Currency (rates, import)"]
     navcfg["config/navigation.ts<br/>Main: Dashboard · Transactions · Accounts · Budget · Reports<br/>More: Schedules · Rules · Categories · Payees · Import · Backup · Settings"]
     router["router/<br/>routes built from navigation + /setup, /unlock<br/>beforeEach: accessRedirect(status, path)"]
     lib["lib/<br/>export (CSV, native save) · format · echarts registry · cssColor · dates<br/>register.ts: periods, day groups, amount pad, amount parsing · accounts.ts<br/>recurrence.ts · rules.ts · budget.ts: copies of the Rust engines (shared JSON cases)"]
     stores["stores/<br/>appearance · settings · ui<br/>ledger: accounts, balances, groups, payees, tags, currencies, formatMoney (no floats)<br/>access: mirrors the Rust lock (needs-setup · locked · unlocked;<br/>inactive in a plain browser) · onLock listeners"]
-    composables["composables/<br/>useNativeAction · useConfirm · useChartTheme · usePlatform<br/>useAppInfo · useBreadcrumbs · useActiveSection · useBackDismiss · useAppLock<br/>useBackupDuties: automatic backup after unlock (when on) · export reminder<br/>useScheduleDuties: auto-post after unlock · reset alerts on any change"]
+    composables["composables/<br/>useConfirm · useChartTheme · usePlatform<br/>useAppInfo · useBreadcrumbs · useActiveSection · useBackDismiss · useAppLock<br/>useBackupDuties: automatic backup after unlock (when on) · export reminder<br/>useScheduleDuties: auto-post after unlock · reset alerts on any change"]
     subgraph Services["services/"]
       storage["storage.ts<br/>appStorage: in-memory cache, ordered write-back,<br/>one-time localStorage import of settings"]
-      dbsvc["db.ts<br/>typed invoke() wrappers: kv_* (settings), tray_*"]
+      dbsvc["db.ts<br/>typed invoke() wrappers: kv_* (settings)"]
       ledgersvc["ledger/<br/>LedgerBackend interface (types.ts)<br/>tauri.ts: 64 typed invoke() wrappers<br/>preview.ts: localStorage stand-in, labelled preview data<br/>(rules, schedules and budget through lib/rules.ts, lib/recurrence.ts, lib/budget.ts;<br/>reports and rates in effect computed the same way as Rust)"]
       ratesvc["rates.ts<br/>rate_import_preview · rate_import_commit (picked CSV, Rust reads it)"]
-      alertsvc["alerts.ts<br/>planAlerts(): bill due in N days, overdue, 14-day reminder at 09:00 local<br/>setAlerts(): cancel all → plugin batch (inexact, allowed while idle, ≤ 1 h window)<br/>channels Bills due · Overdue · Budget, private visibility<br/>not restored after a reboot until the app opens (plugin 2.8.1)<br/>planBudgetAlerts(): 80% and 100% once per category and month → notify (not stored, so cancelAll keeps it)"]
+      alertsvc["alerts.ts<br/>planAlerts(): bill due in N days, overdue, 14-day reminder at 09:00 local<br/>setAlerts(): cancel all → plugin batch (inexact, allowed while idle, ≤ 1 h window)<br/>channels Bills due · Overdue · Budget, private visibility<br/>savePlan(): alerts_save_plan → alerts-plan.json, read by the boot receiver<br/>planBudgetAlerts(): 80% and 100% once per category and month → notify (not stored, so cancelAll keeps it)"]
       money["lib/money.ts<br/>minor units ↔ text, exact rates,<br/>BigInt half-even conversion and rate division<br/>Indian grouping for INR (₹1,23,456.78), compact chart labels (L, Cr)"]
       accesssvc["access.ts<br/>8 typed access_* wrappers · NFC password normalisation<br/>error prefixes (locked · wrong password · retry later)"]
       native["native.ts<br/>dialog · fs (picked files) · os · log wrappers + platform gating<br/>withSystemDialog(): pauses the background lock<br/>pickLocation / saveLocation: picker answer (content:// URI) for Rust"]
@@ -44,22 +45,22 @@ flowchart TB
   end
 
   subgraph Backend["Tauri 2 / Rust backend (src-tauri/)"]
-    rlib["lib.rs<br/>Builder: plugins, invoke handler, setup<br/>(open DB + Access → manage Vault, tray on desktop)"]
-    cmds["commands/<br/>app.rs: app_info<br/>access.rs: status · setup_options · setup · unlock · lock · touch<br/>· change_password · set_auto_lock (8 commands)<br/>db.rs: kv_load · kv_set · kv_remove (namespace: settings; prefs_conn, ungated)<br/>ledger.rs: meta · currency · rate · account · category · payee · tag<br/>· transaction · transfer · balance · summary · bulk update/delete<br/>· reconcile · payee merge / usual category · rate_in_effect (44 commands, Vault::conn, gated)<br/>import.rs: import_preview · import_commit · import_undo · import_batch_list<br/>· transaction_export · rate_import_preview · rate_import_commit<br/>(7 commands, gated; files via FsExt, 20 MiB cap)<br/>planning.rs: budget · budget_view · budget_copy_last_month · report_run · rule · schedule (20 commands, gated)<br/>· rule_preview · rule_apply (safety backup first) · schedule_upcoming<br/>· schedule_post · schedule_skip · schedule_auto_post (clock checks)<br/>backup.rs: status · list · auto · export · export_local · inspect · restore<br/>· restore_local · set_encryption · set_auto · access_setup_restore (11 commands)<br/>files opened with FsExt (content:// → fd); locations checked<br/>system.rs: tray_available · tray_menu_action (debug only)"]
+    rlib["lib.rs<br/>Builder: plugins, invoke handler, setup<br/>(open DB + Access → manage Vault)"]
+    cmds["commands/<br/>app.rs: app_info<br/>access.rs: status · setup_options · setup · unlock · lock · touch<br/>· change_password · set_auto_lock (8 commands)<br/>db.rs: kv_load · kv_set · kv_remove (namespace: settings; prefs_conn, ungated)<br/>ledger.rs: meta · currency · rate · account · category · payee · tag<br/>· transaction · transfer · balance · summary · bulk update/delete<br/>· reconcile · payee merge / usual category · rate_in_effect (44 commands, Vault::conn, gated)<br/>import.rs: import_preview · import_commit · import_undo · import_batch_list<br/>· transaction_export · rate_import_preview · rate_import_commit<br/>(7 commands, gated; files via FsExt, 20 MiB cap)<br/>planning.rs: budget · budget_view · budget_copy_last_month · report_run · report_export (xlsx) · rule · schedule (21 commands, gated)<br/>· rule_preview · rule_apply (safety backup first) · schedule_upcoming<br/>· schedule_post · schedule_skip · schedule_auto_post (clock checks)<br/>backup.rs: status · list · auto · export · export_local · inspect · restore<br/>· restore_local · set_encryption · set_auto · access_setup_restore (11 commands)<br/>files opened with FsExt (content:// → fd); locations checked<br/>alerts.rs: alerts_save_plan (checked, written atomically, ungated: no ledger data)"]
     backupmod["backup/<br/>write_backup: VACUUM INTO → integrity → SHA-256 → manifest → ZIP<br/>stage: copy → decrypt if sealed → entries, limits, checksum, schema, tables, db_id<br/>restore: safety backup → Database::replace_with (rollback)<br/>crypt.rs: Argon2id → X25519 key pair; X25519 + HKDF-SHA256 + XChaCha20-Poly1305 (64 KiB STREAM)<br/>store.rs: auto (switch, keep 7) · safety (keep 3) · state.json (settings, public key)"]
     importmod["import/<br/>text.rs: encodings (UTF-8/BOM, UTF-16, Windows-1252), numbers, dates, currencies<br/>csv.rs (csv crate) · ofx.rs (OFX/QFX) · qif.rs · camt.rs (quick-xml) · mt940.rs<br/>ledger.rs: preview (sure / possible duplicates), commit in one transaction, undo by batch<br/>rates.rs: rate CSV (list, RBI per-unit, ECB cross through EUR) → preview → commit + audit"]
-    exportmod["export/<br/>one row per ledger line: CSV (RFC 4180, formula guard) · xlsx.rs (zip)<br/>JSON with nested splits"]
+    exportmod["export/<br/>one row per ledger line: CSV (RFC 4180, formula guard) · xlsx.rs (zip)<br/>JSON with nested splits · report.rs: the report view on screen as one xlsx sheet"]
     accessmod["access/<br/>Vault = Database + Access; conn() → Locked unless unlocked<br/>Access: lock state, idle expiry, retry waits (30 s → 15 min)<br/>verifier.rs: Argon2id 64 MiB/t3/p1, PHC, rehash on unlock<br/>store.rs: access.json, tmp → fsync → rename"]
     dbmod["database/<br/>Database (Mutex&lt;Connection&gt;, WAL, foreign keys)<br/>open: repair an interrupted restore → move a pre-release file aside → migrate → seed → ledger check<br/>replace_with: close → rename aside → swap in → reopen + migrate, else put back<br/>migrations.rs (PRAGMA user_version)"]
     svcmod["services/<br/>dates.rs: calendar dates, phone date checked within ±1 day of UTC<br/>recurrence.rs: k-th step from the start, month-end clamp, weekend shift, catch-up cap<br/>rules.rs: payee step → category/tag step, fill-empty or overwrite<br/>budget.rs: envelope month (carried, assigned, activity, available, To budget, rollover)<br/>fx.rs: RateBook, rate in effect on a date, missing rates counted"]
     repo["database/repo/<br/>one module per entity; bound parameters only<br/>transactions.rs: in_group() opens, writes and closes<br/>a split or transfer as one checked group<br/>budget.rs: month view in INR · copy last month<br/>reports.rs: income/expense, spending, trends, net worth at each date's rate<br/>currencies.rs: rate in effect (direct, inverse, cross through the base)"]
     core["money.rs: Money (i64 minor units, ±2^53−1, checked)<br/>Rate (exact decimal) · convert (half-even)<br/>ids.rs: UUIDv7 · date and month checks<br/>models/ledger.rs: typed DTOs (camelCase)"]
     migr["migrations/0001_init.sql<br/>Cuneva schema (PROJECT_SHEET §3) · ISO 4217 seed (INR base)<br/>ledger_edits + ledger_violations view + 7 integrity triggers<br/>0002_import.sql: import_ref, import_batches (5 sources), import_mappings,<br/>(date, id) register indexes<br/>0003_fx_transfers.sql: ledger_violations checks both sides of a transfer between currencies"]
-    tray["tray.rs (cfg desktop)<br/>Show / Hide / Quit"]
+    alertplan["services/alert_plan.rs<br/>alerts-plan.json: version, generation, ≤ 64 alerts within 60 days,<br/>future only; the same text the notifications show (details only if chosen)"]
     plugins["plugins: log · os · dialog · fs · persisted-scope<br/>notification (local alerts; mobile capability only)"]
-    caps["capabilities/<br/>default.json (all platforms: app commands, os, dialog open/save,<br/>fs read/write/stat on picked files, no fs scope)<br/>desktop.json (windows, macOS, linux: debug tray action)<br/>mobile.json (android, iOS: app exit for the back button,<br/>9 notification permissions for local alerts)"]
+    caps["capabilities/<br/>default.json (app commands, os, dialog open/save,<br/>fs read/write/stat on picked files, no fs scope)<br/>mobile.json (android, iOS: app exit for the back button,<br/>9 notification permissions for local alerts)"]
     csp["tauri.conf.json CSP<br/>self + IPC only; object-src/frame-src none"]
-    android["gen/android/<br/>Gradle project from tauri android init<br/>release signing from keystore.properties / env"]
+    android["gen/android/<br/>Gradle project from tauri android init<br/>release signing from keystore.properties / env<br/>manifest: no Android backup; release drops INTERNET and ACCESS_LOCAL_NETWORK<br/>BootReceiver + AlertReceiver (Kotlin): alerts after a restart,<br/>shown only while the plan generation still matches"]
     buildrs["build.rs<br/>AppManifest: app commands need explicit allow-* grants"]
   end
 
@@ -117,29 +118,27 @@ flowchart TB
   repo --> core
   migr --> dbmod
   native -- "plugin IPC" --> plugins --> fsys
-  rlib --> tray & plugins
+  rlib --> plugins
+  cmds --> alertplan
+  android -. "reads alerts-plan.json at boot" .-> alertplan
   caps -. "permits" .-> cmds & plugins
   csp -. "restricts" .-> Frontend
   buildrs -. "generates allow-* permissions" .-> caps
 
   subgraph Tooling["Tooling"]
     bun["Bun 1.4.5<br/>install · scripts · vite · vitest · eslint · vue-tsc · tauri CLI"]
-    docker["Docker toolchain image<br/>+ Xvfb, D-Bus, WebKitWebDriver, tauri-driver"]
-    wdlib["scripts/lib/tauri-webdriver.ts<br/>Xvfb + tauri-driver session harness"]
-    smoke["scripts/smoke-native.ts<br/>two launches via WebDriver, restart persistence"]
-    a11y["scripts/a11y-check.ts<br/>axe-core in the real webview: every route,<br/>1440/375 px, light/dark → test-results/a11y-report.json"]
+    docker["Docker toolchain image (dev)<br/>Rust · Bun · Linux libraries for clippy and cargo test"]
+    buildand["scripts/build-android.ts<br/>tauri android build (release arm64 APK + AAB, or debug x86_64 APK)<br/>→ bundles:collect → checksums + manifest"]
+    emu["scripts/emulator-check.ts + lib/android-devtools.ts<br/>adb + WebView DevTools in the android-emulator container:<br/>setup, IPC smoke, every route at phone and tablet size,<br/>axe-core light/dark → test-results/emulator-check/"]
     version["VERSION → package.json, tauri.conf.json, Cargo.toml, Cargo.lock, CHANGELOG<br/>scripts/version.ts (bump) · scripts/release-check.ts (tag, changelog, versionCode, bump vs commits)"]
     androidimg["Android toolchain image<br/>JDK 25 LTS · SDK 37 · NDK r30 · Rust Android targets<br/>(+ headless emulator target)"]
-    winimg["Windows cross-compile image<br/>NSIS 3.11 · clang/lld 19.1.7 · cargo-xwin 0.19.2<br/>x86_64-pc-windows-msvc → NSIS setup.exe"]
-    collect["scripts/collect-bundles.ts<br/>bundles → dist-artifacts/Cuneva_&lt;ver&gt;_&lt;arch&gt;.*"]
+    collect["scripts/collect-bundles.ts<br/>APK / AAB → dist-artifacts/Cuneva_&lt;ver&gt;_&lt;abi&gt;.apk|aab"]
     manifest["scripts/release-manifest.ts<br/>name gate · SHA256SUMS.txt · release-manifest.json"]
     notes["scripts/release-notes.ts<br/>changelog groups · downloads table · compare link"]
   end
-  docker --> bun --> smoke & a11y
-  smoke & a11y --> wdlib
-  docker --> androidimg -- "tauri android build" --> android
-  docker --> winimg -- "tauri build --runner cargo-xwin" --> collect
-  Backend -- "bundle/ outputs" --> collect
+  docker --> bun
+  docker --> androidimg --> buildand -- "tauri android build" --> android
+  androidimg --> emu -. "debug APK" .-> android
   android -- "APK / AAB" --> collect
   collect --> manifest
 
@@ -160,7 +159,7 @@ flowchart TB
   tagwf -- "release:check --release --tag" --> version
   tagwf -- "workflow_call (tag)" --> rel
   secrets -. "signing secrets, passed explicitly" .-> tagwf
-  rel -- "bun run tauri build / tauri android build" --> collect
+  rel -- "tauri android build (android-build.yml)" --> collect
   rel --> manifest
   rel --> notes
   secrets -. "signing env" .-> rel
@@ -258,7 +257,7 @@ flowchart TB
     the picked path to the scope, and `persisted-scope` remembers it.
   - No shell, HTTP, clipboard, notification, global-shortcut or window-control permission is
     granted. Tests in `src/__tests__/phase3.test.ts` enforce this.
-  - `desktop.json` (Windows, macOS, Linux only) grants the debug tray action.
+  - There is no desktop capability; `mobile.json` adds the back button and the local alerts.
 - **Exports** (`lib/export.ts`) use the native save dialog plus `fs` in the Tauri app, and a
   browser download otherwise.
 - **Security.**
@@ -266,7 +265,8 @@ flowchart TB
     IPC bridge; `object-src` and `frame-src` are `'none'`. No remote origin appears in any
     directive, and a test enforces it.
   - **CSV export:** fields are escaped per RFC 4180, and formula-like values are prefixed.
-  - **Native code:** the tray test command refuses to run in release builds.
+  - **Android:** no Android backup or device-to-device copy of the app's data; release builds
+    have no `INTERNET` permission.
 - **Versioning and releases.**
   - `VERSION` is the single source of truth. `scripts/version.ts` rewrites the mirrored files as
     text (only the version line changes) and rolls `CHANGELOG.md`. The rules live in
@@ -294,10 +294,10 @@ flowchart TB
     errors leave the page and go to the global handler. The card clears on navigation.
   - A failed lazy chunk (stale files after an update) triggers one reload per app version,
     tracked in `sessionStorage`, so it can never loop.
-- **Accessibility checks.** `scripts/a11y-check.ts` reuses the WebDriver harness of the smoke
-  test, injects axe-core into the real WebKitGTK webview and scans every route from
-  `config/navigation.ts` (plus one record page per section with `/:id` pages, such as
-  `/accounts/:id`) at desktop and mobile widths in both themes. Serious and critical
+- **Emulator check.** `scripts/emulator-check.ts` drives the debug APK on the emulator through
+  adb and the WebView DevTools socket, injects axe-core into the real Android WebView and scans
+  the setup and unlock screens and every route from `config/navigation.ts` (plus one record page
+  per section with `/:id` pages, such as `/accounts/:id`) at phone and tablet size in both themes. Serious and critical
   findings fail; third-party exceptions live in `scripts/a11y-allowlist.json` with reasons.
 - **Backup and restore (Phase 4).** A `.cunevabak` is a ZIP with `manifest.json` (format,
   versions, `db_id`, time, platform, SHA-256) and `data.sqlite` (a `VACUUM INTO` snapshot).

@@ -1,14 +1,14 @@
 # Development guide
 
-Reference material for working on the template: every command, Android setup, release naming,
+Reference material for working on Cuneva: every command, Android setup, release naming,
 versioning, the release workflow and troubleshooting. Start with the [README](../README.md) for
 an overview and the quick start.
 
-> **Android only (since 2026-12-16).** Cuneva ships only for Android (PROJECT_SHEET D10). The
-> Linux and Windows build commands, desktop bundle names, the `windows-cross` image and the
-> desktop smoke and accessibility harness below are inherited from the starter. They still work
-> and are kept until Phase 8 removes them, but they are not part of the product. The Linux `dev`
-> container remains the place where checks and tests run.
+> **Android only (PROJECT_SHEET D10).** Cuneva ships only for Android phones and tablets. The
+> desktop parts inherited from the starter (system tray, desktop capability, Windows
+> cross-compile image, desktop bundles and the desktop WebDriver smoke and accessibility harness)
+> were removed in Phase 8. The Linux `dev` container is where checks and tests run; the Rust crate
+> is still compiled for Linux there, for clippy and `cargo test`.
 
 ## Commands
 
@@ -23,10 +23,6 @@ an overview and the quick start.
 | Type check | `bun run typecheck` | `./scripts/docker.ps1 bun run typecheck` |
 | Unit tests | `bun run test` | `./scripts/docker.ps1 bun run test` |
 | Rust format, lint, tests | `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (in `src-tauri/`) | `./scripts/docker.ps1 sh -c "cd src-tauri && cargo test"` |
-| Native smoke test (Linux, headless) | — | `./scripts/docker.ps1 bun run smoke:native` (writes screenshots to `test-results/`) |
-| Accessibility scan (Linux, headless) | — | `./scripts/docker.ps1 bun run a11y:check` (report in `test-results/a11y-report.json`) |
-| Native dev window | `bun run tauri dev` | not available (no display in the container) |
-| Native build | `bun run tauri build` | `./scripts/docker.ps1 bun run tauri build` (Linux bundles) |
 | Show version | `bun run version:show` | `./scripts/docker.ps1 bun run version:show` |
 | Bump version (see [Versioning](#versioning)) | `bun run version:patch` / `version:minor` / `version:major` | `./scripts/docker.ps1 bun run version:patch` |
 | Check version sync | `bun run release:check` | `./scripts/docker.ps1 bun run release:check` |
@@ -34,18 +30,17 @@ an overview and the quick start.
 | Checksums + release manifest | `bun run release:manifest` | `./scripts/docker.ps1 bun run release:manifest` |
 | Release notes (from the manifest) | `bun run release:notes --repo owner/name` | `./scripts/docker.ps1 bun run release:notes --repo owner/name` |
 | Build Android toolchain image | — | `./scripts/docker.ps1 -Android -Build` |
-| Android release APK + AAB (arm64) | `bun run tauri android build --apk --aab --target aarch64` | `./scripts/docker.ps1 -Android bun run tauri android build --apk --aab --target aarch64` |
-| Android debug APK (emulator, x86_64) | `bun run tauri android build --debug --apk --target x86_64` | `./scripts/docker.ps1 -Android bun run tauri android build --debug --apk --target x86_64` |
+| Android release APK + AAB (arm64), collected with checksums | `bun run build:android` | `./scripts/docker.ps1 -Android bun run build:android` |
+| Android debug APK (emulator, x86_64), collected | `bun run build:android:debug` | `./scripts/docker.ps1 -Android bun run build:android:debug` |
+| Smoke and accessibility check on the emulator | `bun run emulator:check` | in the `android-emulator` container, after booting the emulator and installing the debug APK (see [Android](#android)) |
 | Android dev on a device | `bun run tauri android dev` | not available (no device access from the container) |
-| Build Windows cross-compile image | — | `./scripts/docker.ps1 -Windows -Build` |
-| Windows x64 NSIS installer | `bun run tauri build --bundles nsis` (on Windows) | `./scripts/docker.ps1 -Windows bun run tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis` (no MSI: WiX needs Windows) |
 
 How the Docker setup works:
 
 - `node_modules`, the Cargo caches and `src-tauri/target` live in Docker volumes, so Linux
   binaries never mix with host files.
-- Linux build output is therefore inside the `cargo-target` volume. To copy a bundle out, run for
-  example `docker compose run --rm dev sh -c "cp -r src-tauri/target/debug/bundle /app/bundle-out"`.
+- Android packages are written under `src-tauri/gen/android/app/build/outputs` (bind-mounted, so
+  visible on the host); `build:android` copies them to `dist-artifacts/` under release names.
 
 ## Android
 
@@ -61,6 +56,28 @@ release builds.
     It needs `/dev/kvm`, which Docker Desktop with WSL 2 provides.
   - On a native host, install the same JDK/SDK/NDK and set `JAVA_HOME`, `ANDROID_HOME` and
     `NDK_HOME`.
+- **Build helper:** `bun run build:android` removes Gradle's previous outputs of the same build
+  type, runs `tauri android build` (release: `--apk --aab --target aarch64`; debug: `--debug --apk
+  --target x86_64`) with `CARGO_BUILD_JOBS=4` unless set, collects the packages into
+  `dist-artifacts/` and, for release, writes `SHA256SUMS.txt` and `release-manifest.json`. It
+  never overwrites a file in `dist-artifacts/`: move earlier packages away first.
+- **Manifest:** `allowBackup=false`, `fullBackupContent=false` and data extraction rules that
+  exclude everything, so nothing goes to Android backup or a device-to-device copy. Release builds
+  merge `app/src/release/AndroidManifest.xml`, which removes `INTERNET` and `ACCESS_LOCAL_NETWORK`:
+  the app is served from inside the APK and makes no network calls. Debug builds keep `INTERNET`
+  for `tauri android dev`.
+- **Schedule alerts after a restart:** `BootReceiver.kt` and `AlertReceiver.kt` (in
+  `app/src/main/java/dev/vanam/cuneva/`) set the saved alerts again after the phone restarts,
+  without the app being opened. The app saves the plan with `alerts_save_plan` to
+  `alerts-plan.json` in its data folder; each save has a new generation, and an alarm set at boot
+  shows its alert only while that generation is still saved, so nothing is shown twice once the
+  app sets its own alarms again.
+- **Emulator check:** `bun run emulator:check` (`scripts/emulator-check.ts`) clears the debug
+  app's data, sets it up through the real first-run screens, checks a few commands over IPC,
+  opens every route at phone and tablet size (renders, no horizontal overflow, no errors) and runs
+  axe-core (WCAG 2.1 A/AA) in light and dark. Serious and critical findings fail. Report and
+  screenshots go to `test-results/emulator-check/`. It needs a debug build (release builds do not
+  allow WebView debugging).
 - **Signing:** local release builds are unsigned unless signing values are provided (the
   release workflow requires them). Do not commit
   the keystore or its properties; both are git-ignored. Provide the values in either of these
@@ -72,39 +89,32 @@ release builds.
     [Releases](#releases)).
 - **Back button:** it closes an open drawer, dialog or menu first, then goes back in the app's
   history, and leaves the app from the first page (`src/composables/useBackDismiss.ts`).
-- **Regenerating the project:** if you re-run `tauri android init`, add back the two project
-  edits: the signing block in `app/build.gradle.kts` (marked "project addition") and
-  `android:windowSoftInputMode="adjustResize"` in `AndroidManifest.xml`. The Phase 4 tests fail
-  if either is missing.
+- **Regenerating the project:** if you re-run `tauri android init`, add back the project edits:
+  the signing block in `app/build.gradle.kts` (marked "project addition"), the manifest
+  (`adjustResize`, backup settings, the two receivers, no Android TV entries),
+  `res/xml/data_extraction_rules.xml`, `src/release/AndroidManifest.xml` and the two receivers'
+  Kotlin files. The Phase 4 and Phase 8 tests fail if any is missing.
 
 ## Release file names
 
-Tauri names bundles after the product name, which contains spaces
-(`Cuneva_1.0.0_amd64.deb`). `bun run bundles:collect` copies the real outputs of
-the last builds to `dist-artifacts/` under names with underscores:
-
-| Build output | Collected as |
-|---|---|
-| deb / AppImage / rpm | `Cuneva_1.0.0_amd64.deb`, `…_amd64.AppImage`, `…_x86_64.rpm` |
-| Windows NSIS / MSI | `Cuneva_1.0.0_x64-setup.exe`, `…_x64_en-US.msi` |
-| macOS DMG | `Cuneva_1.0.0_aarch64.dmg` / `…_x64.dmg` |
-| Android APK / AAB | `Cuneva_1.0.0_arm64-v8a.apk`, `…_arm64-v8a.aab` |
+Gradle names its outputs generically (`app-universal-release.apk`). `bun run bundles:collect`
+copies the real outputs of the last builds to `dist-artifacts/` under versioned names with the
+ABI read from the archive, for example `Cuneva_1.0.0_arm64-v8a.apk` and
+`Cuneva_1.0.0_arm64-v8a.aab`. `--only release` or `--only debug` collects one build type.
 
 The collector follows these rules:
 
-- Debug builds get `_debug` and unsigned Android builds `_unsigned`. With `--unsigned`,
-  desktop bundles are marked `_unsigned` too (the release workflow passes it when no signing
-  credentials were used).
+- Debug builds get `_debug` and unsigned builds `_unsigned`.
 - The Android ABI is read from the native libraries inside the archive.
 - Every version must match `VERSION`.
 - Every name must pass the release name gate (below).
 - Existing files are never overwritten. Use `--dry-run` to preview.
 
 **Name gate.** A released file must be named
-`Cuneva_<VERSION>_<arch>[_<locale>][_unsigned][_debug]<ext>`, with an
-architecture that fits the format (for example `amd64` for deb, `x86_64` for rpm, `arm64-v8a`
-for APK/AAB). `bun run release:manifest` and the release workflow refuse any other file, such as
-`setup.exe`, `app-release.apk` or a file carrying another version.
+`Cuneva_<VERSION>_<abi>[_unsigned][_debug].<apk|aab>`, with an Android ABI (`arm64-v8a`,
+`armeabi-v7a`, `x86_64`, `x86` or `universal`). `bun run release:manifest` and the release
+workflow refuse any other file, such as `app-release.apk`, a desktop package or a file carrying
+another version.
 
 ## Folder structure
 
@@ -115,7 +125,8 @@ src/
   components/shared/    app-level reusable pieces
   config/               navigation (single source of truth), appearance, settings
   composables/          platform detection, app info, native actions, breadcrumbs
-  layouts/              DesktopLayout, MobileLayout, BareLayout (setup and unlock)
+  layouts/              MobileLayout (the Android app, phones and tablets), DesktopLayout (wide
+                        browser preview), BareLayout (setup and unlock)
   pages/                SectionPage (phase placeholders), settings, access (setup, unlock)
   router/               routes generated from the navigation config
   services/             storage adapter (SQLite/localStorage), typed Rust commands, plugin wrappers,
@@ -123,14 +134,16 @@ src/
   stores/               Pinia stores (appearance, settings, access, ui)
   styles/               Tailwind 4 entry, design tokens, accent palettes
 src-tauri/
-  src/commands/         app, db and system commands
+  src/commands/         Tauri commands (app, access, backup, db, ledger, import, planning, alerts)
   src/database/         connection, migrations runner, repository
   migrations/           numbered .sql schema migrations
-  capabilities/         default.json (all platforms), desktop.json (desktop only), mobile.json (Android/iOS)
-  gen/android/          Android Gradle project (from `tauri android init`, committed)
-scripts/                version.ts, release-check.ts, release-manifest.ts, collect-bundles.ts,
-                        smoke-native.ts, a11y-check.ts (+ a11y-allowlist.json), docker.ps1;
-                        lib/ holds the tested naming/version rules and the WebDriver harness
+  capabilities/         default.json (app commands, dialogs, files), mobile.json (back button, alerts)
+  gen/android/          Android Gradle project (from `tauri android init`, committed; manifest,
+                        release overlay and boot receiver edited by hand)
+scripts/                version.ts, release-check.ts, release-manifest.ts, release-notes.ts,
+                        collect-bundles.ts, build-android.ts, emulator-check.ts
+                        (+ a11y-allowlist.json), docker.ps1; lib/ holds the tested
+                        naming/version rules and the adb/DevTools helpers
 .github/workflows/      ci.yml (checks + debug APK on every PR), release-tag.yml (release PR merged
                         → tag → release.yml), release.yml (tag → draft release),
                         android-build.yml (Android build shared by CI and the release)
@@ -140,11 +153,10 @@ doc/                    architecture diagram, technical log, stack inventory, re
 
 ## Versioning
 
-`VERSION` is the single source of truth (currently `1.0.0`). It is mirrored in `package.json`,
+`VERSION` is the single source of truth. It is mirrored in `package.json`,
 `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` and the crate's entry in
 `src-tauri/Cargo.lock`. Vite injects it into the frontend as `__APP_VERSION__`.
-`tauri.conf.json` also sets the macOS bundle version, the Linux package versions and the Android
-`versionName`/`versionCode`.
+`tauri.conf.json` also sets the Android `versionName`/`versionCode` (through the Tauri CLI).
 
 The project follows [Semantic Versioning](https://semver.org/). The bump comes from the
 [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) since the last `vX.Y.Z`
@@ -185,7 +197,7 @@ commit SHA.
 
 - **CI (`ci.yml`):** on every pull request and push to `master`. It runs lint, typecheck, tests,
   build and `release:check`. A Linux job then runs `cargo fmt --check`, clippy and `cargo test`
-  (Cuneva is Android only, so there is no desktop compile since Phase 7). It also builds an
+  (Cuneva is Android only, so nothing is packaged for Linux). It also builds an
   installable arm64 debug APK (see below).
 - **Android build (`android-build.yml`):** shared by CI and the release, so both build Android
   the same way. It caches Gradle's downloads with `gradle/actions/setup-gradle` (GitHub's cache
@@ -214,8 +226,7 @@ commit SHA.
   `vX.Y.Z` tag. The workflow then:
   1. Validates the tag against `VERSION`, the changelog, the bump and earlier tags, and refuses if
      a release for the tag already exists.
-  2. Builds Android arm64 (APK, AAB, through `android-build.yml`). The desktop builds were
-     removed in Phase 7 (Android only, PROJECT_SHEET D10). The APK's own versionName and versionCode are checked with `aapt2`, and its signature with
+  2. Builds Android arm64 (APK, AAB, through `android-build.yml`). The APK's own versionName and versionCode are checked with `aapt2`, and its signature with
      `apksigner verify`. A release without the Android signing secrets fails at the start of
      the Android job, because an unsigned APK cannot be installed.
   3. Collects the files under versioned names, applies the name gate and requires the APK and
@@ -265,10 +276,7 @@ base64 -w0 debug.keystore | gh secret set ANDROID_DEBUG_KEYSTORE_BASE64
 
 | Platform | Status |
 |---|---|
-| Linux (AppImage, deb, rpm) | Release bundles built in Docker; headless smoke test passes (debug binary) |
 | Android (APK, AAB) | arm64 release APK/AAB (unsigned) and x86_64 debug APK built in Docker; checked on the Android 17 emulator |
-| Windows (NSIS) | Cross-compiled in Docker (`-Windows`); the starter's unmodified installer built in Phase 0 (5.1 MB). Not yet installed and run on Windows. MSI only from the `windows-latest` release job. |
-| macOS (DMG, .app) | Built by the release workflow on `macos-latest` (aarch64, and x64 cross-compiled; passed in release dry runs); not run yet |
 
 ## Troubleshooting
 
@@ -280,8 +288,6 @@ base64 -w0 debug.keystore | gh secret set ANDROID_DEBUG_KEYSTORE_BASE64
   localStorage fallback is in use, along with any storage error.
 - **A picked folder shows "Folder unavailable":** the folder was moved or deleted, or access was
   revoked. Forget it and pick it again.
-- **The tray icon is missing on Linux:** your desktop may have no StatusNotifier/AppIndicator
-  host. The app still runs; use the window controls instead.
 - **Which JDK:** the Android image and the release workflow use Temurin JDK 25, the current
   LTS. Gradle 9.9 also runs on JDK 27, but the Tauri CLI (2.13.1) warns that Java 27 is too new,
   and 27 is not an LTS release. To change it, update the `JDK_*` build args in
@@ -311,7 +317,7 @@ base64 -w0 debug.keystore | gh secret set ANDROID_DEBUG_KEYSTORE_BASE64
 - **The app reloaded by itself once:** a lazily loaded file was missing, usually stale files after
   an update. It reloads at most once per version; if the problem persists, the page shows an
   error instead.
-- **`a11y:check` fails after a design change:** read the rule and element in the output (full
-  details in `test-results/a11y-report.json`). For accent or theme colours, the unit test
+- **`emulator:check` fails after a design change:** read the rule and element in the output
+  (full details in `test-results/emulator-check/report.json`). For accent or theme colours, the unit test
   "colour tokens meet WCAG AA" shows which pair fails.
 

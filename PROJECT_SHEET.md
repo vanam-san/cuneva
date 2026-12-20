@@ -1,7 +1,7 @@
 # Project sheet — Cuneva (local-only, Android)
 
 Status: **approved 2026-12-15; Phases 0–1 accepted, Phase 2 complete. Scope changed to Android only on 2026-12-16
-(D10); Phase 3 accepted 2026-12-16; Phase 4 accepted 2026-12-17; Phase 5 complete 2026-12-17, awaiting acceptance; Phase 6 complete 2026-12-19, awaiting acceptance.** Phases are in
+(D10); Phase 3 accepted 2026-12-16; Phase 4 accepted 2026-12-17; Phase 5 complete 2026-12-17, awaiting acceptance; Phase 6 complete 2026-12-19, awaiting acceptance; Phase 7 complete 2026-12-20; Phase 8 complete 2026-12-20; Phase 9 complete 2026-12-20, awaiting acceptance (version 1.2.0 prepared, not tagged).** Phases are in
 [DEVELOPMENT_PHASES.md](DEVELOPMENT_PHASES.md). Agent rules: `AGENTS.md` (inherited from the
 starter) plus the global baseline <https://github.com/vanam-san/agents.md/blob/main/AGENTS.md>.
 
@@ -15,7 +15,7 @@ starter) plus the global baseline <https://github.com/vanam-san/agents.md/blob/m
 | Portability | A backup made on any Android device restores on any other, including a fresh install |
 | Access | One local **admin** password (Argon2id), app lock and auto-lock |
 | Inspiration | Actual Budget (envelope budget, schedules, rules, local-first), Sure (accounts, merchants, tags, CSV mapping, net worth), [fintrack](https://github.com/AshishKapoor/fintrack) (ledger integrity, day/week/month views, keyboard-first register, quick-add with autocomplete, budget and bill alerts, OFX/QIF import, XLSX/JSON export). Ideas only; no code is copied. |
-| Initial version | 0.1.0 (pre-release) → 1.0.0 at Phase 9 |
+| Initial version | 0.1.0 (pre-release) → 1.2.0 at Phase 9 (first release; 1.2.0 because the starter's `v1.1.0` tag stays on GitHub) |
 | Lockfiles | `bun.lock`, `src-tauri/Cargo.lock` |
 
 ## 1. Non-negotiables
@@ -210,8 +210,8 @@ Visual Studio. Every check and build runs through `scripts/docker.ps1`.
 - The Rust core (database, money, access, backup) has no platform-specific code, so `cargo test`
   in the Linux container exercises the same logic that runs on Android.
 - The desktop parts inherited from the starter (system tray, desktop capability, the
-  `windows-cross` service, Linux and Windows release jobs and bundle names) are removed in
-  Phase 8. Until then they stay in the tree but are not part of the product.
+  `windows-cross` service, Linux and Windows release jobs and bundle names) were removed in
+  Phase 8.
 - GitHub Actions jobs (checks and Android) are optional later. They need a GitHub repo and your
   OK to push.
 
@@ -242,7 +242,7 @@ Visual Studio. Every check and build runs through `scripts/docker.ps1`.
 | D7 | Repository | `git init` in `D:\GitHub Projects\expense-tracker`, starter history not kept (fresh first commit) |
 | D8 | Automatic backups | **Decided 2026-12-16:** daily, in app-private storage, keep 7, with a reminder to export a copy, because uninstalling the app deletes app-private storage. **Changed in Phase 4:** a switch, off by default, available once encrypted or unencrypted backups are chosen. Made after unlocking when the newest is 24 h old; safety backups keep the newest 3; the reminder appears when there is data and no export in 30 days |
 | D9 | Keyboard-first register and command palette | **Decided 2026-12-16:** not in v1.0. The wide layout stays for tablets; quick-add is the fast-entry path. |
-| D10 | Platforms | **Decided 2026-12-16:** Android only. Windows and Linux are dropped; their build setup is removed in Phase 8. |
+| D10 | Platforms | **Decided 2026-12-16:** Android only. Windows and Linux are dropped; their build setup was removed in Phase 8. |
 | D11 | App lock details (Phase 3) | **Decided 2026-12-16:** Argon2id 64 MiB / t=3 / p=1; auto-lock settings stored device-local in `access.json`; UI preferences (theme, language) stay readable while locked, all financial data is gated; auto-lock after 5 min idle; background lock on with a 30 s grace period. |
 | D12 | XLSX export | **Decided 2026-12-17 (Phase 5):** a small XLSX writer on the `zip` crate already used for backups; `calamine` only as a dev-dependency to read the files back in tests. |
 | D13 | CSV reading | **Decided 2026-12-17 (Phase 5):** the `csv` crate. |
@@ -274,10 +274,19 @@ safe to use is a trademark question.
 | Arthiva | "Arthiva Money", an Indian personal-finance app on [GitHub](https://github.com/RashikaPadmanaban/Arthiva); [arthiva.ai](https://arthiva.ai/) | Rejected: same field and market |
 | Lekhora | A documentation-hosting software product ([DEV](https://dev.to/lekhora/what-gitbook-mintlify-and-readme-actually-cost-a-5-person-team-in-2026-3ahl)) | Runner-up; software overlap |
 
-**Still to check before the first public release (Phase 9):**
-- an exact-spelling search on [IP India](https://tmrsearch.ipindia.gov.in/) (classes 9, 36, 42) and the [USPTO](https://tmsearch.uspto.gov/);
-- a Google Play search;
-- whether the domain is available.
+**Phase 9 check (2026-12-20, by searching the registers and stores directly; not legal advice):**
+
+| Where | Result |
+|---|---|
+| [USPTO](https://tmsearch.uspto.gov/) wordmark search | **No marks** for CUNEVA, live or dead. The nearest is CUNOVA (cunova GmbH, serial 79375272, live, registered); its classes include **9 and 42** besides metals. A second live CU CUNOVA (79384213) has the same owner and classes. A dead CUNOVA software mark (75070342) was cancelled. |
+| Google Play (India) | **No app** named Cuneva. The search shows Canva, Kasava and unrelated apps. |
+| cuneva.com | Registered since 2013 (Dynadot); its name servers point to the BrandBucket marketplace, so it is probably for sale. |
+| cuneva.app | Registered on 2026-12-09 through IONOS; the owner is not public. |
+| cuneva.in | Not registered (the .in registry returns 404). |
+| [IP India](https://tmsearch.ipindia.gov.in/) (classes 9, 36, 42) | **Not checked.** The old e-register returned HTTP 503, and the new search portal needs a signed-in account. **The owner should run this search before publishing to a store.** |
+
+The CUNOVA marks differ by one letter and cover software classes in the US. The goods are metals,
+not finance apps, but a lawyer should judge the risk before any trademark filing.
 
 A store listing should read "Cuneva — Expense Tracker", so people can tell what the app does from
 the name.

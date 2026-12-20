@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Least-privilege permissions for the main window on every platform. Local-only: no shell, no HTTP, no clipboard. Files are reached only through a dialog the user answers. Desktop-only APIs are granted in desktop.json.",
+  "description": "Least-privilege permissions for the main window on every platform. Local-only: no shell, no HTTP, no clipboard. Files are reached only through a dialog the user answers. Android-only APIs are granted in mobile.json.",
   "windows": ["main"],
   "permissions": [
     "core:default",
@@ -86,6 +86,7 @@
     "allow-budget-view",
     "allow-budget-copy-last-month",
     "allow-report-run",
+    "allow-report-export",
     "allow-rule-list",
     "allow-rule-create",
     "allow-rule-update",
@@ -101,7 +102,7 @@
     "allow-schedule-post",
     "allow-schedule-skip",
     "allow-schedule-auto-post",
-    "allow-tray-available",
+    "allow-alerts-save-plan",
 
     "os:allow-platform",
     "os:allow-version",

@@ -39,46 +39,17 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
     "category": "Finance",
     "shortDescription": "Private, local-only expense tracker and budget",
-    "longDescription": "Cuneva is a private, local-only expense tracker and budget for Windows, Linux and Android. Your data stays on your device in one portable file.",
+    "longDescription": "Cuneva is a private, local-only expense tracker and budget for Android phones and tablets. Your data stays on your device in one portable file.",
     "copyright": "Copyright (c) 2026 Cuneva contributors",
     "license": "MIT",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
-      "icons/icon.icns",
-      "icons/icon.ico"
+      "icons/icon.png"
     ],
-    "linux": {
-      "appimage": {
-        "bundleMediaFramework": false
-      },
-      "deb": {
-        "section": "utils"
-      },
-      "rpm": {
-        "release": "1"
-      }
-    },
-    "windows": {
-      "digestAlgorithm": "sha256",
-      "webviewInstallMode": {
-        "type": "downloadBootstrapper"
-      },
-      "nsis": {
-        "installMode": "currentUser"
-      },
-      "wix": {
-        "language": "en-US"
-      }
-    },
-    "macOS": {
-      "minimumSystemVersion": "11.0",
-      "hardenedRuntime": true
-    },
     "android": {
       "minSdkVersion": 24,
       "debugApplicationIdSuffix": ".debug"

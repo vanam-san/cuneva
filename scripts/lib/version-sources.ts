@@ -23,9 +23,8 @@ export interface VersionSource {
 }
 
 /**
- * Every file synchronised with VERSION. tauri.conf.json also sets the macOS bundle
- * version, the Linux package versions and (through the Tauri CLI) Android
- * versionName/versionCode, so none of those need a separate edit.
+ * Every file synchronised with VERSION. tauri.conf.json also sets (through the Tauri CLI)
+ * the Android versionName/versionCode, so none of those need a separate edit.
  */
 export const VERSION_SOURCES: VersionSource[] = [
   { path: 'package.json', read: readJsonVersion, write: setJsonVersion },

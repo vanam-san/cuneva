@@ -37,7 +37,7 @@ See the [development guide](doc/development.md#commands) for the full command ta
 ## Workflow
 
 1. Fork the repository (or create a branch if you have write access). Branch from `master` with a
-   short descriptive name, for example `feat/kanban-filters` or `fix/sidebar-overflow`.
+   short descriptive name, for example `feat/budget-filters` or `fix/sidebar-overflow`.
 2. Make a focused change. Avoid unrelated refactoring or formatting churn.
 3. Add or update tests for behaviour you change.
 4. Run every check below and make sure it passes.
@@ -107,8 +107,7 @@ breaking changes with `!` or a `BREAKING CHANGE:` footer. Pull request titles us
   Node, npm or other package-manager setup), and actions are pinned to commit SHAs.
 - **Platforms:** Cuneva targets Android only (phones and tablets). Keep layouts free of
   horizontal overflow at 375 px, and make sure native features degrade gracefully in the browser
-  preview. The desktop parts left over from the starter are removed in Phase 8; do not build on
-  them.
+  preview. There is no desktop build (D10).
 - **Native code:** native work belongs in Rust commands under `src-tauri/src/`. Grant only the
   capabilities a feature needs in `src-tauri/capabilities/`.
 - **Data:** use migrations and parameterized queries for SQLite. Core features must work offline.
@@ -118,25 +117,27 @@ breaking changes with `!` or a `BREAKING CHANGE:` footer. Pull request titles us
 - **Accessibility:** controls need labels, keyboard access and visible focus. Provide loading,
   error and empty states. Icon-only buttons need an `aria-label` (a unit test enforces this).
   See [Accessibility checks](#accessibility-checks).
-- **Errors:** handle expected failures where they happen (for native calls, use
-  `useNativeAction`, which shows a toast and keeps `lastError` for an inline message). Anything
+- **Errors:** handle expected failures where they happen: show the message inline
+  (for a page, `LoadErrorState` with Try again) or as a toast. Anything
   left unhandled reaches the global handler in `src/services/errors.ts`, which logs it and shows
   a toast. A page that fails to render is replaced by an error card while navigation keeps
   working. Never swallow an error silently.
 
 ### Accessibility checks
 
-The automated scan runs axe-core (WCAG 2.1 A and AA) on every route, at 1440 px and 375 px, in
-light and dark mode. It still uses the Linux webview harness inherited from the starter, which
-Phase 8 replaces with a run on the Android emulator. It needs the Docker toolchain:
+The automated scan runs axe-core (WCAG 2.1 A and AA) in the real Android WebView on the
+emulator: every route, at phone and tablet size, in light and dark mode, together with a smoke
+check (each route renders, fits the screen and logs no errors). It needs a debug APK and the
+emulator container:
 
 ```bash
-docker compose run --rm dev bun run a11y:check            # builds the debug app first
-docker compose run --rm dev bun run a11y:check --no-build
+docker compose --profile android run --rm android bun run build:android:debug
+# then, in the android-emulator container with the emulator booted and the APK installed:
+bun run emulator:check
 ```
 
 Serious and critical findings fail the run; the report is written to
-`test-results/a11y-report.json`. Only add an entry to
+`test-results/emulator-check/report.json`. See the [development guide](doc/development.md#android). Only add an entry to
 [`scripts/a11y-allowlist.json`](scripts/a11y-allowlist.json) for a problem inside a third-party
 widget that this project cannot fix, and always give the reason.
 

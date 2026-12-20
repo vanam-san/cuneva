@@ -222,7 +222,7 @@ async function finish() {
           <FilePlus2Icon class="size-5 shrink-0" aria-hidden="true" />
           <span>
             <span class="block font-medium">{{ existingData ? 'Continue with the records on this device' : 'Start fresh' }}</span>
-            <span class="block text-xs opacity-80">Choose a currency and an admin password.</span>
+            <span class="block text-xs">Choose a currency and an admin password.</span>
           </span>
         </Button>
         <Button

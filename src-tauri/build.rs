@@ -81,6 +81,7 @@ const COMMANDS: &[&str] = &[
     "budget_view",
     "budget_copy_last_month",
     "report_run",
+    "report_export",
     "rule_list",
     "rule_create",
     "rule_update",
@@ -96,8 +97,7 @@ const COMMANDS: &[&str] = &[
     "schedule_post",
     "schedule_skip",
     "schedule_auto_post",
-    "tray_available",
-    "tray_menu_action",
+    "alerts_save_plan",
 ];
 
 fn main() {

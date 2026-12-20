@@ -424,7 +424,11 @@ describe('lock screens', () => {
       backupPassword: null,
     })
     expect(backend.calls.some((c) => c.cmd === 'access_setup')).toBe(false)
-    expect(access.status).toBe('unlocked')
+    // The page reloads at once: the store stays as it was, so no unlock work starts whose replies
+    // would land in the reloading page. The reloaded page reads "unlocked" from Rust.
+    expect(access.status).toBe('needs-setup')
+    const after = backend.calls.slice(backend.calls.findIndex((c) => c.cmd === 'access_setup_restore') + 1)
+    expect(after.map((c) => c.cmd)).toEqual([])
     expect(reload).toHaveBeenCalledOnce()
     expect(takeRestoredMessage()).toBe('Backup restored: 3 accounts, 6 transactions.')
     reload.mockRestore()
@@ -527,7 +531,7 @@ describe('Rust gating (source checks)', () => {
   })
 
   it('only the settings commands use the ungated preferences connection', () => {
-    const files = ['commands/access.rs', 'commands/app.rs', 'commands/backup.rs', 'commands/ledger.rs', 'commands/planning.rs', 'commands/system.rs']
+    const files = ['commands/access.rs', 'commands/app.rs', 'commands/backup.rs', 'commands/ledger.rs', 'commands/planning.rs', 'commands/alerts.rs']
     for (const f of files) expect(src(f), f).not.toContain('prefs_conn')
     expect(src('commands/db.rs')).not.toMatch(/vault\.conn\(\)/)
   })

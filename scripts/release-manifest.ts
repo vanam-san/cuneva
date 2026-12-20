@@ -10,7 +10,7 @@
  *   --dir <dir>          folder to scan (default dist-artifacts)
  *   --release            reject debug builds
  *   --require <list>     comma-separated `format` or `format:arch` that must be present,
- *                        e.g. nsis,msi,dmg:aarch64,dmg:x64,appimage,deb,rpm,apk,aab
+ *                        e.g. apk:arm64-v8a,aab:arm64-v8a
  *   --tag vX.Y.Z         recorded in the manifest
  *   --date <ISO-8601>    release date (default: now)
  *   --check              run every check and print the result, but write nothing

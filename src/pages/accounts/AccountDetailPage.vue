@@ -5,6 +5,7 @@ import { RouterLink, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 import AccountDialog from '@/components/ledger/AccountDialog.vue'
 import TransactionRegister from '@/components/ledger/TransactionRegister.vue'
+import LoadErrorState from '@/components/shared/LoadErrorState.vue'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -113,7 +114,8 @@ async function reconcile() {
       <RouterLink to="/accounts"><ArrowLeftIcon aria-hidden="true" /> Accounts</RouterLink>
     </Button>
 
-    <div v-if="!ledger.loaded && ledger.loading" class="text-muted-foreground flex items-center gap-2 text-sm" role="status">
+    <LoadErrorState v-if="ledger.error && !ledger.loaded" title="The account could not be loaded" :message="ledger.error" @retry="ledger.load(true)" />
+    <div v-else-if="!ledger.loaded && ledger.loading" class="text-muted-foreground flex items-center gap-2 text-sm" role="status">
       <Spinner class="size-4" /> Loading…
     </div>
     <Alert v-else-if="ledger.loaded && !account" variant="destructive">

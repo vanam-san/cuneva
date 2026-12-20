@@ -8,7 +8,7 @@ services:
     image: cuneva-toolchain:local
     working_dir: /app
     environment:
-      # Bind mounts from Windows do not deliver inotify events; Vite polls instead.
+      # Bind mounts from the host do not deliver inotify events; Vite polls instead.
       VITE_USE_POLLING: "1"
     volumes:
       - .:/app
@@ -54,24 +54,8 @@ services:
       - /dev/kvm
     volumes:
       - .:/app
-
-  # Windows x64 cross-compile (NSIS setup.exe only). Opt-in: `docker compose --profile windows …`.
-  windows-cross:
-    profiles: ["windows"]
-    build:
-      context: ./docker
-      dockerfile: windows-cross.Dockerfile
-    image: cuneva-windows-cross:local
-    working_dir: /app
-    volumes:
-      - .:/app
+      # The Linux packages (axe-core for `bun run emulator:check`).
       - node_modules:/app/node_modules
-      - cargo-registry:/usr/local/cargo/registry
-      - cargo-git:/usr/local/cargo/git
-      # Separate target dir: Windows and Linux artifacts never mix.
-      - cargo-target-windows:/app/src-tauri/target
-      # MSVC CRT and Windows SDK downloaded by cargo-xwin (Microsoft license).
-      - xwin-cache:/root/.cache/cargo-xwin
 
 volumes:
   gradle-cache:
@@ -80,5 +64,3 @@ volumes:
   cargo-registry:
   cargo-git:
   cargo-target:
-  cargo-target-windows:
-  xwin-cache:

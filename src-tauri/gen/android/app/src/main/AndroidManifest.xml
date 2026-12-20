@@ -1,17 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Debug builds only: `tauri android dev` loads the frontend from the dev server.
+         Release builds remove it (src/release/AndroidManifest.xml): Cuneva makes no network
+         calls (PROJECT_SHEET §1). -->
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <!-- AndroidTV support -->
-    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <!-- Cuneva's own boot receiver sets the schedule alerts again after a restart. The
+         notification plugin also adds this permission; it is named here for BootReceiver. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- No Android backup or device-to-device copy: the data leaves the phone only as a
+         .cunevabak file the user exports (PROJECT_SHEET §6, spike (e)). -->
     <application
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:theme="@style/Theme.cuneva"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:usesCleartextTraffic="${usesCleartextTraffic}">
+        <!-- density and fontScale too: recreating the activity leaves the old, hidden page running,
+             and its background-lock timer would lock the app 30 s later while it is in use. -->
         <activity
-            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|density|fontScale"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize"
             android:label="@string/main_activity_title"
@@ -20,10 +31,21 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
-                <!-- AndroidTV support -->
-                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Schedule alerts after a restart (Phase 8): BootReceiver reads the saved plan and
+             sets alarms; AlertReceiver shows each one. Only the system sends these. -->
+        <receiver
+            android:name=".BootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+        <receiver
+            android:name=".AlertReceiver"
+            android:exported="false" />
 
         <provider
           android:name="androidx.core.content.FileProvider"

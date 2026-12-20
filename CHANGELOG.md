@@ -14,8 +14,7 @@ that project's history is in its own changelog.
 - First Cuneva build: the app shell from tauri-vue-starter under the Cuneva name, for Android
   phones and tablets.
 - Navigation for Cuneva: Dashboard, Transactions, Accounts, Budget and Reports, with Schedules,
-  Rules, Categories, Payees, Import, Backup and Settings under More. Sections still being built say
-  which phase brings them.
+  Rules, Categories, Payees, Import, Backup and Settings under More.
 - First-run setup: choose a base currency and an admin password, or restore a backup and set a
   new password (this is also how a forgotten password is reset).
 - App lock: an unlock screen that makes each try wait after repeated wrong passwords, automatic
@@ -50,7 +49,8 @@ that project's history is in its own changelog.
 - Auto-post: chosen schedules are added when you open the app on or after their date. Nothing is
   posted if the phone's clock was set back, and after a long time away the app asks first.
 - Alerts on the phone before a bill is due and when one is overdue. They show no names or amounts
-  unless you choose that in Settings → Notifications.
+  unless you choose that in Settings → Notifications, and come back after the phone restarts, even
+  before you open the app.
 - Budget: give each category money for the month and see what is assigned, spent and left, and
   what is still "To budget". Leftovers can roll over to next month, overspending is flagged, and
   last month's amounts can be copied in one tap.
@@ -63,11 +63,13 @@ that project's history is in its own changelog.
   rate are left out and counted, with a link to add one.
 - Rupee amounts shown the Indian way, such as ₹1,23,456.78.
 - Reports: spending by category, income against expense, cash flow, net worth and category trends,
-  with PNG and CSV export.
+  with PNG, CSV and Excel export (the view on screen, with amounts as numbers and dates as dates).
 - A real Dashboard: money to budget, net worth, this month's income and spending, categories that
   are nearly or over spent, upcoming items and recent transactions.
 - Budget alerts when a category reaches 80% and 100% of its money for the month, private unless
   you choose details.
+- Settings → Data: where your records are kept, links to backup and export, and how to erase
+  everything.
 
 ### Removed
 
@@ -78,5 +80,7 @@ that project's history is in its own changelog.
 
 - The app no longer loads map tiles or any other remote content, and its permissions are limited
   to opening and saving files you choose.
+- Your records are never copied to Android's cloud backup or moved to a new phone by Android's
+  transfer tool; use Cuneva's own backup for that. The app has no internet permission.
 - Your records can only be read after the admin password is entered. The password is kept on
   this device only and is never written into your data file or a backup.
