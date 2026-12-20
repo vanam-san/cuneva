@@ -507,6 +507,29 @@ own history is in its repository.
 - **Description:** Version 1.2.2 (Android versionCode 1002001 → 1002002), from `bun run
   version:auto` (the `fix` commit above). The first release with the 1.2.1 signing check.
 
+## Uncommitted — feat(android): give Cuneva its own app icon
+
+Working-tree snapshot; its commit ID is assigned when it is committed. Reconcile this entry from
+Git on the next refresh.
+
+- **Changed paths:** `M src-tauri/app-icon.svg`, `A src-tauri/app-icon-foreground.svg`,
+  `A src-tauri/app-icon.json`; `M src-tauri/icons/{32x32,64x64,128x128,128x128@2x,icon}.png`;
+  `M src-tauri/gen/android/app/src/main/res/mipmap-{m,h,xh,xxh,xxxh}dpi/ic_launcher{,_round,_foreground}.png`,
+  `A src-tauri/gen/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml`,
+  `A src-tauri/gen/android/app/src/main/res/values/ic_launcher_background.xml`,
+  `D src-tauri/gen/android/app/src/main/res/drawable/ic_launcher_background.xml`,
+  `D src-tauri/gen/android/app/src/main/res/drawable-v24/ic_launcher_foreground.xml`;
+  `M public/favicon.svg`, `M src/components/shared/AppLogo.vue`; `M CHANGELOG.md`,
+  `M doc/{releases,technical-log}.md`.
+- **Description:** The installed app showed Tauri's default launcher icon, and the favicon and
+  in-app logo used the starter's grid placeholder. A Cuneva mark (a cream clay tablet with
+  terracotta cuneiform wedge rows on a teal tile) replaces all three. `src-tauri/app-icon.json` is
+  the `tauri icon` manifest: `app-icon.svg` is the full icon and `app-icon-foreground.svg` (the
+  tablet alone, scaled into the adaptive-icon safe zone) is the Android adaptive foreground on
+  `#0F766E`. `bun run tauri icon src-tauri/app-icon.json` regenerates the PNGs; the desktop and
+  iOS files it also writes are deleted, as Cuneva is Android only. The Android template's unused
+  green-grid launcher drawables are removed.
+
 ## 262414a5573397de442ada783645bb3762aec3c2 — fix(ui): show the delete confirmation above the transaction editor
 
 - **Changed paths:** `M src/components/ui/alert-dialog/AlertDialogContent.vue`,
