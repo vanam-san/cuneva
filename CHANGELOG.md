@@ -9,6 +9,11 @@ that project's history is in its own changelog.
 
 ## [Unreleased]
 
+### Fixed
+
+- Deleting a transaction from its edit screen no longer freezes the app: the "Delete this
+  transaction?" question now shows on top instead of hidden behind the edit screen.
+
 ## [1.2.2] - 2026-12-20
 
 ### Fixed
