@@ -243,6 +243,10 @@ onMounted(() => {
   void nextTick(measureMargin)
 })
 useResizeObserver(scrollEl, measureMargin)
+// The list is rendered only once there are rows to show (v-if, not v-show): a row measured
+// inside a hidden list reads 0 px, the virtualizer caches that and skips ahead, and the
+// register then opened on its oldest rows. Measure the offset again whenever the list mounts.
+watch(listEl, measureMargin, { flush: 'post' })
 
 const virtualizer = useVirtualizer(
   computed(() => ({
@@ -463,7 +467,7 @@ defineExpose({ openEditor })
     </div>
 
     <!-- Virtual list -->
-    <div v-show="!firstLoad && !error && rows.length" ref="listEl" class="relative w-full" :style="{ height: `${totalSize}px` }" role="list">
+    <div v-if="!firstLoad && !error && rows.length" ref="listEl" class="relative w-full" :style="{ height: `${totalSize}px` }" role="list">
       <div
         v-for="item in virtualRows"
         :key="String(item.key)"

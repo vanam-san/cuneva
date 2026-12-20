@@ -2,6 +2,9 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import TransactionsPage from '@/pages/transactions/TransactionsPage.vue'
+import { buildRoutes } from '@/router/routes'
 import AmountPad from '@/components/ledger/AmountPad.vue'
 import TransactionEditor from '@/components/ledger/TransactionEditor.vue'
 import {
@@ -252,5 +255,56 @@ describe('ledger components', () => {
     const [saved] = await ledger.transactionList()
     expect(saved!.splits.map((s) => s.amount)).toEqual([-6000, -4000])
     editor.unmount()
+  })
+})
+
+describe('transaction register virtual list', () => {
+  const descriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')!
+  beforeEach(() => {
+    __resetPreviewLedger()
+    setActivePinia(createPinia())
+  })
+  afterEach(() => {
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', descriptor)
+    document.body.innerHTML = ''
+  })
+
+  it('never measures a row while the list is hidden, so it opens on the newest rows', async () => {
+    const cash = await ledger.accountCreate({ name: 'Cash', type: 'cash', currency: 'INR', onBudget: true, openingDate: '2026-01-01' })
+    for (let i = 0; i < 40; i++) {
+      await ledger.transactionCreate({ accountId: cash.id, date: addDays('2026-12-20', -i), amount: -(1000 + i) })
+    }
+    // happy-dom has no layout: give rows a height, and record any read taken while the list
+    // is still display:none (the virtualizer would cache that row as 0 px and skip past it).
+    const hiddenReads: number[] = []
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+      configurable: true,
+      get(this: HTMLElement) {
+        const index = this.getAttribute('data-index')
+        if (index === null) return 0
+        const list = this.closest<HTMLElement>('[role=list]')
+        if (!list || list.style.display === 'none') {
+          hiddenReads.push(Number(index))
+          return 0
+        }
+        return this.querySelector('h3') ? 40 : 76
+      },
+    })
+    const router = createRouter({ history: createMemoryHistory(), routes: buildRoutes() })
+    await router.push('/transactions')
+    const main = document.createElement('div')
+    main.id = 'main-content'
+    // The virtualizer sizes its scroll element with clientHeight: a phone-sized viewport.
+    Object.defineProperty(main, 'clientHeight', { configurable: true, value: 800 })
+    document.body.appendChild(main)
+    const page = mount(TransactionsPage, { global: { plugins: [router] }, attachTo: main })
+    await flushPromises()
+    await nextTick()
+
+    const rows = [...main.querySelectorAll<HTMLElement>('[data-index]')]
+    expect(rows.length).toBeGreaterThan(0)
+    expect(hiddenReads).toEqual([])
+    expect(rows[0]!.getAttribute('data-index')).toBe('0')
+    page.unmount()
   })
 })

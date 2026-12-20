@@ -13,6 +13,8 @@ that project's history is in its own changelog.
 
 - Deleting a transaction from its edit screen no longer freezes the app: the "Delete this
   transaction?" question now shows on top instead of hidden behind the edit screen.
+- Transactions, and an account's transaction list, open on your newest transactions again
+  instead of the oldest ones.
 
 ## [1.2.2] - 2026-12-20
 

@@ -522,3 +522,20 @@ Git on the next refresh.
   editor's overlay while still trapping focus and taps: the app looked frozen until Back. The
   alert-dialog overlay and content now use `z-[60]`. A Vitest case mounts the confirmation and an
   open dialog in that order and checks the confirmation's layer is above the dialog's.
+
+## Uncommitted — fix(transactions): open the register on the newest rows
+
+Working-tree snapshot; its commit ID is assigned when it is committed. Reconcile this entry from
+Git on the next refresh.
+
+- **Changed paths:** `M src/components/ledger/TransactionRegister.vue`,
+  `M src/__tests__/register.test.ts`; `M CHANGELOG.md`, `M doc/technical-log.md`.
+- **Description:** In the Android app the register opened on its oldest rows. The virtual list
+  was hidden with `v-show` until the first page arrived; Vue mounts the new rows and runs their
+  measuring ref (`virtualizer.measureElement`, which reads `offsetHeight`) before it removes the
+  `display: none`, so every row read 0 px. The virtualizer cached those sizes, slid its window to
+  the end of the list, and only the last rows were drawn once the list showed. On the emulator all
+  152 row measurements of a 77-transaction register read 0 while the summary already showed. The
+  list is now rendered with `v-if`, so rows only mount inside a visible list, and its scroll
+  margin is measured again whenever it mounts. A Vitest case mounts the Transactions page with
+  preview data and fails if any row is measured while the list is hidden.
