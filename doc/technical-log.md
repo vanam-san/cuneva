@@ -508,3 +508,17 @@ Git on the next refresh.
   `M README.md` (status line); `M doc/{releases,technical-log}.md`.
 - **Description:** Version 1.2.2 (Android versionCode 1002001 → 1002002), from `bun run
   version:auto` (the `fix` commit above). The first release with the 1.2.1 signing check.
+
+## Uncommitted — fix(ui): show the delete confirmation above the transaction editor
+
+Working-tree snapshot; its commit ID is assigned when it is committed. Reconcile this entry from
+Git on the next refresh.
+
+- **Changed paths:** `M src/components/ui/alert-dialog/AlertDialogContent.vue`,
+  `A src/__tests__/confirm.test.ts`; `M CHANGELOG.md`, `M doc/technical-log.md`.
+- **Description:** Deleting from the transaction editor asks for confirmation while the editor
+  dialog is open. The shared `ConfirmDialog` (mounted once in `App.vue`) is teleported to
+  `<body>` before any page dialog, and both used `z-50`, so the confirmation was drawn under the
+  editor's overlay while still trapping focus and taps: the app looked frozen until Back. The
+  alert-dialog overlay and content now use `z-[60]`. A Vitest case mounts the confirmation and an
+  open dialog in that order and checks the confirmation's layer is above the dialog's.
