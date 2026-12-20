@@ -1,13 +1,14 @@
 # Releases
 
-Sources: `git tag --list` (no local tags), `git ls-remote --tags origin` and the GitHub releases of
-`vanam-san/cuneva` (none).
+Sources: `git ls-remote --tags origin` (`v1.1.0`, `v1.2.0`) and the GitHub releases of
+`vanam-san/cuneva` (one draft, `v1.2.0`), checked 2026-12-20.
 
 **Cuneva has no published releases yet.**
 
 | Version | Date | Summary |
 |---|---|---|
-| 1.2.0 | Prepared 2026-12-20, not tagged yet | First Cuneva release, Android only (APK and AAB, arm64-v8a). Accounts and transactions with transfers and splits, statement import, envelope budget, rules, schedules with private alerts, reports with PNG, CSV and Excel export, multiple currencies, the admin password lock and portable backups that restore on any Android device. `VERSION` is 1.2.0 in the release PR `chore(release): v1.2.0`; the `v1.2.0` tag and the draft GitHub release are made when that PR merges. |
+| 1.2.1 | Prepared 2026-12-20, not tagged yet | No app changes. The release build now fails if the APK or AAB is unsigned or signed with an Android debug key, verifies the AAB signature, and lists the signing certificate's SHA-256 in the run summary. Android versionCode 1002001. The `v1.2.1` tag and its draft release are made when the release PR `chore(release): v1.2.1` merges. |
+| 1.2.0 | Tagged 2026-12-20 (`a396661`); draft release, not published | First Cuneva release, Android only (APK and AAB, arm64-v8a, both signed). Accounts and transactions with transfers and splits, statement import, envelope budget, rules, schedules with private alerts, reports with PNG, CSV and Excel export, multiple currencies, the admin password lock and portable backups that restore on any Android device. |
 
 Version `0.1.0` was the development version during Phases 0–8 and was never tagged.
 

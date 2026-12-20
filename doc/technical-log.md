@@ -279,7 +279,7 @@ own history is in its repository.
     the timing test). Emulator: 33/35 on the debug APK with 10,000 transactions; the two misses
     are scrolling frame rates on a software-rendered emulator (see DEVELOPMENT_PHASES.md).
 
-## bbed46ccd2f836d3dd722305b7e1ef2cd879f886 — feat(planning): add rules, schedules and local alerts
+## c20515b445ecfc4eb2fb193d5925b00cd5c59f6a — feat(planning): add rules, schedules and local alerts
 
 - **Date:** 2026-12-19 18:41:04 +0530
 - **Scope:** 60 files, +6,445 / −102 (reconciled from Git; the paths below match the commit).
@@ -320,7 +320,7 @@ own history is in its repository.
   - Checks: Vitest 13 files / 369 tests, `cargo test` 197 (3 ignored). Emulator: 36/36 on the
     debug APK (see DEVELOPMENT_PHASES.md).
 
-## d1eb19680555521d364fd0aa00b80d57d33e6253 — feat(budget): add envelope budget, reports, dashboard and currencies
+## 2f0f72b15e558a0105f735527bf7a07befe7073e — feat(budget): add envelope budget, reports, dashboard and currencies
 
 - **Date:** 2026-12-20 00:30:44 +0530
 - **Scope:** 66 files, +5,670 / −281.
@@ -369,10 +369,13 @@ own history is in its repository.
   - CI and release trimmed to Android: one Linux Rust job, no desktop compile, no desktop release
     jobs or desktop signing secrets.
 
-## Uncommitted — Phase 8: Android only, packaging and device checks
+## 8a9da879c263d8e0a4e1229062a067a0403bd884 — feat(android): ship Cuneva for Android only and finish it for release
 
-Working-tree snapshot; its commit ID is assigned when it is committed. Reconcile this entry from
-Git on the next refresh.
+- **Date:** 2026-12-20 10:28:27 +0530
+- **Scope:** 109 files, +2,228 / −1,453. Phases 8 and 9 in one commit, described in two parts
+  below. The version files moved to the next commit (`a396661`).
+
+### Part 1 — Phase 8: Android only, packaging and device checks
 
 - **Changed paths (grouped):**
   - `D` desktop parts: `src-tauri/src/tray.rs`, `src-tauri/src/commands/system.rs`,
@@ -417,10 +420,7 @@ Git on the next refresh.
   - `bun run emulator:check` replaces the desktop harness: setup, IPC smoke, every route at phone
     and tablet size and axe-core in light and dark, in the real Android WebView.
 
-## Uncommitted — Phase 9: quality, docs, starter cleanup and version 1.2.0
-
-Working-tree snapshot on top of the Phase 8 changes; its commit ID is assigned when it is
-committed. Reconcile this entry from Git on the next refresh.
+### Part 2 — Phase 9: quality, docs and starter cleanup
 
 - **Changed paths (grouped):**
   - `A` frontend: `src/pages/settings/DataSettings.vue`; `M` `src/pages/settings/SettingsPage.vue`,
@@ -429,8 +429,7 @@ committed. Reconcile this entry from Git on the next refresh.
   - `M` Android: `src-tauri/gen/android/app/src/main/AndroidManifest.xml` (`configChanges`)
   - `A`/`M` tests: `src/__tests__/phase9.test.ts`; `src/__tests__/access.test.ts`
   - `M` scripts: `scripts/lib/android-devtools.ts` (exception locations)
-  - `M` version 1.2.0: `VERSION`, `package.json`, `src-tauri/{tauri.conf.json,Cargo.toml,Cargo.lock}`,
-    `CHANGELOG.md` (`[Unreleased]` → `[1.2.0] - 2026-12-20`)
+  - `M` `CHANGELOG.md` (the 1.2.0 notes, under `[Unreleased]`)
   - `D` starter leftovers: `docs/screenshots/*.png` (8), `src/components/forms/{DatePicker,DateRangePicker,FileDropzone,MultiSelect}.vue`,
     `src/composables/useNativeAction.ts`, `src/utils/time.ts`, `src/__tests__/time.test.ts`; `M` `src/__tests__/phase6.test.ts`,
     `package.json` and `bun.lock` (`/vue-table`, `vee-validate`, `-validate/zod`, `zod` removed)
@@ -447,8 +446,39 @@ committed. Reconcile this entry from Git on the next refresh.
     later while it was in use.
   - The setup restore no longer applies "unlocked" in the page before the reload, so the unlock
     work does not start and its replies no longer land in the reloading page as errors.
-  - Version 1.2.0 (Android versionCode 1000 → 1002000): the first Cuneva release. Not 1.0.0, because
-    the GitHub repository keeps the starter's tag `v1.1.0`, which `release:check` counts as a release.
   - Starter leftovers removed: its demo screenshots, four unused form widgets, `useNativeAction`,
     `utils/time` (and its test) and four unused packages; README and docs describe only what the app has.
   - A user guide for backups, restore and forgotten passwords, and the name check results.
+
+## a3966610a63503dde5461d3028b7c131850df954 — chore(release): v1.2.0
+
+- **Date:** 2026-12-20 10:28:27 +0530
+- **Scope:** 6 files, +6 / −4.
+- **Changed paths:** `M CHANGELOG.md`, `M VERSION`, `M package.json`, `M src-tauri/Cargo.lock`,
+  `M src-tauri/Cargo.toml`, `M src-tauri/tauri.conf.json`.
+- **Description:** Version 1.2.0 (Android versionCode 1000 → 1002000), the first Cuneva release;
+  `[Unreleased]` → `[1.2.0] - 2026-12-20`. Not 1.0.0, because the GitHub repository keeps the
+  starter's tag `v1.1.0`, which `release:check` counts as a release. Merging it tagged this commit
+  `v1.2.0`, and the release run made a draft release with a signed APK and AAB.
+
+## Uncommitted — ci(android) signing check and release v1.2.1
+
+Working-tree snapshot; the commit IDs are assigned when it is committed (a `ci(android)` commit,
+then `chore(release): v1.2.1`). Reconcile this entry from Git on the next refresh.
+
+- **Changed paths:**
+  - `M .github/workflows/android-build.yml` (the signature step), `M src/__tests__/phase5.test.ts`
+    (the workflow tests for it)
+  - `M README.md` (status line)
+  - `M` version 1.2.1: `VERSION`, `package.json`, `src-tauri/{tauri.conf.json,Cargo.toml,Cargo.lock}`,
+    `CHANGELOG.md` (`[1.2.1] - 2026-12-20`)
+  - `M doc/{development,releases,technical-log}.md`
+- **Description:**
+  - The release build's signature step also checks the AAB (`jarsigner -verify`, which must
+    report "jar verified"), fails a release whose APK or AAB is unsigned or signed with an
+    Android debug key, and writes each file's signing certificate SHA-256 to the run summary.
+  - Version 1.2.1 (Android versionCode 1002000 → 1002001), a deliberate patch release with no app
+    changes.
+  - This log: the planning and budget entries now carry their `master` commit IDs (the same trees
+    as the earlier local commits), and the Phase 8 and 9 snapshots are reconciled with `8a9da87`
+    and `a396661`.
