@@ -9,6 +9,8 @@ that project's history is in its own changelog.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-20
+
 ### Added
 
 - First Cuneva build: the app shell from tauri-vue-starter under the Cuneva name, for Android
