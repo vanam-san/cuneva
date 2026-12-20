@@ -87,6 +87,7 @@
     "allow-budget-view",
     "allow-budget-copy-last-month",
     "allow-report-run",
+    "allow-insights-run",
     "allow-report-export",
     "allow-rule-list",
     "allow-rule-create",

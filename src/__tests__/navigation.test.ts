@@ -16,7 +16,7 @@ beforeEach(() => setActivePinia(createPinia()))
 describe('navigation config', () => {
   it('has the main sections, then More with the rest, in the project-sheet order', () => {
     expect(NAV_GROUPS.map((g) => g.id)).toEqual(['main', 'more'])
-    expect(NAV_GROUPS[0]!.sections.map((s) => s.title)).toEqual(['Dashboard', 'Transactions', 'Accounts', 'Budget', 'Reports'])
+    expect(NAV_GROUPS[0]!.sections.map((s) => s.title)).toEqual(['Dashboard', 'Transactions', 'Accounts', 'Budget', 'Reports', 'Visualizations'])
     expect(NAV_GROUPS[1]!.sections.map((s) => s.title)).toEqual([
       'Schedules', 'Rules', 'Categories', 'Payees', 'Import', 'Backup', 'Settings',
     ])
@@ -29,7 +29,7 @@ describe('navigation config', () => {
   it('labels every section with the phase that delivers it', () => {
     const phases = Object.fromEntries(NAV_SECTIONS.map((s) => [s.id, s.phase]))
     expect(phases).toEqual({
-      dashboard: 7, transactions: 5, accounts: 5, budget: 7, reports: 7,
+      dashboard: 7, transactions: 5, accounts: 5, budget: 7, reports: 7, visualizations: 7,
       schedules: 6, rules: 6, categories: 5, payees: 5, import: 5, backup: 4, settings: 1,
     })
     for (const s of NAV_SECTIONS) expect(s.features.length, s.id).toBeGreaterThan(0)

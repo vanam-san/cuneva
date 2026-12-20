@@ -15,6 +15,8 @@ import type {
   Currency,
   CurrencyTotal,
   ExchangeRate,
+  Insights,
+  InsightsInput,
   LedgerBackend,
   MetaInfo,
   Occurrence,
@@ -639,6 +641,81 @@ function report(s: Store, input: ReportInput): Report {
   }
 }
 
+function insights(s: Store, input: InsightsInput): Insights {
+  checkDate(input.from, 'start date')
+  checkDate(input.to, 'end date')
+  if (input.from > input.to) fail('the start date is after the end date')
+  const base = s.currencies.find((c) => c.isBase) ?? fail('no base currency')
+  const monthList: string[] = []
+  for (let m = input.from.slice(0, 7); m <= input.to.slice(0, 7); m = nextMonth(m)) monthList.push(m)
+  if (monthList.length > 240) fail('choose at most 20 years')
+  if ((input.accountIds?.length ?? 0) > 500) fail('choose at most 500 accounts')
+  const only = input.accountIds?.length ? new Set(input.accountIds) : null
+  const wanted = (id: string) => !only || only.has(id)
+  const missing: Missing = { count: 0, currencies: new Set() }
+  const netMissing: Missing = { count: 0, currencies: new Set() }
+  const accounts = new Map(s.accounts.map((a) => [a.id, a]))
+  const payeeNames = new Map(s.payees.map((p) => [p.id, p.name]))
+  const tagNames = new Map(s.tags.map((t) => [t.id, t.name]))
+  const kind = kindOf(s)
+  const days = new Map<string, { income: number; spent: number }>()
+  const spending = new Map<string | null, number>()
+  const income = new Map<string | null, number>()
+  const payees = new Map<string | null, number>()
+  const tags = new Map<string, number>()
+  const bump = <K>(map: Map<K, number>, key: K, value: number) => map.set(key, (map.get(key) ?? 0) + value)
+  for (const t of s.transactions) {
+    if (t.date < input.from || t.date > input.to || !wanted(t.accountId)) continue
+    const parts = t.splits.length
+      ? t.splits.map((p) => ({ categoryId: p.categoryId, payeeId: p.payeeId ?? t.payeeId, amount: p.amount, transferId: null }))
+      : [{ categoryId: t.categoryId, payeeId: t.payeeId, amount: t.amount, transferId: t.transferId }]
+    for (const p of parts) {
+      const k = kind(p.categoryId)
+      if (p.amount === 0 || (!k && (p.categoryId || p.transferId))) continue
+      const value = toBase(s, p.amount, accounts.get(t.accountId)!.currency, t.date, missing)
+      if (value === null) continue
+      const day = days.get(t.date) ?? { income: 0, spent: 0 }
+      days.set(t.date, day)
+      if (k === 'income' || (!k && p.amount > 0)) {
+        day.income += value
+        bump(income, p.categoryId, value)
+        continue
+      }
+      day.spent -= value
+      bump(spending, p.categoryId, -value)
+      bump(payees, p.payeeId, -value)
+      for (const tag of new Set(t.tagIds)) bump(tags, tag, -value)
+    }
+  }
+  const sorted = (map: Map<string | null, number>) => [...map].map(([categoryId, amount]) => ({ categoryId, amount })).sort((a, b) => b.amount - a.amount)
+  const named = (list: { id: string | null; name: string; amount: number }[]) => list.sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name))
+  const kept = s.accounts.filter((a) => wanted(a.id))
+  const series = kept.map((a) => ({ accountId: a.id, balances: [] as number[] }))
+  monthList.forEach((m, i) => {
+    const date = i === monthList.length - 1 ? input.to : monthEnd(m)
+    const all = new Map(balances(s, date).map((b) => [b.accountId, b]))
+    kept.forEach((a, n) => {
+      const b = all.get(a.id)!
+      series[n]!.balances.push(toBase(s, b.balance, b.currency, date, netMissing) ?? 0)
+    })
+  })
+  return {
+    currency: base.code,
+    decimals: base.decimals,
+    from: input.from,
+    to: input.to,
+    days: [...days].sort(([a], [b]) => a.localeCompare(b)).map(([date, d]) => ({ date, ...d })),
+    spending: sorted(spending),
+    income: sorted(income),
+    payees: named([...payees].map(([id, amount]) => ({ id, name: id ? (payeeNames.get(id) ?? '') : '', amount }))),
+    tags: named([...tags].map(([id, amount]) => ({ id, name: tagNames.get(id) ?? '', amount }))),
+    months: monthList,
+    accounts: series,
+    missingRates: missing.count,
+    missingCurrencies: [...new Set([...missing.currencies, ...netMissing.currencies])].sort(),
+  }
+}
+
 export const previewLedger: LedgerBackend = {
   kind: 'preview',
 
@@ -1018,6 +1095,7 @@ export const previewLedger: LedgerBackend = {
       return copied
     }),
   reportRun: (input) => read((s) => report(s, input)),
+  insightsRun: (input) => read((s) => insights(s, input)),
 
   ruleList: () => read((s) => [...s.rules].sort((a, b) => a.position - b.position)),
   ruleCreate: (input) =>

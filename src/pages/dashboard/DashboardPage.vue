@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ArrowRightIcon, CircleAlertIcon, LandmarkIcon, LayoutDashboardIcon, PiggyBankIcon, TrendingDownIcon, TrendingUpIcon, TriangleAlertIcon } from '@lucide/vue'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import UpcomingList from '@/components/planning/UpcomingList.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
@@ -20,6 +20,9 @@ import { formatMoney, useLedgerStore } from '@/stores/ledger'
  * This month at a glance: spending against budget, overspent categories, net worth in the base
  * currency, what is coming up and the latest transactions.
  */
+// Charts load after the first screen, so ECharts never slows the dashboard down.
+const DashboardCharts = defineAsyncComponent(() => import('@/components/dashboard/DashboardCharts.vue'))
+
 const api = ledgerBackend()
 const ledger = useLedgerStore()
 
@@ -101,6 +104,8 @@ const subtitleOf = (t: Transaction) =>
         <RouterLink to="/settings/currency" class="underline underline-offset-4">Add a rate</RouterLink>
       </AlertDescription>
     </Alert>
+
+    <DashboardCharts v-if="!loading && report" :spending="report.spending" />
 
     <div class="grid gap-6 lg:grid-cols-2">
       <Card>

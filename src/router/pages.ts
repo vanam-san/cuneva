@@ -21,6 +21,7 @@ export const SECTION_PAGES: Record<string, SectionPages> = {
   dashboard: { index: () => import('@/pages/dashboard/DashboardPage.vue') },
   budget: { index: () => import('@/pages/budget/BudgetPage.vue') },
   reports: { index: () => import('@/pages/reports/ReportsPage.vue') },
+  visualizations: { index: () => import('@/pages/visualizations/VisualizationsPage.vue') },
   transactions: { index: () => import('@/pages/transactions/TransactionsPage.vue') },
   accounts: {
     index: () => import('@/pages/accounts/AccountsPage.vue'),
