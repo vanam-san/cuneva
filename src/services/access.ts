@@ -23,6 +23,8 @@ export interface AccessDetails {
   autoLock: AutoLock
   /** An unreadable access file was moved aside, so setup runs again. */
   damagedFileMoved: boolean
+  /** An admin password is set. Without one the app never locks (PROJECT_SHEET D26). */
+  hasPassword: boolean
 }
 
 export interface SetupOptions {
@@ -45,6 +47,10 @@ export function normalizePassword(password: string): string {
   return password.normalize('NFC')
 }
 
+/** Shown before setup is finished, or the password removed, without an admin password (D26). */
+export const NO_PASSWORD_WARNING =
+  'Without a password, anyone holding your phone can open Cuneva and see your money. You can set a password at any time in Settings → Security.'
+
 /** A message for a new password that Rust would refuse, or null when it is acceptable. */
 export function newPasswordProblem(password: string): string | null {
   const p = normalizePassword(password)
@@ -56,8 +62,9 @@ export function newPasswordProblem(password: string): string | null {
 export const accessApi = {
   status: () => invoke<AccessDetails>('access_status'),
   setupOptions: () => invoke<SetupOptions>('access_setup_options'),
-  setup: (password: string, baseCurrency: string) =>
-    invoke<AccessDetails>('access_setup', { password: normalizePassword(password), baseCurrency }),
+  /** `password` null: set up without an admin password (D26). */
+  setup: (password: string | null, baseCurrency: string) =>
+    invoke<AccessDetails>('access_setup', { password: password === null ? null : normalizePassword(password), baseCurrency }),
   unlock: (password: string) => invoke<AccessDetails>('access_unlock', { password: normalizePassword(password) }),
   lock: () => invoke<AccessDetails>('access_lock'),
   touch: () => invoke<AccessDetails>('access_touch'),
@@ -66,6 +73,7 @@ export const accessApi = {
       current: normalizePassword(current),
       newPassword: normalizePassword(newPassword),
     }),
+  removePassword: (current: string) => invoke<AccessDetails>('access_remove_password', { current: normalizePassword(current) }),
   setAutoLock: (autoLock: AutoLock) => invoke<AccessDetails>('access_set_auto_lock', { autoLock }),
 }
 

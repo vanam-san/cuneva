@@ -68,14 +68,17 @@ const BACKUP_PW = 'my backup secret'
  * A fake Rust backup module behind mocked IPC: unlocked with `password`, two kept backups (one
  * encrypted). With `encryptedFile`, the picked file is encrypted with `BACKUP_PW`.
  */
-function mockBackups(opts: { status?: Partial<BackupStatus>; autoDue?: boolean; encryptedFile?: boolean } = {}) {
+function mockBackups(
+  opts: { status?: Partial<BackupStatus>; autoDue?: boolean; encryptedFile?: boolean; noAdminPassword?: boolean } = {},
+) {
   const password = 'right password'
   const access: AccessDetails = {
-    state: 'locked',
+    state: opts.noAdminPassword ? 'unlocked' : 'locked',
     retryAfterSeconds: 0,
     failedAttempts: 0,
     autoLock: { ...DEFAULT_AUTO_LOCK },
     damagedFileMoved: false,
+    hasPassword: !opts.noAdminPassword,
   }
   const status: BackupStatus = {
     lastExportMs: null,
@@ -156,7 +159,7 @@ function mockBackups(opts: { status?: Partial<BackupStatus>; autoDue?: boolean; 
         return openBackup(args.backupPassword, !!opts.encryptedFile)
       case 'backup_restore':
         gate()
-        if (args.password !== password) throw 'wrong password: that is not the admin password'
+        if (access.hasPassword && args.password !== password) throw 'wrong password: that is not the admin password'
         return openBackup(args.backupPassword, !!opts.encryptedFile)
       case 'backup_restore_local': {
         gate()
@@ -406,6 +409,23 @@ describe('Backup page', () => {
     expect(call.args.backupPassword).toBeNull()
     expect(reload).toHaveBeenCalledOnce()
     expect(takeRestoredMessage()).toBe('Backup restored: 2 accounts, 1 transaction.')
+    page.unmount()
+  })
+
+  it('restores without asking for an admin password when none is set', async () => {
+    const reload = vi.spyOn(pageReload, 'reload').mockImplementation(() => undefined)
+    const backend = mockBackups({ status: { choiceMade: true }, noAdminPassword: true })
+    await useAccessStore().init()
+    const page = await mountPage()
+
+    await button(page, 'Choose a backup file')!.trigger('click')
+    await flushPromises()
+    expect(dialog()!.textContent).toContain('2 accounts, 1 transaction')
+    expect(document.getElementById('restore-password')).toBeNull()
+    await submit('restore-form')
+    expect(backend.calls.find((c) => c.cmd === 'backup_restore')!.args.password).toBe('')
+    expect(reload).toHaveBeenCalledOnce()
+    reload.mockRestore()
     page.unmount()
   })
 

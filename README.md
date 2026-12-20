@@ -41,7 +41,8 @@ tablets did: locally, in your own hands.
 - **INR by default**, plus other currencies with exchange rates you enter.
 - **Import** CSV (with a fill-in template), OFX/QFX, QIF, CAMT.053 and MT940; **export** CSV,
   XLSX and JSON.
-- **Admin password** app lock, with auto-lock when idle and when the app goes to the background.
+- Optional **admin password** app lock, with auto-lock when idle and when the app goes to the
+  background. It can be skipped at setup, set later, or removed in Settings → Security.
 - **Portable backups** (`.cunevabak`) that restore on any Android device. Restoring an old backup
   on a fresh install lets you set a **new** admin password.
 

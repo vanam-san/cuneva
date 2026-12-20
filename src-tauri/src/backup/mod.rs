@@ -505,24 +505,33 @@ pub fn restore_existing(
 }
 
 /// Restore on a fresh install (no admin password yet): the backup holds no password, so a new
-/// one is set before the restored data opens. This is how a forgotten password is reset.
+/// one is set before the restored data opens. This is how a forgotten password is reset. With no
+/// new password (`None`) the restored data opens without one (D26).
 pub fn restore_fresh(
     vault: &Vault,
     store: &BackupStore,
     input: &mut impl Read,
-    new_password: &str,
+    new_password: Option<&str>,
     backup_password: Option<&str>,
     now_ms: u64,
 ) -> AppResult<AccessStatus> {
     vault.require_setup()?;
     // Check the password first, so a refused one changes nothing.
-    verifier::check_new_password(new_password)?;
+    if let Some(new_password) = new_password {
+        verifier::check_new_password(new_password)?;
+    }
     let staged = stage(input, store.root(), backup_password)?;
     restore(vault.database(), store, &staged, now_ms)?;
-    let status = vault.access().setup(new_password)?;
+    let (status, event) = match new_password {
+        Some(p) => (vault.access().setup(p)?, "admin_password_created"),
+        None => (
+            vault.access().setup_without_password()?,
+            "admin_password_skipped",
+        ),
+    };
     if let Err(e) = vault
         .conn()
-        .and_then(|c| meta::audit(&c, "admin_password_created", "after a restore"))
+        .and_then(|c| meta::audit(&c, event, "after a restore"))
     {
         log::warn!("audit log: {e}");
     }
@@ -978,11 +987,12 @@ pub(crate) mod tests {
         assert!(matches!(b.conn(), Err(AppError::Locked)));
 
         // A short password is refused before anything changes.
-        let short = restore_fresh(&b, &store, &mut Cursor::new(&bytes), "short", None, 1);
+        let short = restore_fresh(&b, &store, &mut Cursor::new(&bytes), Some("short"), None, 1);
         assert!(error_text(short).contains("at least"));
         assert!(b.access().needs_setup().unwrap());
 
-        let status = restore_fresh(&b, &store, &mut Cursor::new(&bytes), NEW_PW, None, 1).unwrap();
+        let status =
+            restore_fresh(&b, &store, &mut Cursor::new(&bytes), Some(NEW_PW), None, 1).unwrap();
         assert_eq!(status.state, crate::access::LockState::Unlocked);
         let got = fingerprint(&b.conn().unwrap());
         assert_eq!(
@@ -1002,8 +1012,35 @@ pub(crate) mod tests {
         assert!(b.conn().is_ok());
 
         // Once set up, the fresh-install path is closed.
-        let again = restore_fresh(&b, &store, &mut Cursor::new(&bytes), NEW_PW, None, 2);
+        let again = restore_fresh(&b, &store, &mut Cursor::new(&bytes), Some(NEW_PW), None, 2);
         assert!(error_text(again).contains("already complete"));
+    }
+
+    #[test]
+    fn fresh_install_restore_without_a_password_opens_and_stays_open() {
+        let a_dir = tempfile::tempdir().unwrap();
+        let clock = crate::access::tests::TestClock::new();
+        let a = vault(a_dir.path(), &clock);
+        a.access().setup(OLD_PW).unwrap();
+        fill(&mut a.conn().unwrap());
+        let expected = fingerprint(&a.conn().unwrap());
+        let bytes = backup_bytes(&a.conn().unwrap());
+
+        let b_dir = tempfile::tempdir().unwrap();
+        let b = vault(b_dir.path(), &clock);
+        let store = BackupStore::open(&b_dir.path().join("backups")).unwrap();
+        let status = restore_fresh(&b, &store, &mut Cursor::new(&bytes), None, None, 1).unwrap();
+        assert!(!status.has_password);
+        let got = fingerprint(&b.conn().unwrap());
+        assert_eq!(got.replace("audit_log=2;", "audit_log=0;"), expected);
+
+        // No password: a restart opens the data straight away, and an existing-install restore
+        // asks for none.
+        drop(b);
+        let b = vault(b_dir.path(), &clock);
+        assert!(b.conn().is_ok());
+        restore_existing(&b, &store, &mut Cursor::new(&bytes), "", None, 2).unwrap();
+        assert!(b.conn().is_ok());
     }
 
     #[test]
@@ -1331,13 +1368,13 @@ pub(crate) mod tests {
         let b = vault(dir.path(), &clock);
         let store = BackupStore::open(&dir.path().join("backups")).unwrap();
         let sealed = fs::read(GOLDEN_ENCRYPTED).unwrap();
-        let none = restore_fresh(&b, &store, &mut Cursor::new(&sealed), NEW_PW, None, 1);
+        let none = restore_fresh(&b, &store, &mut Cursor::new(&sealed), Some(NEW_PW), None, 1);
         assert!(matches!(none, Err(AppError::BackupPasswordNeeded)));
         let wrong = restore_fresh(
             &b,
             &store,
             &mut Cursor::new(&sealed),
-            NEW_PW,
+            Some(NEW_PW),
             Some("wrong one!"),
             1,
         );
@@ -1347,7 +1384,7 @@ pub(crate) mod tests {
             &b,
             &store,
             &mut Cursor::new(&sealed),
-            NEW_PW,
+            Some(NEW_PW),
             Some(GOLDEN_PASSWORD),
             1,
         )

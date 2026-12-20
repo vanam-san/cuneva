@@ -77,6 +77,8 @@ pub struct AccessStatus {
     pub auto_lock: AutoLock,
     /// An unreadable access file was moved aside at startup, so setup runs again.
     pub damaged_file_moved: bool,
+    /// An admin password is set. Without one the app never locks (D26).
+    pub has_password: bool,
 }
 
 struct Inner {
@@ -84,6 +86,17 @@ struct Inner {
     unlocked: bool,
     last_activity_ms: u64,
     damaged_file_moved: bool,
+}
+
+impl Inner {
+    /// Set up without a password: always open, nothing to check.
+    fn open_without_password(&self) -> bool {
+        self.file.as_ref().is_some_and(|f| f.verifier.is_none())
+    }
+
+    fn is_unlocked(&self) -> bool {
+        self.unlocked || self.open_without_password()
+    }
 }
 
 pub struct Access {
@@ -134,6 +147,9 @@ impl Access {
     /// Lock the app if it has been idle longer than the auto-lock allows.
     fn expire_idle(&self, inner: &mut Inner, now: u64) {
         let Some(file) = &inner.file else { return };
+        if file.verifier.is_none() {
+            return;
+        }
         let idle = u64::from(file.auto_lock.idle_minutes) * 60_000;
         if inner.unlocked && idle > 0 && now.saturating_sub(inner.last_activity_ms) >= idle {
             inner.unlocked = false;
@@ -148,7 +164,7 @@ impl Access {
         let (state, retry_after_seconds, failed_attempts, auto_lock) = match &inner.file {
             None => (LockState::NeedsSetup, 0, 0, AutoLock::default()),
             Some(f) => (
-                if inner.unlocked {
+                if inner.is_unlocked() {
                     LockState::Unlocked
                 } else {
                     LockState::Locked
@@ -164,6 +180,7 @@ impl Access {
             failed_attempts,
             auto_lock,
             damaged_file_moved: inner.damaged_file_moved,
+            has_password: inner.file.as_ref().is_some_and(|f| f.verifier.is_some()),
         }
     }
 
@@ -179,7 +196,7 @@ impl Access {
         let now = self.clock.now_ms();
         let mut inner = self.inner()?;
         self.expire_idle(&mut inner, now);
-        if !inner.unlocked {
+        if !inner.is_unlocked() {
             return Err(AppError::Locked);
         }
         inner.last_activity_ms = now;
@@ -199,7 +216,7 @@ impl Access {
                 "an admin password is already set on this device".into(),
             ));
         }
-        let file = AccessFile::new(verifier::hash(password, self.cost)?);
+        let file = AccessFile::new(Some(verifier::hash(password, self.cost)?));
         store::save(&self.path, &file)?;
         let now = self.clock.now_ms();
         inner.file = Some(file);
@@ -207,6 +224,24 @@ impl Access {
         inner.last_activity_ms = now;
         inner.damaged_file_moved = false;
         log::info!("admin password created");
+        Ok(self.status_of(&inner, now))
+    }
+
+    /// Finish setup without an admin password (D26): the app stays open and never locks until a
+    /// password is set in Settings.
+    pub fn setup_without_password(&self) -> AppResult<AccessStatus> {
+        let mut inner = self.inner()?;
+        if inner.file.is_some() {
+            return Err(AppError::Conflict("this device is already set up".into()));
+        }
+        let file = AccessFile::new(None);
+        store::save(&self.path, &file)?;
+        let now = self.clock.now_ms();
+        inner.file = Some(file);
+        inner.unlocked = true;
+        inner.last_activity_ms = now;
+        inner.damaged_file_moved = false;
+        log::info!("set up without an admin password");
         Ok(self.status_of(&inner, now))
     }
 
@@ -222,7 +257,10 @@ impl Access {
                 (file.retry_after_ms - now).div_ceil(1000),
             ));
         }
-        match verifier::verify(password, &file.verifier, self.cost)? {
+        let Some(stored) = file.verifier.as_deref() else {
+            return Err(AppError::Invalid("no admin password is set".into()));
+        };
+        match verifier::verify(password, stored, self.cost)? {
             Verdict::Wrong => {
                 file.failed_attempts = file.failed_attempts.saturating_add(1);
                 let wait = wait_after(file.failed_attempts);
@@ -238,7 +276,7 @@ impl Access {
                 file.failed_attempts = 0;
                 file.retry_after_ms = 0;
                 if verdict == Verdict::RightNeedsRehash {
-                    file.verifier = verifier::hash(password, self.cost)?;
+                    file.verifier = Some(verifier::hash(password, self.cost)?);
                     changed = true;
                     log::info!("admin password hash rebuilt with the current cost");
                 }
@@ -256,7 +294,7 @@ impl Access {
         if inner.file.is_some() && inner.unlocked {
             self.expire_idle(&mut inner, now);
         }
-        if !inner.unlocked {
+        if !inner.is_unlocked() {
             self.check_password(&mut inner, password, now)?;
             inner.unlocked = true;
             log::info!("unlocked");
@@ -268,7 +306,7 @@ impl Access {
     pub fn lock(&self) -> AppResult<AccessStatus> {
         let now = self.clock.now_ms();
         let mut inner = self.inner()?;
-        if inner.unlocked {
+        if inner.unlocked && !inner.open_without_password() {
             log::info!("locked");
         }
         inner.unlocked = false;
@@ -281,37 +319,82 @@ impl Access {
         self.status()
     }
 
-    /// Change the admin password. Needs the app unlocked and the current password.
+    /// Change the admin password. Needs the app unlocked and the current password. On a device
+    /// without a password this sets one, and `current` is ignored (D26).
     pub fn change_password(&self, current: &str, new: &str) -> AppResult<AccessStatus> {
         verifier::check_new_password(new)?;
         let now = self.clock.now_ms();
         let mut inner = self.inner()?;
         self.expire_idle(&mut inner, now);
-        if !inner.unlocked {
+        if !inner.is_unlocked() {
             return Err(AppError::Locked);
+        }
+        let had_password = !inner.open_without_password();
+        if had_password {
+            self.check_password(&mut inner, current, now)?;
+        }
+        let file = inner.file.as_mut().ok_or(AppError::Locked)?;
+        let mut next = file.clone();
+        next.verifier = Some(verifier::hash(new, self.cost)?);
+        next.failed_attempts = 0;
+        next.retry_after_ms = 0;
+        // Written to a temporary file and renamed: if this fails, the old password still works.
+        store::save(&self.path, &next)?;
+        *file = next;
+        // Setting a first password keeps this session open; it locks from now on.
+        inner.unlocked = true;
+        inner.last_activity_ms = now;
+        log::info!(
+            "{}",
+            if had_password {
+                "admin password changed"
+            } else {
+                "admin password set"
+            }
+        );
+        Ok(self.status_of(&inner, now))
+    }
+
+    /// Remove the admin password (D26). Needs the app unlocked and the current password; a wrong
+    /// one counts and waits as on the unlock screen. The auto-lock settings are kept for a later
+    /// password.
+    pub fn remove_password(&self, current: &str) -> AppResult<AccessStatus> {
+        let now = self.clock.now_ms();
+        let mut inner = self.inner()?;
+        self.expire_idle(&mut inner, now);
+        if !inner.is_unlocked() {
+            return Err(AppError::Locked);
+        }
+        if inner.open_without_password() {
+            return Err(AppError::Invalid("no admin password is set".into()));
         }
         self.check_password(&mut inner, current, now)?;
         let file = inner.file.as_mut().ok_or(AppError::Locked)?;
         let mut next = file.clone();
-        next.verifier = verifier::hash(new, self.cost)?;
-        // Written to a temporary file and renamed: if this fails, the old password still works.
+        next.verifier = None;
+        next.failed_attempts = 0;
+        next.retry_after_ms = 0;
+        // Written to a temporary file and renamed: if this fails, the password still works.
         store::save(&self.path, &next)?;
         *file = next;
         inner.last_activity_ms = now;
-        log::info!("admin password changed");
+        log::info!("admin password removed");
         Ok(self.status_of(&inner, now))
     }
 
     /// Ask for the admin password again before a far-reaching action (a restore). Needs the app
-    /// unlocked; a wrong password counts and waits exactly as on the unlock screen.
+    /// unlocked; a wrong password counts and waits exactly as on the unlock screen. Without a
+    /// password there is nothing to confirm, and the UI asks in its own dialog instead.
     pub fn confirm_password(&self, password: &str) -> AppResult<()> {
         let now = self.clock.now_ms();
         let mut inner = self.inner()?;
         self.expire_idle(&mut inner, now);
-        if !inner.unlocked {
+        if !inner.is_unlocked() {
             return Err(AppError::Locked);
         }
-        self.check_password(&mut inner, password, now)?;
+        if !inner.open_without_password() {
+            self.check_password(&mut inner, password, now)?;
+        }
         inner.last_activity_ms = now;
         Ok(())
     }
@@ -321,7 +404,7 @@ impl Access {
         let now = self.clock.now_ms();
         let mut inner = self.inner()?;
         self.expire_idle(&mut inner, now);
-        if !inner.unlocked {
+        if !inner.is_unlocked() {
             return Err(AppError::Locked);
         }
         let file = inner.file.as_mut().ok_or(AppError::Locked)?;
@@ -608,6 +691,108 @@ pub(crate) mod tests {
         ));
         // The new password survives a restart.
         open(dir.path(), &clock).unlock("new password").unwrap();
+    }
+
+    #[test]
+    fn setup_without_a_password_never_locks() {
+        let dir = tempfile::tempdir().unwrap();
+        let clock = TestClock::new();
+        let access = open(dir.path(), &clock);
+        let status = access.setup_without_password().unwrap();
+        assert_eq!(status.state, LockState::Unlocked);
+        assert!(!status.has_password);
+        assert!(matches!(
+            access.setup_without_password(),
+            Err(AppError::Conflict(_))
+        ));
+        assert!(matches!(access.setup(PW), Err(AppError::Conflict(_))));
+        // Neither Lock nor idle time locks it.
+        assert_eq!(access.lock().unwrap().state, LockState::Unlocked);
+        clock.advance_secs(24 * 60 * 60);
+        access.require_unlocked().unwrap();
+        // Nothing to confirm, and nothing to remove.
+        access.confirm_password("").unwrap();
+        assert!(matches!(
+            access.remove_password(""),
+            Err(AppError::Invalid(_))
+        ));
+        // It stays open after a restart.
+        let again = open(dir.path(), &clock);
+        assert_eq!(again.status().unwrap().state, LockState::Unlocked);
+        again.require_unlocked().unwrap();
+    }
+
+    #[test]
+    fn a_password_can_be_set_later_and_then_locks() {
+        let dir = tempfile::tempdir().unwrap();
+        let clock = TestClock::new();
+        let access = open(dir.path(), &clock);
+        access.setup_without_password().unwrap();
+        assert!(matches!(
+            access.change_password("", "short"),
+            Err(AppError::Invalid(_))
+        ));
+        let status = access.change_password("", PW).unwrap();
+        assert!(status.has_password);
+        assert_eq!(status.state, LockState::Unlocked, "this session stays open");
+        assert_eq!(access.lock().unwrap().state, LockState::Locked);
+        assert!(matches!(
+            access.unlock("wrong"),
+            Err(AppError::WrongPassword)
+        ));
+        access.unlock(PW).unwrap();
+        clock.advance_secs(5 * 60);
+        assert!(matches!(access.require_unlocked(), Err(AppError::Locked)));
+        assert_eq!(
+            open(dir.path(), &clock).status().unwrap().state,
+            LockState::Locked
+        );
+    }
+
+    #[test]
+    fn remove_password() {
+        let dir = tempfile::tempdir().unwrap();
+        let clock = TestClock::new();
+        let access = open(dir.path(), &clock);
+        access.setup(PW).unwrap();
+        let custom = AutoLock {
+            idle_minutes: 10,
+            lock_on_background: false,
+            background_grace_seconds: 60,
+        };
+        access.set_auto_lock(custom).unwrap();
+        // A wrong password counts toward the wait, as on the unlock screen.
+        for _ in 0..FREE_ATTEMPTS {
+            assert!(matches!(
+                access.remove_password("wrong"),
+                Err(AppError::WrongPassword)
+            ));
+        }
+        assert!(matches!(
+            access.remove_password("wrong"),
+            Err(AppError::WrongPassword)
+        ));
+        assert!(matches!(
+            access.remove_password(PW),
+            Err(AppError::RetryLater(_))
+        ));
+        clock.advance_secs(FIRST_WAIT_SECONDS);
+        access.unlock(PW).ok();
+        // Locked: refused.
+        access.lock().unwrap();
+        assert!(matches!(access.remove_password(PW), Err(AppError::Locked)));
+        access.unlock(PW).unwrap();
+
+        let status = access.remove_password(PW).unwrap();
+        assert!(!status.has_password);
+        assert_eq!(status.failed_attempts, 0);
+        assert_eq!(status.auto_lock, custom, "auto-lock settings are kept");
+        assert_eq!(access.lock().unwrap().state, LockState::Unlocked);
+        let reopened = open(dir.path(), &clock);
+        assert_eq!(reopened.status().unwrap().state, LockState::Unlocked);
+        // A new password brings the lock back.
+        reopened.change_password("", "another password").unwrap();
+        assert_eq!(reopened.lock().unwrap().state, LockState::Locked);
     }
 
     #[test]

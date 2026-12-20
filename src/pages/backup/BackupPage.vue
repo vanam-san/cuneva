@@ -347,7 +347,7 @@ async function openEncrypted() {
 
 async function restore() {
   const p = pending.value
-  if (!p || !password.value) return
+  if (!p || (access.hasPassword && !password.value)) return
   if (needsBackupPasswordToRestore.value && !backupPassword.value) return
   restoring.value = true
   restoreError.value = null
@@ -722,7 +722,7 @@ async function restore() {
                 {{ backupPasswordError }}
               </p>
             </div>
-            <div class="space-y-2">
+            <div v-if="access.hasPassword" class="space-y-2">
               <Label for="restore-password">Admin password</Label>
               <PasswordInput
                 id="restore-password"
@@ -733,6 +733,7 @@ async function restore() {
               />
               <p v-if="restoreError" id="restore-error" class="text-destructive text-sm" role="alert">{{ restoreError }}</p>
             </div>
+            <p v-if="restoreError && !access.hasPassword" class="text-destructive text-sm" role="alert">{{ restoreError }}</p>
           </form>
         </template>
 
@@ -747,7 +748,7 @@ async function restore() {
             type="submit"
             form="restore-form"
             variant="destructive"
-            :disabled="!password || (needsBackupPasswordToRestore && !backupPassword) || restoring"
+            :disabled="(access.hasPassword && !password) || (needsBackupPasswordToRestore && !backupPassword) || restoring"
           >
             <Spinner v-if="restoring" class="size-4" />
             Replace my records

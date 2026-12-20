@@ -278,15 +278,15 @@ pub fn backup_set_auto(vault: V<'_>, store: B<'_>, enabled: bool) -> AppResult<B
     store.status(now_ms(), has_data)
 }
 
-/// First run: restore a backup and set a new admin password, then unlock. An encrypted backup
-/// also needs its backup password.
+/// First run: restore a backup and set a new admin password (or none, D26), then unlock. An
+/// encrypted backup also needs its backup password.
 #[tauri::command(async)]
 pub fn access_setup_restore(
     app: AppHandle,
     vault: V<'_>,
     store: B<'_>,
     source: String,
-    password: String,
+    password: Option<String>,
     backup_password: Option<String>,
 ) -> AppResult<AccessStatus> {
     vault.require_setup()?;
@@ -295,7 +295,7 @@ pub fn access_setup_restore(
         &vault,
         &store,
         &mut input,
-        &password,
+        password.as_deref(),
         backup_password.as_deref(),
         now_ms(),
     )

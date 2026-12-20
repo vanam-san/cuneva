@@ -10,6 +10,7 @@ const COMMANDS: &[&str] = &[
     "access_lock",
     "access_touch",
     "access_change_password",
+    "access_remove_password",
     "access_set_auto_lock",
     "access_setup_restore",
     "backup_status",

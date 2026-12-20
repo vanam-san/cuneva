@@ -15,6 +15,7 @@
     "allow-access-lock",
     "allow-access-touch",
     "allow-access-change-password",
+    "allow-access-remove-password",
     "allow-access-set-auto-lock",
     "allow-access-setup-restore",
     "allow-backup-status",
