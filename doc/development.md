@@ -227,8 +227,12 @@ commit SHA.
   1. Validates the tag against `VERSION`, the changelog, the bump and earlier tags, and refuses if
      a release for the tag already exists.
   2. Builds Android arm64 (APK, AAB, through `android-build.yml`). The APK's own versionName and versionCode are checked with `aapt2`, and its signature with
-     `apksigner verify`. A release without the Android signing secrets fails at the start of
-     the Android job, because an unsigned APK cannot be installed.
+     `apksigner verify`; the AAB's signature with `jarsigner -verify`. A release fails if either
+     is unsigned or signed with an Android debug key (`CN=Android Debug`), and the run summary
+     lists each file's signing certificate SHA-256, so a changed key is easy to spot (Android
+     will not update an installed copy signed with another key). A release without the Android
+     signing secrets fails at the start of the Android job, because an unsigned APK cannot be
+     installed.
   3. Collects the files under versioned names, applies the name gate and requires the APK and
      the AAB. A failed build fails the whole release.
   4. Writes `SHA256SUMS.txt` and `release-manifest.json` from the real files.
