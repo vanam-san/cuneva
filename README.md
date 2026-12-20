@@ -8,7 +8,7 @@ Built with **Tauri 2, Rust, Vue 3, TypeScript, Tailwind CSS 4 and shadcn-vue**, 
 the only JavaScript runtime. It started from
 [tauri-vue-starter](https://github.com/vanam-san/tauri-vue-starter).
 
-> **Status:** version 1.3.0. The first release was 1.2.0 (numbered after the starter project's 1.1.0). See the [user guide](docs/user-guide.md) for
+> **Status:** version 1.4.0. The first release was 1.2.0 (numbered after the starter project's 1.1.0). See the [user guide](docs/user-guide.md) for
 > backups, restoring and forgotten passwords, [CHANGELOG.md](CHANGELOG.md) for what is in each
 > release and [PROJECT_SHEET.md](PROJECT_SHEET.md) for the full scope.
 
