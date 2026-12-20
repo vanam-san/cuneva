@@ -4,7 +4,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, write
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { parseDesktopBundle, releaseBaseName, releaseFileName, type BundleName } from '../../scripts/lib/bundle-names'
+import { releaseBaseName, releaseFileName, type BundleName } from '../../scripts/lib/bundle-names'
 import { buildManifest, missingRequirements, parseReleaseFileName, sha256SumsText } from '../../scripts/lib/release-manifest'
 import { buildReleaseNotes, changeGroups, downloadsTable } from '../../scripts/lib/release-notes'
 import {
@@ -228,16 +228,10 @@ describe('CHANGELOG rollover', () => {
 
 describe('release file name gate', () => {
   it.each([
-    ['Cuneva_1.0.0_x64-setup.exe', 'windows', 'nsis', 'x64', true],
-    ['Cuneva_1.0.0_x64_en-US.msi', 'windows', 'msi', 'x64', true],
-    ['Cuneva_1.0.0_x64_en-US_unsigned.msi', 'windows', 'msi', 'x64', false],
-    ['Cuneva_1.0.0_aarch64.dmg', 'macos', 'dmg', 'aarch64', true],
-    ['Cuneva_1.0.0_x64_unsigned.dmg', 'macos', 'dmg', 'x64', false],
-    ['Cuneva_1.0.0_amd64_unsigned.AppImage', 'linux', 'appimage', 'amd64', false],
-    ['Cuneva_1.0.0_amd64.deb', 'linux', 'deb', 'amd64', true],
-    ['Cuneva_1.0.0_x86_64.rpm', 'linux', 'rpm', 'x86_64', true],
     ['Cuneva_1.0.0_arm64-v8a.apk', 'android', 'apk', 'arm64-v8a', true],
+    ['Cuneva_1.0.0_arm64-v8a.aab', 'android', 'aab', 'arm64-v8a', true],
     ['Cuneva_1.0.0_arm64-v8a_unsigned.aab', 'android', 'aab', 'arm64-v8a', false],
+    ['Cuneva_1.0.0_universal_unsigned.apk', 'android', 'apk', 'universal', false],
   ])('accepts %s', (name, platform, format, architecture, signed) => {
     expect(parseReleaseFileName(name, BASE, '1.0.0')).toMatchObject({ platform, format, architecture, signed, debug: false })
   })
@@ -247,33 +241,31 @@ describe('release file name gate', () => {
   })
 
   it.each([
-    ['setup.exe', /must start with/],
     ['app-universal-release.apk', /must start with/],
-    ['Cuneva 1.0.0_x64-setup.exe', /must start with/], // raw name with a space
-    ['Cuneva_x64-setup.exe', /must start with/],
-    ['Cuneva_1.0.1_x64-setup.exe', /must start with/],
-    ['Cuneva_v1.0.0_x64-setup.exe', /must start with/],
-    ['Cuneva_1.0.0_amd64.dmg', /not a dmg architecture/],
-    ['Cuneva_1.0.0_x64.deb', /not a deb architecture/],
+    ['Cuneva 1.0.0_arm64-v8a.apk', /must start with/], // raw name with a space
+    ['Cuneva_arm64-v8a.apk', /must start with/],
+    ['Cuneva_1.0.1_arm64-v8a.apk', /must start with/],
+    ['Cuneva_v1.0.0_arm64-v8a.apk', /must start with/],
+    ['Cuneva_1.0.0_x64.apk', /not a apk architecture/],
+    ['Cuneva_1.0.0_amd64.aab', /not a aab architecture/],
     ['Cuneva_1.0.0_arm64-v8a_signed.apk', /unexpected qualifier/],
     ['Cuneva_1.0.0_x64.zip', /not a release package type/],
-    ['Cuneva_1.0.0_x64-setup.exe.sig', /not a release package type/],
+    ['Cuneva_1.0.0_arm64-v8a.apk.idsig', /not a release package type/],
+    // Desktop packages are not release types any more (Android only, D10).
+    ['Cuneva_1.0.0_x64-setup.exe', /not a release package type/],
+    ['Cuneva_1.0.0_amd64.deb', /not a release package type/],
+    ['Cuneva_1.0.0_aarch64.dmg', /not a release package type/],
   ])('rejects %s', (name, reason) => {
     expect(() => parseReleaseFileName(name, BASE, '1.0.0')).toThrow(reason)
   })
 
   it('accepts every name bundles:collect can produce, all containing the version', () => {
-    const tauriOutputs = [
-      'Cuneva_1.2.3_x64-setup.exe',
-      'Cuneva_1.2.3_x64_en-US.msi',
-      'Cuneva_1.2.3_aarch64.dmg',
-      'Cuneva_1.2.3_x64.dmg',
-      'Cuneva_1.2.3_amd64.AppImage',
-      'Cuneva_1.2.3_amd64.deb',
-      'Cuneva-1.2.3-1.x86_64.rpm',
+    const bundles: BundleName[] = [
+      { kind: 'apk', version: '1.2.3', arch: 'arm64-v8a' },
+      { kind: 'aab', version: '1.2.3', arch: 'arm64-v8a' },
+      { kind: 'apk', version: '1.2.3', arch: 'x86_64' },
+      { kind: 'aab', version: '1.2.3', arch: 'universal' },
     ]
-    const bundles: BundleName[] = tauriOutputs.map((n) => parseDesktopBundle(n, PRODUCT)!)
-    bundles.push({ kind: 'apk', version: '1.2.3', arch: 'arm64-v8a' }, { kind: 'aab', version: '1.2.3', arch: 'universal' })
     for (const bundle of bundles) {
       for (const extra of [undefined, 'unsigned', 'debug', 'unsigned_debug']) {
         const variant = [bundle.variant, extra].filter(Boolean).join('_') || undefined
@@ -287,7 +279,7 @@ describe('release file name gate', () => {
 
 describe('checksums and manifest', () => {
   const hash = (s: string) => createHash('sha256').update(s).digest('hex')
-  const files = ['Cuneva_1.0.0_arm64-v8a.apk', 'Cuneva_1.0.0_amd64_unsigned.deb'].map((name, i) => ({
+  const files = ['Cuneva_1.0.0_arm64-v8a_unsigned.aab', 'Cuneva_1.0.0_arm64-v8a.apk'].map((name, i) => ({
     parsed: parseReleaseFileName(name, BASE, '1.0.0'),
     size: 10 + i,
     sha256: hash(name),
@@ -297,12 +289,13 @@ describe('checksums and manifest', () => {
     const m = buildManifest({ application: PRODUCT, version: '1.0.0', tag: 'v1.0.0', releaseDate: '2026-12-15T00:00:00.000Z', files })
     expect(m).toMatchObject({ application: PRODUCT, version: '1.0.0', tag: 'v1.0.0' })
     expect(m.artifacts.map((a) => a.filename)).toEqual([
-      'Cuneva_1.0.0_amd64_unsigned.deb',
+      // Sorted with localeCompare, which puts _ before .
+      'Cuneva_1.0.0_arm64-v8a_unsigned.aab',
       'Cuneva_1.0.0_arm64-v8a.apk',
     ])
-    expect(m.artifacts[0]).toMatchObject({ platform: 'linux', architecture: 'amd64', format: 'deb', signed: false, size: 11 })
+    expect(m.artifacts[0]).toMatchObject({ platform: 'android', architecture: 'arm64-v8a', format: 'aab', signed: false, size: 10 })
     expect(sha256SumsText(m.artifacts)).toBe(
-      `${hash('Cuneva_1.0.0_amd64_unsigned.deb')}  Cuneva_1.0.0_amd64_unsigned.deb\n` +
+      `${hash('Cuneva_1.0.0_arm64-v8a_unsigned.aab')}  Cuneva_1.0.0_arm64-v8a_unsigned.aab\n` +
         `${hash('Cuneva_1.0.0_arm64-v8a.apk')}  Cuneva_1.0.0_arm64-v8a.apk\n`,
     )
   })
@@ -314,7 +307,7 @@ describe('checksums and manifest', () => {
 
   it('reports missing required outputs', () => {
     const artifacts = files.map((f) => ({ format: f.parsed.format, architecture: f.parsed.architecture }))
-    expect(missingRequirements(artifacts, ['apk:arm64-v8a', 'deb', 'aab:arm64-v8a', 'dmg:x64'])).toEqual(['aab:arm64-v8a', 'dmg:x64'])
+    expect(missingRequirements(artifacts, ['apk:arm64-v8a', 'aab:arm64-v8a', 'aab:x86_64', 'apk:universal'])).toEqual(['aab:x86_64', 'apk:universal'])
   })
 })
 
@@ -717,8 +710,7 @@ describe('release notes', () => {
   const file = (name: string) => parseReleaseFileName(name, BASE, '1.1.0')
   const artifacts = [
     file(`${BASE}_1.1.0_arm64-v8a.apk`),
-    file(`${BASE}_1.1.0_x64_unsigned-setup.exe`),
-    file(`${BASE}_1.1.0_amd64_unsigned.deb`),
+    file(`${BASE}_1.1.0_arm64-v8a_unsigned.aab`),
   ]
   const section = [
     '### Fixed',
@@ -743,12 +735,11 @@ describe('release notes', () => {
     const table = downloadsTable(artifacts)
     const rows = table.split('\n').filter((l) => l.startsWith(`| `) && l.includes(BASE))
     expect(rows).toEqual([
-      `| Windows x64 | Installer | \`${BASE}_1.1.0_x64_unsigned-setup.exe\` | No |`,
-      `| Linux amd64 | Debian/Ubuntu package | \`${BASE}_1.1.0_amd64_unsigned.deb\` | No |`,
       `| Android arm64-v8a | APK (install on a phone) | \`${BASE}_1.1.0_arm64-v8a.apk\` | Yes |`,
+      `| Android arm64-v8a | App bundle (for Google Play) | \`${BASE}_1.1.0_arm64-v8a_unsigned.aab\` | No |`,
     ])
     expect(table).toContain('SHA256SUMS.txt')
-    expect(table).toContain('Unsigned files were built without code-signing credentials')
+    expect(table).toContain('Unsigned files were built without signing credentials')
     expect(downloadsTable([artifacts[0]])).not.toContain('Unsigned files')
   })
 

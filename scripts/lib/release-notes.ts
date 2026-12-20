@@ -11,15 +11,9 @@ import type { Format, Platform, ReleaseArtifact } from './release-manifest.ts'
 /** Keep a Changelog groups that belong in release notes, in this order. */
 const CHANGE_GROUPS = ['Added', 'Changed', 'Deprecated', 'Removed', 'Fixed', 'Security']
 
-const PLATFORMS: Record<Platform, string> = { windows: 'Windows', macos: 'macOS', linux: 'Linux', android: 'Android' }
-const PLATFORM_ORDER: Platform[] = ['windows', 'macos', 'linux', 'android']
+const PLATFORMS: Record<Platform, string> = { android: 'Android' }
+const PLATFORM_ORDER: Platform[] = ['android']
 const FORMATS: Record<Format, string> = {
-  nsis: 'Installer',
-  msi: 'MSI installer',
-  dmg: 'Disk image',
-  appimage: 'AppImage',
-  deb: 'Debian/Ubuntu package',
-  rpm: 'Fedora/RHEL package',
   apk: 'APK (install on a phone)',
   aab: 'App bundle (for Google Play)',
 }
@@ -59,7 +53,7 @@ export function downloadsTable(artifacts: Download[]): string {
   if (artifacts.some((a) => !a.signed)) {
     lines.push(
       '',
-      'Unsigned files were built without code-signing credentials: Windows shows a SmartScreen warning, macOS blocks the first launch until you allow it in System Settings → Privacy & Security, and Android cannot install an unsigned APK.',
+      'Unsigned files were built without signing credentials: Android cannot install an unsigned APK.',
     )
   }
   return lines.join('\n')

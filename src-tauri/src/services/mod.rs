@@ -2,6 +2,7 @@
 //! recurrence, rule matching, currency conversion and the envelope budget. The database side
 //! lives in `database/repo`.
 
+pub mod alert_plan;
 pub mod budget;
 pub mod dates;
 pub mod fx;

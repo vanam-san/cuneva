@@ -49,5 +49,10 @@ When you build on this template, keep these properties in mind:
 - **Encrypted backups** use a separate backup password: Argon2id → X25519, sealed with
   XChaCha20-Poly1305 (`src-tauri/src/backup/crypt.rs`). Only the public key is stored on the
   device.
+- **Android keeps the data on the device.** The manifest turns off Android backup and
+  device-to-device transfer for the app's data (`allowBackup=false`, data extraction rules that
+  exclude everything), and release builds have no `INTERNET` permission. The boot receiver reads
+  only `alerts-plan.json`, which holds the times and the text the notifications show (no names or
+  amounts unless the user chose details in Settings → Notifications).
 - **No secrets belong in the repository.** Signing keys and credentials must come from CI secrets
   or local files that `.gitignore` excludes.

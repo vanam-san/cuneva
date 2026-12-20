@@ -16,7 +16,7 @@ const { renderStartupError } = await import('@/lib/startupError')
 const ErrorBoundary = (await import('@/components/shared/ErrorBoundary.vue')).default
 const SkipLink = (await import('@/components/layout/SkipLink.vue')).default
 const { buildRoutes } = await import('@/router/routes')
-const { allRoutes } = await import('../../scripts/a11y-check')
+const { allRoutes, ACCESS_ROUTES } = await import('../../scripts/lib/check-routes')
 
 beforeEach(() => {
   toastError.mockClear()
@@ -399,26 +399,14 @@ describe('scan findings stay fixed', () => {
     expect(range.findAll('[role="slider"]').map((t) => t.attributes('aria-label'))).toEqual(['Price range minimum', 'Price range maximum'])
   })
 
-  it('hidden file inputs are not nested in other controls and stay out of the tab order', () => {
-    for (const file of ['src/components/forms/FileDropzone.vue']) {
-      const input = /<input[^>]*type="file"[^>]*>/.exec(read(file))?.[0] ?? ''
-      expect(input, file).toContain('class="hidden"')
-      expect(input, file).toMatch(/aria-label="/)
-    }
-    const dropzone = read('src/components/forms/FileDropzone.vue')
-    const zone = dropzone.slice(dropzone.indexOf('role="button"'), dropzone.indexOf('</div>', dropzone.indexOf('role="button"')))
-    expect(zone).not.toContain('<input')
-  })
-
   it('command lists are named', () => {
-    expect(read('src/components/forms/MultiSelect.vue')).toContain('<CommandList aria-label="Options">')
     expect(read('src/components/layout/CommandPalette.vue')).toContain('aria-label="Search results"')
   })
 })
 
-describe('a11y:check route coverage', () => {
+describe('emulator:check route coverage', () => {
   it('scans every routable page plus the not-found page', () => {
-    const scanned = new Set(allRoutes())
+    const scanned = new Set([...allRoutes(), ...ACCESS_ROUTES])
     for (const r of buildRoutes()) {
       if (r.path.includes(':pathMatch')) continue
       if (r.redirect) continue

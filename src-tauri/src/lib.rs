@@ -9,8 +9,6 @@ mod import;
 mod models;
 mod money;
 mod services;
-#[cfg(desktop)]
-mod tray;
 
 use tauri::Manager;
 
@@ -119,6 +117,7 @@ pub fn run() {
             commands::planning::budget_view,
             commands::planning::budget_copy_last_month,
             commands::planning::report_run,
+            commands::planning::report_export,
             commands::planning::rule_list,
             commands::planning::rule_create,
             commands::planning::rule_update,
@@ -134,8 +133,7 @@ pub fn run() {
             commands::planning::schedule_post,
             commands::planning::schedule_skip,
             commands::planning::schedule_auto_post,
-            commands::system::tray_available,
-            commands::system::tray_menu_action,
+            commands::alerts::alerts_save_plan,
         ])
         .setup(|app| {
             log::info!(
@@ -152,11 +150,6 @@ pub fn run() {
             // Automatic and safety backups, in app-private storage next to the data file.
             app.manage(BackupStore::open(&data_dir.join("backups"))?);
 
-            #[cfg(desktop)]
-            if let Err(e) = tray::create(app.handle()) {
-                // Some Linux desktops have no tray host; the app still runs.
-                log::warn!("system tray unavailable: {e}");
-            }
             Ok(())
         })
         .run(tauri::generate_context!())

@@ -12,8 +12,9 @@ import type { Occurrence } from '@/services/ledger'
  * Android as alarms: all of Cuneva's alerts are cancelled and set again. Android shows them
  * even when the app is closed. They are inexact alarms allowed in power-saving mode (no
  * exact-alarm permission): Android may deliver an alert for 09:00 up to an hour later.
- * After the phone restarts the alerts are gone until Cuneva is opened again: the plugin's own
- * restore (2.8.1) saves nothing usable, so its boot receiver has nothing to set again.
+ * After the phone restarts, Cuneva's own boot receiver (BootReceiver.kt, Phase 8) sets them again
+ * from the plan saved with `alerts_save_plan`: the plugin's own restore (2.8.1) saves nothing
+ * usable.
  *
  * - Alerts cover the next {@link HORIZON_DAYS} days. A last alert at the end of that time says the
  *   app has not been opened, so alerts never stop silently.
@@ -175,6 +176,24 @@ async function ensureChannels(n: Plugin): Promise<void> {
   channelsMade = true
 }
 
+/** The plan as saved for Cuneva's boot receiver (`alerts_save_plan`): times in ms since 1970. */
+export function planForBoot(alerts: PlannedAlert[]) {
+  return alerts.map((a) => ({ id: a.id, channelId: a.channelId, at: a.at.getTime(), title: a.title, body: a.body }))
+}
+
+/**
+ * Save the alerts for Cuneva's own boot receiver, which sets them again after the phone restarts
+ * without the app being opened. A failure is logged and does not stop the alerts themselves.
+ */
+async function savePlan(alerts: PlannedAlert[]): Promise<void> {
+  try {
+    const { invoke } = await import('@tauri-apps/api/core')
+    await invoke('alerts_save_plan', { alerts: planForBoot(alerts) })
+  } catch (e) {
+    console.warn('alert plan not saved', e)
+  }
+}
+
 /**
  * Replace every pending Cuneva alert with `alerts`. Does nothing without the permission or in a
  * plain browser. Returns how many were set.
@@ -187,9 +206,13 @@ async function ensureChannels(n: Plugin): Promise<void> {
 export async function setAlerts(alerts: PlannedAlert[]): Promise<number> {
   if (!isTauri()) return 0
   const n = await load()
-  if (!(await n.isPermissionGranted())) return 0
+  if (!(await n.isPermissionGranted())) {
+    await savePlan([])
+    return 0
+  }
   await ensureChannels(n)
   await n.cancelAll()
+  await savePlan(alerts)
   if (!alerts.length) return 0
   const { invoke } = await import('@tauri-apps/api/core')
   await invoke('plugin:notification|batch', {

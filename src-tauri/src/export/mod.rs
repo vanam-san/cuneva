@@ -4,6 +4,7 @@
 //! still add up), each with the split's id. JSON keeps the structure, with splits nested.
 //! Amounts are exact decimal text from integer minor units; JSON also has the minor units.
 
+pub mod report;
 pub mod xlsx;
 
 use std::collections::HashMap;

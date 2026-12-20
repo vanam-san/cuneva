@@ -1,4 +1,4 @@
 {
-  "$comment": "Known accessibility findings that cannot be fixed in this project (third-party widget internals). Every entry needs a reason. Used by scripts/a11y-check.ts; keep this list short.",
+  "$comment": "Known accessibility findings that cannot be fixed in this project (third-party widget internals). Every entry needs a reason. Used by scripts/emulator-check.ts (axe on the Android emulator); keep this list short.",
   "entries": []
 }

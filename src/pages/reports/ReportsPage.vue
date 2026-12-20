@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { BarChart3Icon, CircleAlertIcon, DownloadIcon, ImageIcon, InfoIcon, TriangleAlertIcon } from '@lucide/vue'
+import { BarChart3Icon, CircleAlertIcon, DownloadIcon, FileSpreadsheetIcon, ImageIcon, InfoIcon, TriangleAlertIcon } from '@lucide/vue'
 import type { EChartsOption } from 'echarts'
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
@@ -19,13 +19,14 @@ import { toCsv, downloadText } from '@/lib/export'
 import { compactIndian, formatMinor } from '@/lib/money'
 import { todayIso } from '@/lib/register'
 import { errorMessage } from '@/services/db'
+import { exportReportXlsx } from '@/services/statements'
 import { ledgerBackend, PREVIEW_NOTICE, type Report } from '@/services/ledger'
 import { formatMoney, useLedgerStore } from '@/stores/ledger'
 
 /**
  * Reports (Phase 7): spending by category, income against expense, cash flow, net worth and
  * category trends, all in the base currency at the rate in effect on each date. Charts export
- * as PNG and the figures behind them as CSV.
+ * as PNG and the figures behind them as CSV, or as Excel in the Android app (Phase 8).
  */
 type View = 'spending' | 'flow' | 'cash' | 'worth' | 'trends'
 const VIEWS: { id: View; label: string }[] = [
@@ -213,6 +214,22 @@ function exportPng() {
   chart.value?.exportPng(fileStem.value)
 }
 
+const savingXlsx = ref(false)
+
+/** The view on screen as an Excel workbook, written by Rust to the place the user picks. */
+async function exportXlsx() {
+  if (!report.value || preview) return
+  savingXlsx.value = true
+  try {
+    const rows = await exportReportXlsx(view.value, { from: from.value, to: to.value }, fileStem.value)
+    if (rows !== null) toast.success('Excel file saved', { description: `${viewLabel.value}: ${rows} row${rows === 1 ? '' : 's'}` })
+  } catch (e) {
+    toast.error('Could not save the Excel file', { description: errorMessage(e) })
+  } finally {
+    savingXlsx.value = false
+  }
+}
+
 async function exportCsv() {
   const r = report.value
   if (!r) return
@@ -326,6 +343,15 @@ async function exportCsv() {
             <div class="flex gap-2">
               <Button variant="outline" size="sm" :disabled="loading || empty" @click="exportPng"><ImageIcon aria-hidden="true" /> PNG</Button>
               <Button variant="outline" size="sm" :disabled="loading || !report" @click="exportCsv"><DownloadIcon aria-hidden="true" /> CSV</Button>
+              <Button
+                variant="outline"
+                size="sm"
+                :disabled="loading || !report || preview || savingXlsx"
+                :title="preview ? 'Excel export needs the Android app' : undefined"
+                @click="exportXlsx"
+              >
+                <FileSpreadsheetIcon aria-hidden="true" /> Excel
+              </Button>
             </div>
           </div>
         </CardHeader>

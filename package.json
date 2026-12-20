@@ -2,7 +2,7 @@
   "name": "cuneva",
   "private": true,
   "version": "0.1.0",
-  "description": "Cuneva: a private, local-only expense tracker and budget for Windows, Linux and Android",
+  "description": "Cuneva: a private, local-only expense tracker and budget for Android phones and tablets",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -28,8 +28,9 @@
     "version:changelog": "bun scripts/version.ts changelog",
     "version:auto": "bun scripts/version.ts auto",
     "release:check": "bun scripts/release-check.ts",
-    "smoke:native": "bun scripts/smoke-native.ts",
-    "a11y:check": "bun scripts/a11y-check.ts",
+    "build:android": "bun scripts/build-android.ts",
+    "build:android:debug": "bun scripts/build-android.ts --debug",
+    "emulator:check": "bun scripts/emulator-check.ts",
     "bundles:collect": "bun scripts/collect-bundles.ts",
     "release:manifest": "bun scripts/release-manifest.ts",
     "release:notes": "bun scripts/release-notes.ts"
@@ -37,7 +38,6 @@
   "dependencies": {
     "@internationalized/date": "3.12.4",
     "@lucide/vue": "^1.91.0",
-    "@tanstack/vue-table": "~8.21.3",
     "@tanstack/vue-virtual": "^3.13.60",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-dialog": "^2.9.0",
@@ -45,19 +45,16 @@
     "@tauri-apps/plugin-log": "^2.10.2",
     "@tauri-apps/plugin-notification": "^2.8.1",
     "@tauri-apps/plugin-os": "^2.4.0",
-    "@vee-validate/zod": "4.15.1",
     "@vueuse/core": "^15.1.0",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "echarts": "6.1.0",
     "pinia": "^4.1.0",
     "reka-ui": "^2.12.0",
-    "vee-validate": "^4.15.1",
     "vue": "^3.5.47",
     "vue-echarts": "8.4.0",
     "vue-router": "^5.7.1",
-    "vue-sonner": "^2.1.0",
-    "zod": "3.25.76"
+    "vue-sonner": "^2.1.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Label } from '@/components/ui/label'
 import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
+import { IS_MOBILE_BUILD } from '@/composables/usePlatform'
 import { ACCENTS, RADII, THEME_MODES, type ThemeMode } from '@/config/appearance'
 import { useAppearanceStore } from '@/stores/appearance'
 
@@ -132,14 +133,15 @@ function reset() {
       </CardContent>
     </Card>
 
-    <Card>
+    <!-- The Android app always uses the phone and tablet layout, which has no sidebar. -->
+    <Card v-if="!IS_MOBILE_BUILD">
       <CardHeader>
         <CardTitle class="text-base">Layout</CardTitle>
       </CardHeader>
       <CardContent class="flex items-center justify-between gap-4">
         <div>
           <Label for="sidebar-open">Expanded sidebar</Label>
-          <p class="text-muted-foreground text-xs">Desktop only. Toggle any time with Ctrl+B.</p>
+          <p class="text-muted-foreground text-xs">Wide browser windows only. Toggle any time with Ctrl+B.</p>
         </div>
         <Switch id="sidebar-open" v-model="appearance.sidebarOpen" />
       </CardContent>

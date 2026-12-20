@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { clearMocks, mockIPC } from '@tauri-apps/api/mocks'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { SETTINGS_STORAGE_KEY } from '@/config/settings'
@@ -144,10 +144,8 @@ describe('capabilities (least privilege, local-only)', () => {
   const read = (p: string) => readFileSync(`src-tauri/${p}`, 'utf8')
   const perms = (file: string) =>
     (JSON.parse(read(`capabilities/${file}`)).permissions as (string | { identifier: string })[]).map((p) => (typeof p === 'string' ? p : p.identifier))
-  const desktop = JSON.parse(read('capabilities/desktop.json'))
   const shared = perms('default.json')
-  const desktopOnly = perms('desktop.json')
-  const all = [...shared, ...desktopOnly]
+  const all = shared
   const commands = [...read('build.rs').matchAll(/^\s+"([a-z_]+)",$/gm)].map((m) => m[1]!)
 
   it('grants no plugin-wide wildcards beyond the core and log defaults', () => {
@@ -166,9 +164,11 @@ describe('capabilities (least privilege, local-only)', () => {
     expect(read('src/lib.rs')).not.toMatch(/sandbox/)
   })
 
-  it('keeps tray permissions out of the shared (Android) capability', () => {
-    expect(shared).not.toContain('allow-tray-menu-action')
-    expect(desktop.platforms).toEqual(['windows', 'macOS', 'linux'])
+  it('has no desktop capability, tray or tray-icon feature (Android only, D10)', () => {
+    expect(existsSync('src-tauri/capabilities/desktop.json')).toBe(false)
+    expect(existsSync('src-tauri/src/tray.rs')).toBe(false)
+    expect(shared.filter((p) => p.includes('tray'))).toEqual([])
+    expect(read('Cargo.toml')).not.toContain('tray-icon')
   })
 
   it('grants every registered app command exactly once and registers every granted one', () => {

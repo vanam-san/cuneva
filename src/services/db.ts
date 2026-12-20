@@ -15,11 +15,6 @@ export const db = {
   kvRemove: (ns: Namespace, key: string) => invoke<void>('kv_remove', { ns, key }),
 }
 
-export const system = {
-  trayAvailable: () => invoke<boolean>('tray_available'),
-  trayMenuAction: (id: 'show' | 'hide' | 'quit') => invoke<void>('tray_menu_action', { id }),
-}
-
 /** Normalise an IPC rejection (a string from `AppError`) into a message. */
 export function errorMessage(e: unknown): string {
   if (typeof e === 'string') return e

@@ -255,3 +255,105 @@ fn csv_fields_follow_rfc_4180() {
     assert_eq!(csv_field("+1 phone", false), "'+1 phone");
     assert_eq!(csv_field("-12.50", true), "-12.50");
 }
+
+/// Phase 8 gate: each Reports view saved as Excel reads back with calamine as typed cells
+/// (numbers and dates), and its amounts add up to the report's own totals.
+#[test]
+fn report_views_read_back_with_calamine() {
+    use crate::database::repo::reports::{self, ReportInput};
+    use crate::export::report::{ReportView, UNCATEGORISED, category_names, workbook};
+
+    let mut conn = test_conn();
+    ledger(&mut conn);
+    let input = ReportInput {
+        from: "2026-01-01".into(),
+        to: "2026-02-28".into(),
+    };
+    let report = reports::run(&conn, &input).unwrap();
+    assert!(
+        report.income.minor() != 0 || report.expense.minor() != 0,
+        "the ledger has INR flows"
+    );
+    let names = category_names(&conn).unwrap();
+    let scale = 10f64.powi(i32::from(report.decimals));
+    let number = |c: &Data| -> i64 {
+        let v = match c {
+            Data::Float(f) => *f,
+            Data::Int(i) => *i as f64,
+            other => panic!("amount is not a number: {other:?}"),
+        };
+        let scaled = v * scale;
+        assert!((scaled - scaled.round()).abs() < 1e-6, "{v} is exact");
+        scaled.round() as i64
+    };
+    let is_date = |c: &Data| matches!(c, Data::DateTime(_));
+    let sum = |rows: &[&[Data]], col: usize| rows.iter().map(|r| number(&r[col])).sum::<i64>();
+
+    for view in [
+        ReportView::Spending,
+        ReportView::Flow,
+        ReportView::Cash,
+        ReportView::Worth,
+        ReportView::Trends,
+    ] {
+        let (bytes, count) = workbook(&report, view, &names).unwrap();
+        let mut book = Xlsx::new(Cursor::new(bytes)).expect("a valid XLSX");
+        let range = book.worksheet_range(view.title()).unwrap();
+        let all: Vec<&[Data]> = range.rows().collect();
+        let rows = &all[1..];
+        assert_eq!(rows.len(), count, "{view:?}: one row per entry");
+        let header: Vec<String> = all[0].iter().map(|c| c.to_string()).collect();
+        assert!(
+            header
+                .iter()
+                .skip(1)
+                .any(|h| h.ends_with(&format!("({})", report.currency))),
+            "{view:?}: {header:?}"
+        );
+        match view {
+            ReportView::Spending => {
+                assert_eq!(count, report.spending.len());
+                let spent: i64 = report.spending.iter().map(|s| s.amount.minor()).sum();
+                assert_eq!(sum(rows, 1), spent);
+                for (row, s) in rows.iter().zip(&report.spending) {
+                    let want = s
+                        .category_id
+                        .as_ref()
+                        .map_or(UNCATEGORISED, |id| names[id].as_str());
+                    assert_eq!(row[0].to_string(), want);
+                }
+            }
+            ReportView::Flow | ReportView::Cash => {
+                assert_eq!(count, report.months.len());
+                assert!(rows.iter().all(|r| is_date(&r[0])), "months are dates");
+                assert_eq!(sum(rows, 1), report.income.minor(), "income");
+                assert_eq!(sum(rows, 2), report.expense.minor(), "expense");
+                assert_eq!(
+                    sum(rows, 3),
+                    report.income.minor() + report.expense.minor(),
+                    "net"
+                );
+            }
+            ReportView::Worth => {
+                assert_eq!(count, report.net_worth.len());
+                assert!(rows.iter().all(|r| is_date(&r[0])), "dates are dates");
+                let last = report.net_worth.last().unwrap();
+                let row = rows.last().unwrap();
+                assert_eq!(
+                    (number(&row[1]), number(&row[2]), number(&row[3])),
+                    (
+                        last.assets.minor(),
+                        last.liabilities.minor(),
+                        last.net.minor()
+                    )
+                );
+            }
+            ReportView::Trends => {
+                assert_eq!(count, report.trends.len());
+                assert!(rows.iter().all(|r| is_date(&r[0])), "months are dates");
+                let spent: i64 = report.trends.iter().map(|t| t.amount.minor()).sum();
+                assert_eq!(sum(rows, 2), spent);
+            }
+        }
+    }
+}

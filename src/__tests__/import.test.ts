@@ -192,7 +192,7 @@ describe('statement helpers', () => {
     const registered = new Set([...build.matchAll(/^\s+"([a-z_]+)",$/gm)].map((m) => m[1]!))
     const source = readFileSync('src/services/statements.ts', 'utf8')
     const invoked = [...source.matchAll(/invoke(?:<[^>]+>)?\('([a-z_]+)'/g)].map((m) => m[1]!)
-    expect(invoked.sort()).toEqual(['import_batch_list', 'import_commit', 'import_preview', 'import_undo', 'transaction_export'])
+    expect(invoked.sort()).toEqual(['import_batch_list', 'import_commit', 'import_preview', 'import_undo', 'report_export', 'transaction_export'])
     for (const command of invoked) expect(registered, command).toContain(command)
     const capabilities = readFileSync('src-tauri/capabilities/default.json', 'utf8')
     for (const command of invoked) expect(capabilities).toContain(`allow-${command.replace(/_/g, '-')}`)

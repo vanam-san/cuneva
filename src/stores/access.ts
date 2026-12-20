@@ -82,9 +82,20 @@ export const useAccessStore = defineStore('access', () => {
   const unlock = (password: string) => call(() => accessApi.unlock(password))
   const changePassword = (current: string, next: string) => call(() => accessApi.changePassword(current, next))
   const setAutoLock = (value: AutoLock) => call(() => accessApi.setAutoLock(value))
-  /** First run: restore a backup (a location from the file picker) and set a new admin password. */
-  const setupRestore = (source: string, password: string, backupPassword?: string | null) =>
-    call(() => backupApi.setupRestore(source, password, backupPassword))
+  /**
+   * First run: restore a backup (a location from the file picker) and set a new admin password.
+   * The page reloads right after, so the new "unlocked" state is not applied here: it would start
+   * the unlock work (redirect, schedule chores, ledger load), whose replies would then arrive in
+   * the reloading page as errors. The reloaded page reads the state from Rust.
+   */
+  async function setupRestore(source: string, password: string, backupPassword?: string | null): Promise<void> {
+    try {
+      await backupApi.setupRestore(source, password, backupPassword)
+    } catch (e) {
+      await refresh().catch(() => undefined)
+      throw e
+    }
+  }
 
   async function lock() {
     if (status.value !== 'unlocked') return

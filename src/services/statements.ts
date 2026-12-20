@@ -233,3 +233,16 @@ export const CLEARED_LABEL: Record<ClearedState, string> = {
   cleared: 'Cleared',
   reconciled: 'Reconciled',
 }
+
+/** Views of the Reports page that can be saved as Excel (`report_export`). */
+export type ReportExportView = 'spending' | 'flow' | 'cash' | 'worth' | 'trends'
+
+/**
+ * Ask where to save, then write the report's `view` for these dates as an Excel workbook
+ * (Phase 8). Returns the number of rows, or null when cancelled. Android app only.
+ */
+export async function exportReportXlsx(view: ReportExportView, input: { from: string; to: string }, fileStem: string): Promise<number | null> {
+  const target = await saveLocation(`${fileStem}.xlsx`, [EXPORT_MIME.xlsx])
+  if (!target) return null
+  return invoke<number>('report_export', { target, input, view })
+}

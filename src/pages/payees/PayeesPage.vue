@@ -4,6 +4,7 @@ import { computed, onMounted, ref } from 'vue'
 import { toast } from 'vue-sonner'
 import CategorySelect from '@/components/ledger/CategorySelect.vue'
 import SearchInput from '@/components/forms/SearchInput.vue'
+import LoadErrorState from '@/components/shared/LoadErrorState.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -153,7 +154,8 @@ async function merge() {
       </div>
     </div>
 
-    <div v-if="!ledger.loaded" class="text-muted-foreground flex items-center gap-2 text-sm" role="status">
+    <LoadErrorState v-if="ledger.error && !ledger.loaded" title="Payees could not be loaded" :message="ledger.error" @retry="ledger.load(true)" />
+    <div v-else-if="!ledger.loaded" class="text-muted-foreground flex items-center gap-2 text-sm" role="status">
       <Spinner class="size-4" /> Loading payees…
     </div>
     <div v-else-if="!ledger.payees.length" class="flex flex-col items-center gap-3 rounded-lg border border-dashed px-4 py-12 text-center">

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Release builds only: Cuneva is local-only and makes no network calls (PROJECT_SHEET §1).
+     Removes INTERNET (needed by debug builds for the dev server) and ACCESS_LOCAL_NETWORK,
+     which a library adds on Android 17 (Phase 0 spike (d)). The webview still loads the app,
+     which is served from inside the APK. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" tools:node="remove" />
+</manifest>

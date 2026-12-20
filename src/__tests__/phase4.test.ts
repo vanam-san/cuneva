@@ -5,7 +5,6 @@ import {
   androidAbiLabel,
   androidVariant,
   hasJarSignature,
-  parseDesktopBundle,
   releaseBaseName,
   releaseFileName,
 } from '../../scripts/lib/bundle-names'
@@ -19,24 +18,9 @@ describe('release bundle names', () => {
     expect(releaseBaseName('  My  App 2 ')).toBe('My_App_2')
   })
 
-  it.each([
-    ['Cuneva_1.0.0_amd64.deb', 'Cuneva_1.0.0_amd64.deb'],
-    ['Cuneva-1.0.0-1.x86_64.rpm', 'Cuneva_1.0.0_x86_64.rpm'],
-    ['Cuneva_1.0.0_amd64.AppImage', 'Cuneva_1.0.0_amd64.AppImage'],
-    ['Cuneva_1.0.0_x64_en-US.msi', 'Cuneva_1.0.0_x64_en-US.msi'],
-    ['Cuneva_1.0.0_x64-setup.exe', 'Cuneva_1.0.0_x64-setup.exe'],
-    ['Cuneva_1.0.0_aarch64.dmg', 'Cuneva_1.0.0_aarch64.dmg'],
-  ])('maps the Tauri output %s', (tauriName, release) => {
-    const parsed = parseDesktopBundle(tauriName, PRODUCT)
-    expect(parsed?.version).toBe('1.0.0')
-    expect(releaseFileName(BASE, parsed!)).toBe(release)
-    expect(release).not.toContain(' ')
-  })
-
-  it('ignores files that are not release bundles', () => {
-    expect(parseDesktopBundle('Cuneva_1.0.0_amd64.AppImage.sig', PRODUCT)).toBeUndefined()
-    expect(parseDesktopBundle('Other App_1.0.0_amd64.deb', PRODUCT)).toBeUndefined()
-    expect(parseDesktopBundle('bundle_dmg.sh', PRODUCT)).toBeUndefined()
+  it('names every Android package <Base>_<version>_<abi>[_<variant>].<apk|aab>', () => {
+    expect(releaseFileName(BASE, { kind: 'apk', version: '1.0.0', arch: 'arm64-v8a' })).toBe('Cuneva_1.0.0_arm64-v8a.apk')
+    expect(releaseFileName(BASE, { kind: 'apk', version: '1.0.0', arch: 'x86_64', variant: 'debug' })).toBe('Cuneva_1.0.0_x86_64_debug.apk')
   })
 
   it('labels Android archives by the ABIs they really contain', () => {
@@ -94,18 +78,18 @@ describe('Phase 4 packaging configuration', () => {
   const read = (p: string) => readFileSync(p, 'utf8')
   const conf = JSON.parse(read('src-tauri/tauri.conf.json'))
 
-  it('bundles every desktop format with versioned metadata', () => {
+  it('bundles for Android only, with versioned metadata (D10)', () => {
     expect(conf.bundle.active).toBe(true)
-    expect(conf.bundle.targets).toBe('all')
     expect(conf.version).toBe(read('VERSION').trim())
-    expect(conf.bundle.windows.nsis.installMode).toBe('currentUser')
-    expect(conf.bundle.windows.webviewInstallMode.type).toBe('downloadBootstrapper')
-    expect(conf.bundle.macOS.minimumSystemVersion).toBeTruthy()
-    expect(conf.bundle.linux.rpm.release).toBe('1')
+    for (const desktop of ['linux', 'windows', 'macOS', 'targets']) expect(conf.bundle).not.toHaveProperty(desktop)
+    expect(conf.bundle.longDescription).not.toMatch(/Windows|Linux/)
   })
 
-  it('lists icons that exist for every platform', () => {
-    for (const icon of conf.bundle.icon as string[]) expect(() => read(`src-tauri/${icon}`)).not.toThrow()
+  it('lists icons that exist, with no desktop formats', () => {
+    for (const icon of conf.bundle.icon as string[]) {
+      expect(() => read(`src-tauri/${icon}`)).not.toThrow()
+      expect(icon).not.toMatch(/\.(ico|icns)$/)
+    }
   })
 
   it('keeps the Android debug build installable next to release', () => {

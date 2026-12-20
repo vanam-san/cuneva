@@ -3,13 +3,12 @@ import { SettingsIcon } from '@lucide/vue'
 import { computed, type Component } from 'vue'
 import { RouterLink } from 'vue-router'
 import PageHeader from '@/components/shared/PageHeader.vue'
-import PhaseNotice from '@/components/shared/PhaseNotice.vue'
 import { findSection, childPath } from '@/config/navigation'
 import { useActiveSection } from '@/composables/useActiveSection'
-import type { DeliveryPhase } from '@/types/navigation'
 import AboutSettings from './AboutSettings.vue'
 import AppearanceSettings from './AppearanceSettings.vue'
 import CurrencySettings from './CurrencySettings.vue'
+import DataSettings from './DataSettings.vue'
 import GeneralSettings from './GeneralSettings.vue'
 import NotificationSettings from './NotificationSettings.vue'
 import SecuritySettings from './SecuritySettings.vue'
@@ -23,11 +22,10 @@ const implemented: Record<string, { component: Component; props?: Record<string,
   appearance: { component: AppearanceSettings },
   currency: { component: CurrencySettings },
   security: { component: SecuritySettings },
+  data: { component: DataSettings },
   notifications: { component: NotificationSettings },
   about: { component: AboutSettings },
 }
-/** Settings pages that arrive in a later phase. */
-const pendingPhase: Record<string, DeliveryPhase> = { data: 4 }
 </script>
 
 <template>
@@ -56,10 +54,6 @@ const pendingPhase: Record<string, DeliveryPhase> = { data: 4 }
           v-if="current && implemented[current.slug]"
           v-bind="implemented[current.slug]!.props"
         />
-        <div v-else-if="current" class="space-y-4">
-          <h2 class="text-lg font-semibold">{{ current.title }}</h2>
-          <PhaseNotice :phase="pendingPhase[current.slug] ?? 9" :feature="`${current.title} settings`" />
-        </div>
       </div>
     </div>
   </div>

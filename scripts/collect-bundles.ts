@@ -2,8 +2,6 @@
  * Collects real build outputs into `dist-artifacts/` under versioned, space-free names
  * (`bun run bundles:collect`), e.g.
  *
- *   src-tauri/target/release/bundle/deb/Cuneva_1.0.0_amd64.deb
- *     → dist-artifacts/Cuneva_1.0.0_amd64.deb
  *   src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk
  *     → dist-artifacts/Cuneva_1.0.0_arm64-v8a_unsigned.apk
  *
@@ -13,17 +11,16 @@
  * Every target name must also pass the release name gate (scripts/lib/release-manifest.ts).
  * Checksums and the JSON manifest come from `bun run release:manifest`.
  *
- * Options: --out <dir> (default dist-artifacts), --dry-run, --unsigned (mark desktop
- * bundles `_unsigned`: use when they were built without code-signing credentials).
+ * Android only (D10): the APK and AAB from Gradle. Options: --out <dir> (default
+ * dist-artifacts), --dry-run, --only release|debug.
  */
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { basename, join, relative, resolve, sep } from 'node:path'
+import { basename, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   androidAbiLabel,
   androidVariant,
   hasJarSignature,
-  parseDesktopBundle,
   releaseBaseName,
   releaseFileName,
   type BundleName,
@@ -34,7 +31,12 @@ const root = fileURLToPath(new URL('..', import.meta.url))
 const args = process.argv.slice(2)
 const outDir = resolve(root, args.includes('--out') ? args[args.indexOf('--out') + 1]! : 'dist-artifacts')
 const dryRun = args.includes('--dry-run')
-const unsignedDesktop = args.includes('--unsigned')
+/** `--only release` or `--only debug`: collect one build type (bun run build:android). */
+const only = args.includes('--only') ? args[args.indexOf('--only') + 1] : undefined
+if (only !== undefined && only !== 'release' && only !== 'debug') {
+  console.error(`--only must be release or debug, not ${only}`)
+  process.exit(2)
+}
 
 const version = readFileSync(join(root, 'VERSION'), 'utf8').trim()
 const productName: string = JSON.parse(readFileSync(join(root, 'src-tauri/tauri.conf.json'), 'utf8')).productName
@@ -44,8 +46,7 @@ function walk(dir: string, out: string[] = []): string[] {
   if (!existsSync(dir)) return out
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = join(dir, entry.name)
-    // `.app` bundles are folders; they ship inside the DMG.
-    if (entry.isDirectory() && !entry.name.endsWith('.app')) walk(full, out)
+    if (entry.isDirectory()) walk(full, out)
     else if (entry.isFile()) out.push(full)
   }
   return out
@@ -66,18 +67,6 @@ type Found = { source: string; bundle: BundleName }
 const found: Found[] = []
 const problems: string[] = []
 
-// Desktop bundles: src-tauri/target/[<triple>/]{debug,release}/bundle/<kind>/<file>
-for (const file of walk(join(root, 'src-tauri/target'))) {
-  const parts = relative(root, file).split(sep)
-  const b = parts.indexOf('bundle')
-  if (b < 1) continue
-  const bundle = parseDesktopBundle(basename(file), productName)
-  if (!bundle) continue
-  const qualifiers = [bundle.variant, unsignedDesktop && 'unsigned', parts[b - 1] === 'debug' && 'debug'].filter(Boolean)
-  bundle.variant = qualifiers.length ? qualifiers.join('_') : undefined
-  found.push({ source: file, bundle })
-}
-
 // Android: Gradle outputs under src-tauri/gen/android/app/build/outputs/{apk,bundle}.
 for (const file of walk(join(root, 'src-tauri/gen/android/app/build/outputs'))) {
   const kind = file.endsWith('.apk') ? 'apk' : file.endsWith('.aab') ? 'aab' : undefined
@@ -91,6 +80,7 @@ for (const file of walk(join(root, 'src-tauri/gen/android/app/build/outputs'))) 
   let variant = androidVariant(basename(file)) ?? (/[\\/]debug[\\/]/.test(file) ? 'debug' : undefined)
   // Gradle names an unsigned AAB like a signed one; check the archive instead.
   if (kind === 'aab' && !variant && !hasJarSignature(entries)) variant = 'unsigned'
+  if (only && (only === 'debug') !== (variant === 'debug')) continue
   found.push({ source: file, bundle: { kind, version, arch, variant } })
 }
 
@@ -115,7 +105,7 @@ if (problems.length) {
   process.exit(1)
 }
 if (targets.size === 0) {
-  console.error('No build outputs found. Run a Tauri build first.')
+  console.error('No build outputs found. Run `bun run build:android` first.')
   process.exit(1)
 }
 

@@ -112,7 +112,7 @@ async function save() {
               <NativeSelectOption v-for="c in ledger.enabledCurrencies" :key="c.code" :value="c.code">{{ c.code }} · {{ c.name }}</NativeSelectOption>
             </NativeSelect>
             <p id="acc-currency-hint" class="text-muted-foreground text-xs">
-              {{ hasTransactions ? 'Fixed once the account has transactions.' : 'More currencies come with Settings → Currency (Phase 7).' }}
+              {{ hasTransactions ? 'Fixed once the account has transactions.' : 'Switch on more currencies in Settings › Currency.' }}
             </p>
           </div>
           <div class="space-y-2">

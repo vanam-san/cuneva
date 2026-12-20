@@ -51,7 +51,7 @@ When documents conflict, the mandatory Bun rules below win; report any unresolve
 - **Cuneva targets Android only** (phones and tablets; PROJECT_SHEET D10). One Vue 3 +
   TypeScript (strict) frontend; `MobileLayout` for phones and the wider layout for tablets. Do not
   create separate frontend projects. The desktop parts inherited from the starter (tray, desktop
-  capability, Windows and Linux build setup) are removed in Phase 8; do not build on them.
+  capability, Windows and Linux build setup) were removed in Phase 8; do not add them back.
 - Reusable UI lives in `src/components` (shadcn-vue primitives in `src/components/ui`, added with
   the shadcn-vue CLI). Pages in `src/pages`, state in Pinia stores, routes in `src/router`.
 - Native work belongs in Rust (`src-tauri/src/commands`, `database`, `services`, `models`).
@@ -59,7 +59,7 @@ When documents conflict, the mandatory Bun rules below win; report any unresolve
 - Tauri capabilities follow least privilege. Native features must still degrade gracefully in a
   plain browser preview.
 - SQLite access uses migrations and parameterized queries only. Core features work offline.
-- Demo-only features (authentication, chat, simulated integrations) must be clearly labelled.
+- Cuneva has no demo-only features; anything demo-only added later must be clearly labelled.
 
 ## Quality bar
 

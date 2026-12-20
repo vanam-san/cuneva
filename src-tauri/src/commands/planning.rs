@@ -4,10 +4,12 @@
 //! "Today" is always the phone's local date, sent by the frontend and checked against the
 //! clock ([`dates::check_today`]).
 
+use std::io::Write;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use tauri::State;
 
+use super::backup::open_location;
 use crate::access::Vault;
 use crate::backup::store::{BackupStore, Kind};
 use crate::database::repo::budget::BudgetView;
@@ -16,6 +18,7 @@ use crate::database::repo::rules::{RuleApplyResult, RulePreview};
 use crate::database::repo::schedules::{AutoPostResult, Occurrence, PostEdit};
 use crate::database::repo::{budget, rules, schedules};
 use crate::error::{AppError, AppResult};
+use crate::export::report::{self as export_report, ReportView};
 use crate::models::{BudgetEntry, Rule, RuleInput, Schedule, ScheduleInput, Transaction};
 use crate::services::dates;
 use crate::services::rules::Mode;
@@ -55,6 +58,46 @@ pub fn budget_copy_last_month(db: Db<'_>, month: String) -> AppResult<u32> {
 #[tauri::command(async)]
 pub fn report_run(db: Db<'_>, input: ReportInput) -> AppResult<Report> {
     reports::run(&*db.conn()?, &input)
+}
+
+/// Write one view of a report as an Excel workbook to the place the user picked (Phase 8).
+/// Returns how many data rows it has.
+#[tauri::command(async)]
+pub fn report_export(
+    app: tauri::AppHandle,
+    db: Db<'_>,
+    target: String,
+    input: ReportInput,
+    view: ReportView,
+) -> AppResult<usize> {
+    let (bytes, rows) = {
+        let conn = db.conn()?;
+        let report = reports::run(&conn, &input)?;
+        let names = export_report::category_names(&conn)?;
+        export_report::workbook(&report, view, &names)?
+    };
+    let mut out = open_location(&app, &target, true)?;
+    out.write_all(&bytes)?;
+    out.flush()?;
+    // Some document providers hand out descriptors that cannot be synced; the data is written.
+    if let Err(e) = out.sync_all() {
+        log::debug!("sync after report export: {e}");
+    }
+    if let Err(e) = db.conn().and_then(|c| {
+        crate::database::repo::meta::audit(
+            &c,
+            "export",
+            &format!(
+                "report {} {} to {} as xlsx ({rows} row(s))",
+                view.title(),
+                input.from,
+                input.to
+            ),
+        )
+    }) {
+        log::warn!("audit log: {e}");
+    }
+    Ok(rows)
 }
 
 #[tauri::command(async)]

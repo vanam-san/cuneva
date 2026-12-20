@@ -1,7 +1,7 @@
 # Development phases — Cuneva
 
 Status: **approved 2026-12-15; Phases 0–1 accepted, Phase 2 complete (2026-12-16); Phase 3 accepted
-(2026-12-16); Phase 4 accepted (2026-12-17); Phase 5 complete (2026-12-17), awaiting acceptance; Phase 6 complete (2026-12-19), awaiting acceptance; Phase 7 complete (2026-12-20), awaiting acceptance.** Use with
+(2026-12-16); Phase 4 accepted (2026-12-17); Phase 5 complete (2026-12-17), awaiting acceptance; Phase 6 complete (2026-12-19), awaiting acceptance; Phase 7 complete (2026-12-20); Phase 8 complete (2026-12-20); Phase 9 complete (2026-12-20), awaiting acceptance.** Use with
 [PROJECT_SHEET.md](PROJECT_SHEET.md) and `AGENTS.md`. Each phase ends at a gate with a completion
 report: what changed, the commands run and their real results, what is untested, and the risks.
 Work stops at every gate for the owner's go-ahead. Every phase refreshes `doc/` when it changes
@@ -10,7 +10,7 @@ architecture, dependencies or history.
 > **Scope change (2026-12-16): Cuneva is Android only** (PROJECT_SHEET D10). Phases 3–9 below are
 > written for Android. The Phase 0–2 records are kept as history; their Windows and Linux items
 > (spike (f), the `windows-cross` service, desktop smoke tests) no longer count toward any gate.
-> The desktop code and build setup inherited from the starter are removed in Phase 8.
+> The desktop code and build setup inherited from the starter were removed in Phase 8.
 
 **Toolchain rule: Docker only. Nothing is installed on the host.** Checks run at every gate,
 through `scripts/docker.ps1`:
@@ -404,13 +404,63 @@ mobile. Currency tests cover the cases below.
   report.
 - Anything not verified is listed.
 
-## Phase 9 — Quality, docs and release 1.0.0
+### Phase 8 result (2026-12-20)
+
+| Item | Result | Evidence |
+|---|---|---|
+| Desktop parts removed | Done | Tray, `system.rs`, `desktop.json`, the `tray-icon` feature, desktop bundle settings and icons, the `windows-cross` image and Compose service, the `-Windows` switch, desktop release names and the WebDriver smoke and a11y harness are gone; the two stale tray permission files were removed. On the emulator `tray_available` and `tray_menu_action` are refused. |
+| CI and pipelines | Android only | `ci.yml`: Bun checks, one Linux Rust job (fmt, clippy, test) and the Android debug APK; the desktop `appindicator` package is gone. Release workflows build Android only (since Phase 7). Not run on GitHub. |
+| `bun run build:android` | Done | Release: `tauri android build --apk --aab --target aarch64` (Rust 3 m 02 s at 4 jobs) → `Cuneva_0.1.0_arm64-v8a_unsigned.apk` (21.53 MiB) and `…_unsigned.aab` (8.54 MiB), `SHA256SUMS.txt` (`sha256sum -c` OK) and `release-manifest.json`. Debug: `Cuneva_0.1.0_x86_64_debug.apk`. |
+| Release manifest | Pass | `aapt2` on the release APK: permissions only `RECEIVE_BOOT_COMPLETED`, `WAKE_LOCK`, `POST_NOTIFICATIONS` and the AndroidX dynamic-receiver permission; **no `INTERNET`, no `ACCESS_LOCAL_NETWORK`**; `allowBackup=false`, `fullBackupContent=false`, `dataExtractionRules`, `usesCleartextTraffic=false`; Cuneva's two receivers not exported; no Android TV entries; only `lib/arm64-v8a`. |
+| Signing | Pass (throwaway key) | Release built with a 2-day throwaway PKCS12 key through the `ANDROID_KEYSTORE_*` variables (key in git-ignored `test-results/`, never committed): `apksigner verify` passes (v2 scheme, DN `CN=Cuneva throwaway test key`), `jarsigner -verify` on the AAB "jar verified", names lose `_unsigned`, manifest says signed. |
+| Alerts after a restart | **Pass** (emulator) | Before: plan generation 2 with 3 alerts, 3 plugin alarms. After `adb reboot`, app not opened: 3 alarms to `AlertReceiver`; with the clock moved to the alert window, "A bill is due in 3 days" arrived (private, no name or amount). Opening the app saved generation 3; the overdue alert then arrived **once** (the boot alarm stayed silent). No receiver crash in logcat. |
+| Excel report export | Pass | Rust: `report_views_read_back_with_calamine` reads all five views back (typed numbers and dates, totals equal the report). Emulator: Reports → Excel → system dialog → `cuneva-spending-2026-07-01-to-2026-12-19.xlsx` (2,243 bytes, a workbook with `sheet1.xml`), "Excel file saved" shown. |
+| Restore matrix, golden → Android | **Pass** (emulator) | Through the system picker on a debug install: `golden-v1` (3 accounts, 6 transactions), `golden-v1-encrypted` (backup password, 6), `golden-v2` (12), `golden-v3` (14); each confirmation, restore, reload and count matched. |
+| `bun run emulator:check` | **Pass** | 49/49 checks: setup through the real screens, IPC smoke, the setup and unlock screens and 20 routes at phone (411 dp) and tablet (800 dp) size, no overflow, no errors; axe-core WCAG 2.1 A/AA in light and dark: 0 findings. It first found a contrast problem on the setup screen's hint text (4.45:1), fixed. |
+| Checks in Docker | **All pass** | lint, typecheck, Vitest 15 files / 393 tests, build, `cargo fmt --check`, clippy `-D warnings`, `cargo test` 220 tests (3 ignored, as before) |
+
+**Not run in Phase 8:**
+- **No real ARM64 phone:** the restore matrix between emulator and phone, the speed targets (D16)
+  on a release build, battery saver and alerts after a phone restart on a real device are not
+  verified. The release APK was not installed anywhere (the emulator is x86_64).
+- The XLSX file was checked by its structure on the emulator and by calamine in Rust, not opened
+  in Excel or another spreadsheet app.
+- The workflows were not run on GitHub.
+- The old `cuneva-windows-cross` images and the `cargo-target-windows` and `xwin-cache` volumes are
+  still on this PC; deleting them needs the owner's OK.
+
+## Phase 9 — Quality, docs and the first release (1.2.0)
+
 **Work:** Accessibility pass, error and empty states, a performance check, a no-network check,
 README and user guide (backup, restore, password reset), CHANGELOG, `doc/` refresh, and the
-release PR `chore(release): v1.0.0`. **Name clearance (D1):** search the IP India and USPTO registers, Google Play and the domain for "Cuneva"
+release PR `chore(release): v1.0.0` (released as v1.2.0, see the result). **Name clearance (D1):** search the IP India and USPTO registers, Google Play and the domain for "Cuneva"
 before tagging the release (see PROJECT_SHEET §10).
 **Gate:** The definition of done in PROJECT_SHEET §8 is met with evidence. The release PR is ready
 for `APPROVE PR`.
+
+### Phase 9 result (2026-12-20)
+
+| Item | Result | Evidence |
+|---|---|---|
+| Placeholder pages | Fixed | Settings › Data was still "Coming in Phase 4"; it now says where the data is, links to Backup and Import, and explains erasing with Android's Clear storage. A "(Phase 7)" hint in the account dialog is gone. `phase9.test.ts` keeps placeholders out of pages. |
+| Error, loading and empty states | Fixed | Every page reviewed. Categories, Payees and the account page spun forever when the ledger failed to load; they now show the error with Try again (tests mount each page with a failing ledger). |
+| Accessibility | Pass | `emulator:check` 49/49: 20 routes × phone and tablet × light and dark, **0 axe findings**. Keyboard on the tablet layout (1600×2560, 320 dpi) over 8 pages: Tab starts at "Skip to content", 8–45 stops per page, every stop visible, named and with a focus ring, in page order; no positive `tabindex`; the skip link moves focus to the content; a dialog keeps focus inside and Escape returns it to its button. |
+| Lock after a display change | **Fixed** | Changing the display density (Android's display size or font size) recreated the activity; the old, hidden page kept running and its background-lock timer locked the app 30 s later while it was in use. The activity now handles `density` and `fontScale` itself; on the emulator a density change no longer replaces the page and the app stays unlocked (rotation was already fine). |
+| Errors after a setup restore | **Fixed** | The wizard switched the store to "unlocked" before reloading, which started the unlock work; its replies landed in the reloading page as `runCallback` errors. The store now leaves the state to the reloaded page; 0 WebView errors in the restore run. |
+| Speed (D16) | Pass (emulator) | Debug APK (1.0.0 build, same code), 10,001 transactions, same method as Phase 5: **first rows median 383 ms** (230–610, target 500); **search 230–298 ms** including the 150 ms pause (target 300). Release build on a real phone not measured. |
+| No network (definition of done) | Pass | CSP: `fetch`, an image and a WebSocket to another host are refused in the page. Capabilities unchanged since Phase 8 (least privilege). Release APK (1.0.0 and 1.2.0): no `INTERNET` permission (`aapt2` and `dumpsys package`), the process is not in the `inet` group, and the kernel's per-uid counters show **0 bytes** for its uid over the whole release run. On the first install of a new APK, Google Play Protect (a system service) downloads about 2.9 MB tagged to the new uid; that happens once per APK, not while the app runs, and a repeat run of the same APK shows 0. The debug build keeps `INTERNET` for the dev server; there, WebView itself opened one TLS connection to a Google address, not Cuneva's code. |
+| Fresh-install restore, new password | Pass | Debug build: 10,001 transactions exported unencrypted through the system dialog → `pm clear` → wizard restore → new password → balances, count, budget and Unicode identical; old password refused, new one unlocks. Release 1.2.0: golden v3 backup restored on a cleared install with a new password; old password refused. |
+| Local release test (1.2.0) | Pass (emulator), 20/20 | Signed with a throwaway key (never committed). `Cuneva_1.2.0_arm64-v8a.apk` 21.54 MiB, `.aab` 8.58 MiB, `sha256sum -c` OK, `apksigner` v2 and `jarsigner` verified, manifest marks both signed. On the emulator (arm64 through ARM translation): 0.1.0 release installed and set up → 1.2.0 installed over it (versionCode 1000 → 1002000) → unlock screen with data kept, wrong password refused, the 0.1.0 password unlocks; the menu shows "Version 1.2.0"; not debuggable; no crashes. |
+| Name check (D1) | Partly done | PROJECT_SHEET §10: USPTO no CUNEVA marks (CUNOVA, classes include 9 and 42); Google Play no Cuneva app; cuneva.com taken (marketplace), cuneva.app taken, cuneva.in free. **IP India not checked**: the old register returned 503 and the new portal needs a signed-in account. |
+| Docs | Done | `docs/user-guide.md` (first start, backups, restore, forgotten passwords), README status and features, CHANGELOG (`[1.2.0] - 2026-12-20`), `doc/` refreshed. Starter leftovers removed: the eight demo screenshots in `docs/screenshots/`, four unused form widgets (date picker, date range picker, file drop zone, multi-select), `useNativeAction`, `utils/time` and the unused packages `/vue-table`, `vee-validate`, `-validate/zod` and `zod`. README and docs describe only what the app has. |
+| Version | 1.2.0 | All version files 1.2.0, Android versionCode 1002000. The GitHub repository keeps the starter's tag `v1.1.0` (on `59281df`), which `release:check` counts as a release, so the owner chose 1.2.0 over deleting the tag. `release:check --release --tag v1.2.0` passes in a clone with that tag; `release:notes` passes. |
+| Seven checks | Pass | lint, typecheck, Vitest 15 files / 398 tests, build, `cargo fmt --check`, `clippy -D warnings`, `cargo test` 220 passed, 3 ignored. |
+
+**Not run in Phase 9:**
+- Anything on a real ARM64 phone: speed on a release build, scrolling at 50 fps, battery saver,
+  alerts after a restart, and restoring between a phone and the emulator.
+- IP India trademark search (needs the owner's account).
+- The GitHub workflows (nothing pushed yet).
 
 ## Milestones
 
