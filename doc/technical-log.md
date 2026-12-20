@@ -486,11 +486,10 @@ own history is in its repository.
     the earlier local commits), and the Phase 8 and 9 snapshots are reconciled with `8a9da87` and
     `a396661`.
 
-## aedd44e — fix(build): skip the release lint check that downloads at build time
+## 586b1ccae8d455b34312ca9409955814cebbbee4 — fix(build): skip the release lint check that downloads at build time
 
-Local commit on the release branch; its ID may change if the PR is rebased when it merges.
-Reconcile this entry from Git on the next refresh.
-
+- **Date:** 2026-12-20 11:46:09 +0530
+- **Scope:** 3 files, +17 / −1.
 - **Changed paths:** `M src-tauri/gen/android/app/build.gradle.kts` (`lint { checkReleaseBuilds
   = false }`), `M src/__tests__/phase5.test.ts`, `M doc/development.md`.
 - **Description:** Android's release-only lint check (lintVital) downloaded its lint tool and
@@ -498,21 +497,17 @@ Reconcile this entry from Git on the next refresh.
   cache never need them. A 429 there failed the 1.2.1 release build. Release builds now skip it;
   debug builds never ran it.
 
-## Uncommitted — chore(release): v1.2.2
+## d304c5de1b6f39c2259e4e72ef9f10e7f1bc9dc8 — chore(release): v1.2.2
 
-Working-tree snapshot; its commit ID is assigned when it is committed. Reconcile this entry from
-Git on the next refresh.
-
+- **Date:** 2026-12-20 11:46:09 +0530
+- **Scope:** 9 files, +60 / −27. Tagged `v1.2.2`.
 - **Changed paths:** `M` version 1.2.2: `VERSION`, `package.json`,
   `src-tauri/{tauri.conf.json,Cargo.toml,Cargo.lock}`, `CHANGELOG.md` (`[1.2.2] - 2026-12-20`);
   `M README.md` (status line); `M doc/{releases,technical-log}.md`.
 - **Description:** Version 1.2.2 (Android versionCode 1002001 → 1002002), from `bun run
   version:auto` (the `fix` commit above). The first release with the 1.2.1 signing check.
 
-## Uncommitted — fix(ui): show the delete confirmation above the transaction editor
-
-Working-tree snapshot; its commit ID is assigned when it is committed. Reconcile this entry from
-Git on the next refresh.
+## 262414a5573397de442ada783645bb3762aec3c2 — fix(ui): show the delete confirmation above the transaction editor
 
 - **Changed paths:** `M src/components/ui/alert-dialog/AlertDialogContent.vue`,
   `A src/__tests__/confirm.test.ts`; `M CHANGELOG.md`, `M doc/technical-log.md`.
@@ -523,10 +518,7 @@ Git on the next refresh.
   alert-dialog overlay and content now use `z-[60]`. A Vitest case mounts the confirmation and an
   open dialog in that order and checks the confirmation's layer is above the dialog's.
 
-## Uncommitted — fix(transactions): open the register on the newest rows
-
-Working-tree snapshot; its commit ID is assigned when it is committed. Reconcile this entry from
-Git on the next refresh.
+## d4e94d18c66d6fc228e62a108dbb9087e5d9f1fd — fix(transactions): open the register on the newest rows
 
 - **Changed paths:** `M src/components/ledger/TransactionRegister.vue`,
   `M src/__tests__/register.test.ts`; `M CHANGELOG.md`, `M doc/technical-log.md`.
