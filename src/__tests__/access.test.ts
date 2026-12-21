@@ -20,6 +20,7 @@ import {
 import { reportError, setLockedErrorHandler } from '@/services/errors'
 import { pageReload, takeRestoredMessage } from '@/services/backup'
 import { isSystemDialogOpen, withSystemDialog } from '@/services/native'
+import { chooseOption, selectField } from './selectHelpers'
 import { useAccessStore } from '@/stores/access'
 import SetupPage from '@/pages/access/SetupPage.vue'
 import UnlockPage from '@/pages/access/UnlockPage.vue'
@@ -381,8 +382,8 @@ describe('lock screens', () => {
     await flushPromises()
 
     await page.findAll('button').find((b) => b.text().includes('Start fresh'))!.trigger('click')
-    expect(page.find('select#base-currency').exists()).toBe(true)
-    await page.find('select#base-currency').setValue('USD')
+    expect(selectField('base-currency')).not.toBeNull()
+    await chooseOption('base-currency', 'USD — US Dollar')
     await page.findAll('button').find((b) => b.text().includes('Next'))!.trigger('click')
 
     await page.find('input#new-password').setValue('short')
@@ -511,7 +512,7 @@ describe('lock screens', () => {
     await flushPromises()
     expect(backend.password()).toBe('brand new password')
 
-    await page.find('select#idle-lock').setValue('15')
+    await chooseOption('idle-lock', 'After 15 minutes')
     await flushPromises()
     expect(access.autoLock.idleMinutes).toBe(15)
     page.unmount()
@@ -575,7 +576,7 @@ describe('lock screens', () => {
     const page = await mountPage(SecuritySettings, '/settings/security')
     expect(page.text()).toContain('No admin password')
     expect(page.text()).toContain('Set an admin password')
-    expect(page.find('select#idle-lock').exists()).toBe(false)
+    expect(page.find('#idle-lock').exists()).toBe(false)
     expect(page.find('input#current-password').exists()).toBe(false)
     expect(page.text()).not.toContain('Remove the admin password')
 
@@ -586,7 +587,7 @@ describe('lock screens', () => {
     expect(backend.calls.find((c) => c.cmd === 'access_change_password')!.args).toEqual({ current: '', newPassword: 'my first password' })
     expect(backend.password()).toBe('my first password')
     expect(access.hasPassword).toBe(true)
-    expect(page.find('select#idle-lock').exists()).toBe(true)
+    expect(page.find('#idle-lock').exists()).toBe(true)
     expect(page.text()).toContain('Remove the admin password')
     page.unmount()
   })
@@ -625,7 +626,7 @@ describe('lock screens', () => {
     expect(backend.password()).toBeNull()
     expect(access.hasPassword).toBe(false)
     expect(page.text()).toContain('No admin password')
-    expect(page.find('select#idle-lock').exists()).toBe(false)
+    expect(page.find('#idle-lock').exists()).toBe(false)
     page.unmount()
   })
 

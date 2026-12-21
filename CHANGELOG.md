@@ -9,6 +9,11 @@ that project's history is in its own changelog.
 
 ## [Unreleased]
 
+### Changed
+
+- Payee suggestions and every drop-down open as a short, scrollable list next to the field
+  instead of Android's system popup, so the field and keyboard stay in view while you type.
+
 ## [1.4.0] - 2026-12-20
 
 ### Added

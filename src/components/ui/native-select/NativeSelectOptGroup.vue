@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import type { HTMLAttributes } from "vue"
-import { cn } from "cn"
+import { SelectGroup, SelectLabel } from "@/components/ui/select"
 
-const props = defineProps<{ class?: HTMLAttributes["class"] }>()
+const props = defineProps<{ label?: string, class?: HTMLAttributes["class"] }>()
 </script>
 
 <template>
-  <optgroup data-slot="native-select-optgroup" :class="cn('bg-popover text-popover-foreground', props.class)">
+  <SelectGroup data-slot="native-select-optgroup" :class="props.class">
+    <SelectLabel v-if="label">{{ label }}</SelectLabel>
     <slot />
-  </optgroup>
+  </SelectGroup>
 </template>

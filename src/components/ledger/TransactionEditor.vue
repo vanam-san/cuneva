@@ -3,6 +3,7 @@ import { GlobeIcon, PlusIcon, SplitIcon, Trash2Icon, XIcon } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 import AmountPad from '@/components/ledger/AmountPad.vue'
 import CategorySelect from '@/components/ledger/CategorySelect.vue'
+import PayeeInput from '@/components/ledger/PayeeInput.vue'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -77,6 +78,7 @@ const fromAccount = computed(() => ledger.accountById.get(accountId.value))
 const toAccount = computed(() => ledger.accountById.get(toAccountId.value))
 const currency = computed(() => fromAccount.value?.currency ?? ledger.baseCurrency)
 const decimals = computed(() => ledger.decimals(currency.value))
+const payeeNames = computed(() => ledger.payees.map((p) => p.name))
 const crossCurrency = computed(() => kind.value === 'transfer' && !!toAccount.value && toAccount.value.currency !== currency.value)
 const foreignChoices = computed(() => ledger.enabledCurrencies.filter((c) => c.code !== currency.value))
 const useForeign = computed(() => foreignOn.value && kind.value !== 'transfer' && !!foreignCurrency.value)
@@ -563,10 +565,7 @@ const KINDS: { value: Kind; label: string }[] = [
           </div>
           <div class="space-y-2">
             <Label for="tx-payee">Payee</Label>
-            <Input id="tx-payee" v-model="payeeName" list="tx-payees" autocomplete="off" placeholder="Shop, person or company" />
-            <datalist id="tx-payees">
-              <option v-for="p in ledger.payees" :key="p.id" :value="p.name" />
-            </datalist>
+            <PayeeInput id="tx-payee" v-model="payeeName" :suggestions="payeeNames" placeholder="Shop, person or company" />
           </div>
           <div v-if="(kind !== 'transfer' && !splitOn) || transferCategory" class="space-y-2">
             <Label for="tx-category">Category</Label>

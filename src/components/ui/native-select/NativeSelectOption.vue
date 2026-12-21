@@ -1,12 +1,17 @@
 <script setup lang="ts">
+import type { AcceptableValue } from "reka-ui"
 import type { HTMLAttributes } from "vue"
-import { cn } from "cn"
+import { computed } from "vue"
+import { SelectItem } from "@/components/ui/select"
+import { toItemValue } from "./context"
 
-const props = defineProps<{ class?: HTMLAttributes["class"] }>()
+const props = defineProps<{ value: AcceptableValue, disabled?: boolean, class?: HTMLAttributes["class"] }>()
+
+const itemValue = computed(() => toItemValue(props.value) as Exclude<AcceptableValue, null>)
 </script>
 
 <template>
-  <option data-slot="native-select-option" :class="cn('bg-popover text-popover-foreground', props.class)">
+  <SelectItem data-slot="native-select-option" :value="itemValue" :disabled="disabled" :class="props.class">
     <slot />
-  </option>
+  </SelectItem>
 </template>
