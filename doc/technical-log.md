@@ -727,13 +727,12 @@ own history is in its repository.
 - **Description:** `bun run version:auto` bumps 1.3.0 → 1.4.0 (two `feat` commits: the optional
   admin password and the monthly budget) and Android versionCode 1003000 → 1004000, and rolls the
   changelog; `bun run release:check` passes. The tag `v1.4.0` is created when the release PR
-  merges.
+  merges. Merged as pull request #10, which tagged `v1.4.0` (published 2026-12-20).
 
-## Uncommitted — feat(ui): in-app scrollable lists for payee suggestions and drop-downs
+## 7fe44d56157abcf098d895fd93723ac4b0652f13 — feat(ui): open payee suggestions and drop-downs as in-app scrollable lists
 
-Working-tree snapshot; its commit ID is assigned when it is committed. Reconcile this entry from
-Git on the next refresh.
-
+- **Date:** 2026-12-21 19:13:13 +0530 (merged as pull request #11)
+- **Scope:** 14 files, +589 / −55.
 - **Changed paths:** `A src/components/ledger/PayeeInput.vue`,
   `M src/components/ledger/TransactionEditor.vue`,
   `M src/components/ui/native-select/{NativeSelect,NativeSelectOption,NativeSelectOptGroup}.vue`,
@@ -769,3 +768,15 @@ Git on the next refresh.
     19/19 checks for the payee list with the keyboard open, the category list (fits clear of
     the gesture bar, scrolls, picks), Back closing a list before the dialog, saving, and the
     rule and schedule editors.
+
+## Uncommitted — chore(release): v1.5.0
+
+Working-tree snapshot on branch `release/v1.5.0`; its commit ID is assigned when it is committed.
+Reconcile this entry from Git on the next refresh.
+
+- **Changed paths:** `M` version 1.5.0: `VERSION`, `package.json`,
+  `src-tauri/{tauri.conf.json,Cargo.toml,Cargo.lock}`, `CHANGELOG.md` (`[1.5.0] - 2026-12-21`);
+  `M README.md` (status line); `M doc/{releases,technical-log}.md`.
+- **Description:** `bun run version:auto` bumps 1.4.0 → 1.5.0 (one `feat` commit: the in-app
+  lists) and Android versionCode 1004000 → 1005000, and rolls the changelog. The tag `v1.5.0` is
+  created when the release PR merges.

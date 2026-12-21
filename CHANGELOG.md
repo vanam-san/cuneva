@@ -9,6 +9,8 @@ that project's history is in its own changelog.
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-21
+
 ### Changed
 
 - Payee suggestions and every drop-down open as a short, scrollable list next to the field

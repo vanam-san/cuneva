@@ -1,6 +1,6 @@
 [package]
 name = "cuneva"
-version = "1.4.0"
+version = "1.5.0"
 description = "Cuneva - private, local-only expense tracker and budget"
 authors = ["Cuneva contributors"]
 license = "MIT"
