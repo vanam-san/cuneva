@@ -11,6 +11,7 @@ import TransactionsPage from '@/pages/transactions/TransactionsPage.vue'
 import { buildRoutes } from '@/router/routes'
 import { __resetPreviewLedger, previewLedger } from '@/services/ledger/preview'
 import { exportFileName, locationName, TEMPLATE_COLUMNS, type ImportBatch, type ImportPreview } from '@/services/statements'
+import { chooseOption } from './selectHelpers'
 
 type Call = { cmd: string; args: Record<string, unknown> }
 
@@ -174,9 +175,7 @@ describe('statement import page', () => {
     await flushPromises()
     buttonWith('Choose a statement file')!.click()
     await flushPromises()
-    const payee = document.getElementById('col-payee') as HTMLSelectElement
-    payee.value = '1'
-    payee.dispatchEvent(new Event('change'))
+    await chooseOption('col-payee', 'Narration')
     await flushPromises()
     const last = calls.filter((c) => c.cmd === 'import_preview').pop()!
     expect((last.args.options as { csv: Record<string, unknown> }).csv).toMatchObject({ date: 0, amount: 2, payee: 1 })
@@ -209,16 +208,14 @@ describe('statement import page', () => {
     buttonWith('Choose a statement file')!.click()
     await flushPromises()
     for (const field of ['category', 'tags', 'cleared']) {
-      const select = document.getElementById(`col-${field}`) as HTMLSelectElement
+      const select = document.getElementById(`col-${field}`)
       expect(select, field).toBeTruthy()
       expect(document.querySelector(`label[for="col-${field}"]`), field).toBeTruthy()
     }
     expect(document.body.textContent).toContain('Some names are not in Cuneva')
     expect(document.body.textContent).toContain('Categories: Pets.')
     expect(document.body.textContent).toContain('Tags: trip, work.')
-    const tags = document.getElementById('col-tags') as HTMLSelectElement
-    tags.value = '1'
-    tags.dispatchEvent(new Event('change'))
+    await chooseOption('col-tags', 'Narration')
     await flushPromises()
     const last = calls.filter((c) => c.cmd === 'import_preview').pop()!
     expect((last.args.options as { csv: Record<string, unknown> }).csv).toMatchObject({ tags: 1 })

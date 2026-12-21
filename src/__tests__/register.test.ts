@@ -219,7 +219,7 @@ describe('ledger components', () => {
     payee.value = 'corner shop'
     payee.dispatchEvent(new Event('input'))
     await flushPromises()
-    expect((document.getElementById('tx-category') as HTMLSelectElement).value).toBe(groceries.id)
+    expect(document.getElementById('tx-category')!.textContent).toContain(groceries.name)
     document.getElementById('transaction-form')!.dispatchEvent(new Event('submit'))
     await flushPromises()
 

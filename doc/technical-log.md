@@ -680,7 +680,7 @@ own history is in its repository.
     without the field, and a fresh-install restore without a password; Vitest for the skip
     warning, a restore without a password, and setting and removing the password in Security.
 
-## 35ba10f8aa39f0ece99a3c06456f3ef26220bdbe — feat(budget): add an optional monthly budget and stop flagging unbudgeted categories
+## cb9470f7d288b5d1445adb97c21da135b79ef621 — feat(budget): add an optional monthly budget and stop flagging unbudgeted categories
 
 - **Date:** 2026-12-20 19:49:37 +0530
 - **Scope:** 31 files, +1,169 / −106.
@@ -716,11 +716,11 @@ own history is in its repository.
   - Tests: shared JSON cases in Rust and Vitest for both rules (new budget and monthly cases,
     `unbudgeted` lists), the repository month view and history, the preview ledger, the chart
     series helper and the Visualizations page.
-## Uncommitted — chore(release): v1.4.0
 
-Working-tree snapshot on branch `release/v1.4.0`; its commit ID is assigned when it is committed.
-Reconcile this entry from Git on the next refresh.
+## 8eb6461c4b5a1623c9cc848892aba73e4de36f38 — chore(release): v1.4.0
 
+- **Date:** 2026-12-20 19:57:45 +0530
+- **Scope:** 9 files, +27 / −14.
 - **Changed paths:** `M` version 1.4.0: `VERSION`, `package.json`,
   `src-tauri/{tauri.conf.json,Cargo.toml,Cargo.lock}`, `CHANGELOG.md` (`[1.4.0] - 2026-12-20`);
   `M README.md` (status line); `M doc/{releases,technical-log}.md`.
@@ -728,3 +728,44 @@ Reconcile this entry from Git on the next refresh.
   admin password and the monthly budget) and Android versionCode 1003000 → 1004000, and rolls the
   changelog; `bun run release:check` passes. The tag `v1.4.0` is created when the release PR
   merges.
+
+## Uncommitted — feat(ui): in-app scrollable lists for payee suggestions and drop-downs
+
+Working-tree snapshot; its commit ID is assigned when it is committed. Reconcile this entry from
+Git on the next refresh.
+
+- **Changed paths:** `A src/components/ledger/PayeeInput.vue`,
+  `M src/components/ledger/TransactionEditor.vue`,
+  `M src/components/ui/native-select/{NativeSelect,NativeSelectOption,NativeSelectOptGroup}.vue`,
+  `A src/components/ui/native-select/context.ts`, `M src/components/ui/calendar/Calendar.vue`;
+  `A src/__tests__/{select.test,selectHelpers}.ts`, `M src/__tests__/{access,import,register}.test.ts`;
+  `M CHANGELOG.md`, `M doc/technical-log.md`.
+- **Description:**
+  - On Android the payee `<datalist>` and every native `<select>` opened a system popup that
+    covered the field while typing. The payee field is now `PayeeInput`: a combobox whose
+    list sits under the field, is at most about five rows tall and scrolls on its own; matches
+    that start with the typed text come first, up to 50; arrows, Enter and Escape work, and a
+    tap picks without closing the dialog.
+  - On the Android 17 emulator the page keeps its height when the keyboard opens and only the
+    visual viewport shrinks, so the dialog runs on behind the keyboard and `scrollIntoView`
+    does nothing. `PayeeInput` measures against `visualViewport`, scrolls the dialog up as far
+    as it can, then opens the list above the field when there is more room there, shortened
+    to the room it has (at least 112px).
+  - `NativeSelect` keeps its API (`v-model`, `disabled`, `@change`, `id` / `aria-*` / `class`)
+    but now draws reka-ui's Select in popper mode, so all 49 drop-downs on 16 screens switch
+    without call-site changes. reka-ui reserves `''` for "nothing chosen", so an option value
+    `''` ("All accounts", "No category") is swapped for a private marker inside the list and
+    back on the way out. `NativeSelectOptGroup` takes `label` as a prop and draws a group label.
+    The list is capped at 20rem or the space left on screen, whichever is smaller, and keeps
+    clear of the status and gesture bars (`--safe-top` / `--safe-bottom`).
+  - `Calendar` (unused shadcn component) reads the chosen month and year from the new
+    `@change` value instead of a DOM event.
+  - Tests: Vitest for the select (shown value, groups, `''` round trip, `@change`) and for
+    `PayeeInput` (ordering, tap, keyboard, new names, shortening and opening above the field
+    for the on-screen keyboard); the setup, security and quick-add tests
+    pick options through the list instead of setting a `<select>`, and so do the two CSV column-mapping
+    tests in the import page.
+  - Checked on the Android 17 emulator (x86_64 debug APK, real taps and keyboard through adb):
+    19/19 checks for the payee list with the keyboard open, the category list (fits clear of
+    the gesture bar, scrolls, picks), Back closing a list before the dialog, saving, and the
+    rule and schedule editors.
