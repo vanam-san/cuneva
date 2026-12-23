@@ -1,105 +1,155 @@
-# Cuneva
+<p align="center">
+  <img src="src-tauri/app-icon.svg" width="96" alt="">
+</p>
 
-A private, local-only expense tracker and budget for **Android** phones and tablets. Your data
-stays on your device, in one file you own, and you can carry it to another device: a backup made
-on one phone restores on another, or on a fresh install.
+<h1 align="center">Cuneva</h1>
 
-Built with **Tauri 2, Rust, Vue 3, TypeScript, Tailwind CSS 4 and shadcn-vue**, with **Bun** as
-the only JavaScript runtime. It started from
-[tauri-vue-starter](https://github.com/vanam-san/tauri-vue-starter).
+<p align="center">
+  A private expense tracker and budget for Android phones and tablets.<br>
+  Your records stay on your device, in one file you own.
+</p>
 
-> **Status:** version 1.5.0. The first release was 1.2.0 (numbered after the starter project's 1.1.0). See the [user guide](docs/user-guide.md) for
-> backups, restoring and forgotten passwords, [CHANGELOG.md](CHANGELOG.md) for what is in each
-> release and [PROJECT_SHEET.md](PROJECT_SHEET.md) for the full scope.
+<p align="center">
+  <a href="https://github.com/vanam-san/cuneva/releases/latest"><img src="https://img.shields.io/github/v/release/vanam-san/cuneva" alt="Latest release"></a>
+  <a href="https://github.com/vanam-san/cuneva/actions/workflows/ci.yml"><img src="https://github.com/vanam-san/cuneva/actions/workflows/ci.yml/badge.svg?branch=master" alt="CI status"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/vanam-san/cuneva" alt="MIT license"></a>
+</p>
 
-## About the name
+<p align="center">
+  <a href="#install">Install</a> ·
+  <a href="docs/user-guide.md">User guide</a> ·
+  <a href="PRIVACY.md">Privacy</a> ·
+  <a href="CHANGELOG.md">What's new</a> ·
+  <a href="CONTRIBUTING.md">Contribute</a>
+</p>
 
-**Cuneva** (pronounced *kyoo-NEE-vuh*) is a made-up name that comes from **cuneiform**, the
-wedge-shaped script of ancient Mesopotamia. The word comes from the Latin *cuneus*, "wedge",
-after the marks a reed stylus pressed into wet clay.
+<p align="center">
+  <img src="docs/screenshots/phone-dashboard.png" width="19%" alt="Dashboard: money to budget, net worth, income and spending this month, and spending so far against last month">
+  <img src="docs/screenshots/phone-visualizations.png" width="19%" alt="Where the money went: income flowing into spending groups and what was left over">
+  <img src="docs/screenshots/phone-budget.png" width="19%" alt="Budget for a month: money to budget, income, assigned and available">
+  <img src="docs/screenshots/phone-transactions.png" width="19%" alt="Transactions grouped by day, with search, filters and an add button">
+  <img src="docs/screenshots/phone-dashboard-edit.png" width="19%" alt="Editing a dashboard: buttons to move, change and remove each chart">
+</p>
+<p align="center">
+  <img src="docs/screenshots/tablet-visualizations.png" width="48%" alt="Charts in two columns on a tablet">
+  <img src="docs/screenshots/tablet-budget-dark.png" width="48%" alt="Budget on a tablet in dark mode, with assigned, spent and available money for each category">
+</p>
+<p align="center"><sub>Cuneva 1.6.0 on an Android emulator, with made-up data.</sub></p>
 
-Some of the oldest cuneiform tablets, from the city of Uruk in about 3300–3000 BCE, are
-bookkeeping records. They count grain, livestock, rations and debts. Writing itself grew in part
-out of keeping track of who owed what.
+## Why Cuneva
 
-Cuneva keeps that idea, a careful record of where your money goes, and keeps it the way clay
-tablets did: locally, in your own hands.
+- **Private by design.** No account, no server, no ads, no tracking. The released app does not even
+  have permission to use the internet. See [Privacy](PRIVACY.md).
+- **Yours to keep.** Everything is in one file. A backup made on one Android device restores on any
+  other, and you can export your records to CSV, Excel or JSON at any time.
+- **Free and open source,** under the MIT license.
 
 ## Features
 
-- **Local only.** No server, no account, no telemetry, no network calls.
-- **Accounts and transactions:** transfers, splits, payees, tags, day/week/month views and
-  quick-add.
-- **Envelope budget** with rollover, an optional **monthly budget** that carries what is left,
-  **rules** that auto-categorize, and **recurring** bills and income.
-- **Reports and dashboard:** spending by category, income vs. expense, cash flow, net worth, with
-  PNG, CSV and Excel export.
-- **Visualizations:** where the money went (income flowing into spending), a daily spending
-  calendar, this month against last month, and spending by group, payee, tag and weekday.
-- **Alerts** before a bill is due and when one is overdue, private by default, and set again after
-  the phone restarts.
-- **INR by default**, plus other currencies with exchange rates you enter.
-- **Import** CSV (with a fill-in template), OFX/QFX, QIF, CAMT.053 and MT940; **export** CSV,
-  XLSX and JSON.
-- Optional **admin password** app lock, with auto-lock when idle and when the app goes to the
-  background. It can be skipped at setup, set later, or removed in Settings → Security.
-- **Portable backups** (`.cunevabak`) that restore on any Android device. Restoring an old backup
-  on a fresh install lets you set a **new** admin password.
+**Track**
 
-> The admin password locks the app; it does not encrypt your data. Backups can be encrypted with
-> a separate backup password; keep that password somewhere safe, because it cannot be recovered.
+- Cash, bank accounts, cards and loans, with transfers, split transactions, payees and tags.
+- Bills and income that repeat, with a private reminder before a bill is due.
+- Rules that fill in the category or payee for you.
+- Bank statement import: CSV, OFX/QFX, QIF, CAMT.053 and MT940, with a preview and undo.
+- Rupees by default, and other currencies with exchange rates you enter.
 
-## Screenshots
+**Plan**
 
-Cuneva 1.3.0 on an Android 17 emulator, with sample data.
+- A budget for each category, with what is left carried to the next month.
+- An optional monthly budget for all your spending.
 
-<p>
-  <img src="docs/screenshots/phone-dashboard.png" width="200" alt="Dashboard on a phone: To budget, net worth, income and spending this month, and budget progress">
-  <img src="docs/screenshots/phone-budget.png" width="200" alt="Budget on a phone: the month's income, assigned and available money">
-  <img src="docs/screenshots/phone-reports.png" width="200" alt="Reports on a phone: spending by category for the last six months as a donut chart">
-  <img src="docs/screenshots/tablet-budget-dark.png" width="278" alt="Budget on a tablet in dark mode: categories with assigned, spent and available amounts">
-</p>
+**Understand**
 
-## Development
+- Dashboards you put together yourself, from key figures and 15 charts.
+- See where your money went, day by day, by category, payee, tag or account, and how your net
+  worth is moving.
+- Save any chart as an image or its figures as CSV.
 
-No host toolchain is needed: everything runs in Docker (Docker Desktop with the Linux engine).
+**Protect**
+
+- An optional admin password, with automatic locking.
+- Backups you can encrypt with a separate password.
+
+> [!IMPORTANT]
+> Your records exist only on your device. Export a backup file and keep it somewhere else: if the
+> phone is lost or Cuneva is uninstalled, the backup is the only way to get them back.
+> The admin password locks the app but does not encrypt your data.
+
+## Install
+
+You need a phone or tablet with **Android 7.0 or newer** and a 64-bit ARM processor (nearly all
+current devices).
+
+1. On your device, open the [latest release](https://github.com/vanam-san/cuneva/releases/latest)
+   and download the file ending in `_arm64-v8a.apk`.
+2. Open it. Android asks once whether your browser may install apps; allow it.
+3. Open Cuneva and choose **Start fresh**, or **Restore from a backup**.
+
+To update, install the newer APK over the old one; your records stay. To check a download, compare
+it with `SHA256SUMS.txt` on the release page. The [user guide](docs/user-guide.md) explains the
+first start, backups and what to do if you forget a password.
+
+## Build it yourself
+
+Everything runs in Docker with Linux containers, so nothing else needs installing. On Windows, in
+PowerShell:
 
 ```powershell
-./scripts/docker.ps1 -Build                  # build the toolchain image
+./scripts/docker.ps1 -Build                  # build the toolchain image (once)
 ./scripts/docker.ps1 bun install
 ./scripts/docker.ps1 -Ports bun run dev      # browser preview at http://localhost:1420
 ```
 
-Checks:
+On Linux, or where `docker` runs inside WSL, use Compose directly:
 
-```powershell
-./scripts/docker.ps1 bun run lint
-./scripts/docker.ps1 bun run typecheck
-./scripts/docker.ps1 bun run test
-./scripts/docker.ps1 bun run build
-./scripts/docker.ps1 cargo fmt --manifest-path src-tauri/Cargo.toml --check
-./scripts/docker.ps1 cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
-./scripts/docker.ps1 cargo test --manifest-path src-tauri/Cargo.toml
+```bash
+docker compose build dev
+docker compose run --rm dev bun install
+docker compose run --rm --service-ports dev bun run dev
 ```
 
-Android packages:
+The browser preview keeps its own sample storage and is meant for working on the screens. To build
+the Android app:
 
 ```powershell
-./scripts/docker.ps1 -Android -Build                 # build the Android toolchain image
-./scripts/docker.ps1 -Android bun run build:android  # release APK + AAB in dist-artifacts/
+./scripts/docker.ps1 -Android -Build                 # build the Android toolchain image (once)
+./scripts/docker.ps1 -Android bun run build:android  # APK and AAB in dist-artifacts/
 ```
 
-See the [development guide](doc/development.md) for Android builds, the emulator, signing,
-versioning and releases.
+Cuneva is built with [Tauri 2](https://v2.tauri.app/), Rust, SQLite, Vue 3, TypeScript, Tailwind CSS
+and shadcn-vue, with [Bun](https://bun.sh/) as the only JavaScript runtime. The
+[development guide](doc/development.md) covers every command, the emulator, signing and releases.
 
-## Documentation
+## Help and contributing
 
-- [User guide](docs/user-guide.md): backups, restore and forgotten passwords
-- [PROJECT_SHEET.md](PROJECT_SHEET.md) (scope) and [DEVELOPMENT_PHASES.md](DEVELOPMENT_PHASES.md) (plan)
-- [Architecture](doc/architecture.md), [technology stack](doc/tech-stack.md),
-  [technical log](doc/technical-log.md) and [releases](doc/releases.md)
-- [CHANGELOG.md](CHANGELOG.md), [CONTRIBUTING.md](CONTRIBUTING.md), [AGENTS.md](AGENTS.md)
+- **A question or a problem?** Start with [Getting help](SUPPORT.md).
+- **Want to help?** Bug reports, ideas, documentation and code are all welcome:
+  [Contributing](CONTRIBUTING.md). Everyone taking part follows the
+  [Code of Conduct](CODE_OF_CONDUCT.md).
+- **Found a security problem?** Please report it privately: [Security policy](SECURITY.md).
+
+| Document | What is in it |
+|---|---|
+| [User guide](docs/user-guide.md) | Using the app, backups, restoring, common questions |
+| [Privacy](PRIVACY.md) | What is stored, where, and which permissions are used |
+| [Changelog](CHANGELOG.md) | What changed in each version |
+| [Project sheet](PROJECT_SHEET.md) | Scope, data model and decisions |
+| [Architecture](doc/architecture.md) and [technology stack](doc/tech-stack.md) | How it is built |
+| [Development guide](doc/development.md) | Commands, Android, versioning and releases |
+| [Development phases](DEVELOPMENT_PHASES.md), [technical log](doc/technical-log.md), [releases](doc/releases.md) | Project history |
+
+## About the name
+
+**Cuneva** (*kyoo-NEE-vuh*) comes from **cuneiform**, the wedge-shaped script of ancient
+Mesopotamia; the Latin *cuneus* means "wedge". Some of the oldest tablets, from Uruk in about
+3300–3000 BCE, are bookkeeping records that count grain, livestock, rations and debts. Writing
+itself grew in part out of keeping track of who owed what.
+
+Cuneva keeps that idea, a careful record of where your money goes, and keeps it the way clay
+tablets did: locally, in your own hands.
 
 ## License
 
-[MIT](LICENSE).
+[MIT](LICENSE). Cuneva started from
+[tauri-vue-starter](https://github.com/vanam-san/tauri-vue-starter).

@@ -1,10 +1,40 @@
 # Contributing to Cuneva
 
-Thanks for your interest in improving the template. This guide explains how to set up the
-project, the rules every change follows, and how to open a pull request.
+Thanks for helping. This guide explains the ways to take part, how to set up the project, the rules
+every change follows and how to open a pull request.
 
 By taking part you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md). Report security
 issues privately as described in [SECURITY.md](SECURITY.md), never in a public issue.
+
+## Ways to help
+
+You do not need to write code:
+
+- **Report a bug** or **suggest an improvement** with the
+  [issue forms](https://github.com/vanam-san/cuneva/issues/new/choose). Leave out real names,
+  amounts, bank statements and backup files; issues are public.
+- **Tell us about an import that goes wrong.** Banks differ. A small file with invented rows in the
+  same layout is the most useful thing you can attach.
+- **Improve the documents.** A sentence that confused you is worth fixing.
+- **Test on your device,** above all on tablets and older Android versions, and say what you saw.
+
+## Quick start
+
+1. Install Docker with Linux containers.
+2. Fork and clone the repository.
+3. In PowerShell, from the repository folder:
+
+   ```powershell
+   ./scripts/docker.ps1 -Build
+   ./scripts/docker.ps1 bun install
+   ./scripts/docker.ps1 -Ports bun run dev
+   ```
+
+4. Open <http://localhost:1420>. The browser preview keeps its own test records, so nothing you do
+   there touches the app on your phone.
+
+Most changes to the screens can be made and tested this way, without Android tools. The
+[README](README.md#build-it-yourself) has the commands for Linux.
 
 ## Before you start
 
@@ -24,10 +54,9 @@ The pinned Bun version is in [`.bun-version`](.bun-version).
 
 You can work in one of two ways:
 
-- **Docker (no host toolchain):** Docker Desktop with Linux containers. Every command runs through
+- **Docker (no host toolchain):** Docker with Linux containers. Every command runs through
   [`scripts/docker.ps1`](scripts/docker.ps1), for example `./scripts/docker.ps1 bun run test`.
-  Build the toolchain image once with `./scripts/docker.ps1 -Build`, then run
-  `./scripts/docker.ps1 bun install`.
+  The script calls `docker compose run --rm dev <command>`, which also works on its own.
 - **Native host:** Bun (see `.bun-version`), Rust (see `rust-version` in `src-tauri/Cargo.toml`) and
   the [Tauri 2 Android prerequisites](https://v2.tauri.app/start/prerequisites/) (JDK, Android
   SDK and NDK). The Docker route needs none of these.
@@ -74,7 +103,7 @@ Use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/):
 ```
 
 Common types: `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `build`, `ci` and `chore`.
-Examples: `feat(charts): add export to SVG`, `fix(layout): stop mobile drawer overflow`. Mark
+Examples: `feat(charts): add export to SVG`, `fix(import): read dates with two-digit years`. Mark
 breaking changes with `!` or a `BREAKING CHANGE:` footer. Pull request titles use the same format.
 
 ## Project rules
@@ -154,14 +183,22 @@ An automated scan finds only part of all problems. For a change to UI, also chec
 5. **Motion:** with "Reduce motion" on (system setting or Settings → General), nothing slides
    or animates needlessly.
 
-### Building out a section
+### Adding a page
 
-1. Each section already has a navigation entry in `src/config/navigation.ts` with the phase that
-   delivers it. Until then it renders the "Coming in Phase N" placeholder.
+1. Add its entry to `src/config/navigation.ts`; the menu, routes and command palette are built
+   from it.
 2. Create the page component under `src/pages/<section>/` and map it in `src/router/pages.ts`.
 3. Give it loading, error and empty states.
-4. Add tests (route loads, key interactions) under `src/__tests__/`.
+4. Add tests (the route loads, the main interactions work) under `src/__tests__/`.
 5. Check it at 375 px and at tablet width.
+
+### Adding a chart
+
+1. Describe it in `src/config/charts.ts`: title, data source, and whether it takes a period and an
+   account.
+2. Draw it in `src/components/charts/chartViews.ts`, with a spoken label and a CSV export.
+3. It then appears on its page and in the list of things to add to a dashboard. Update the
+   snapshot in `src/__tests__/chart-exports.test.ts` and check that only your chart changed.
 
 ## Pull request review
 

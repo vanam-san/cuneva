@@ -2,8 +2,8 @@
 
 ## Supported versions
 
-Cuneva is a starter template. Security fixes are made on the `master` branch and
-shipped in the next release. Only the latest release receives fixes.
+Security fixes are made on the `master` branch and shipped in the next release. Only the latest
+release receives fixes.
 
 | Version | Supported |
 |---|---|
@@ -24,6 +24,11 @@ Report them privately through GitHub's private vulnerability reporting:
 
 Direct link: <https://github.com/vanam-san/cuneva/security/advisories/new>
 
+If GitHub does not offer that button, open a public issue that says only that you have a security
+report and need a private contact. Leave out every detail.
+
+Use invented data in your report. Never send a real backup, data file or password.
+
 What to expect:
 
 - An acknowledgement within 7 days.
@@ -32,18 +37,27 @@ What to expect:
 
 Please give us reasonable time to release a fix before disclosing the issue publicly.
 
-## Security model
+### What counts
 
-When you build on this template, keep these properties in mind:
+Reports about these are especially welcome: getting past the app lock, reading an encrypted backup
+without its password, records or passwords ending up in logs, notifications or exports they do not
+belong in, a crafted import or backup file that does more than fail, and any network request from
+the released app.
+
+These are known limits, not vulnerabilities: the data file is not encrypted, and someone with full
+control of an unlocked or rooted device can read it (see below).
+
+## Security model
 
 - **Tauri capabilities follow least privilege.** Commands and plugins are only callable from
   windows whose capability files in `src-tauri/capabilities/` grant them. Review those files when
   you add commands or plugins.
-- **File-system access is scoped.** Do not widen the scopes beyond what your app needs.
+- **Files are opened only through a dialog the user answers.** Do not widen the file-system scopes.
+- **Nothing is loaded from the network.** The content security policy allows no remote origin, and
+  a test fails if one is added.
 - **SQLite uses parameterized queries.** Never build SQL from user input by string concatenation.
-- **User-supplied Markdown and HTML are sanitised** before rendering. Keep it that way if you
-  change the editors.
-- **The admin password is an app lock, not encryption.** It is verified with Argon2id against a
+- **Imported text is shown as text.** The app renders no user-supplied HTML or Markdown.
+- **The admin password is optional, and an app lock rather than encryption.** It is verified with Argon2id against a
   hash in `access.json`, which never goes into the data file or a backup. Anyone who has the data
   file or an unencrypted `.cunevabak` backup can read it.
 - **Encrypted backups** use a separate backup password: Argon2id → X25519, sealed with

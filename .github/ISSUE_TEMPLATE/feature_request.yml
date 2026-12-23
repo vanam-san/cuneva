@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest an improvement, a new component or a new showcase section.
+description: Suggest an improvement or something new for Cuneva.
 title: "feat: "
 labels: ["enhancement"]
 body:
@@ -17,7 +17,7 @@ body:
     id: proposal
     attributes:
       label: Proposed solution
-      description: Describe the behaviour or API you would like.
+      description: Describe what you would like Cuneva to do.
     validations:
       required: true
   - type: textarea
@@ -37,7 +37,7 @@ body:
     id: area
     attributes:
       label: Affected page or area
-      placeholder: "Dashboard, Charts, Settings, Native Playground, release tooling…"
+      placeholder: "Dashboard, Budget, Import, Settings, release tooling…"
   - type: checkboxes
     id: contribute
     attributes:
