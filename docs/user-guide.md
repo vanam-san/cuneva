@@ -10,14 +10,16 @@ start, backups, restoring and what to do if you forget a password.
    `.cunevabak` file (see [Restore on a new phone or a fresh install](#restore-on-a-new-phone-or-a-fresh-install)).
 2. Pick your base currency. INR is the default. You can switch on more currencies later in
    **Settings › Currency**.
-3. Choose an **admin password**. Cuneva asks for it each time the app is locked.
+3. Choose an **admin password**, or skip it. With a password, Cuneva asks for it each time the app
+   is locked. Without one the app never locks, so anyone who can open your phone can open Cuneva.
+   You can set, change or remove the password later in **Settings › Security**.
 
 The admin password locks the app. It does not encrypt your data, and it is never saved in a
 backup.
 
 ### Locking
 
-Cuneva locks itself after 5 minutes without use, and 30 seconds after you leave the app. You can
+With an admin password, Cuneva locks itself after 5 minutes without use, and 30 seconds after you leave the app. You can
 change both in **Settings › Security**, which is also where you change the admin password if you
 know the current one.
 
@@ -39,6 +41,16 @@ know the current one.
   and you can undo an import.
 - **Reports:** spending by category, income against expense, cash flow and net worth. Save a chart
   as PNG, or its figures as CSV or Excel.
+- **Visualizations:** ten more charts of the same money, for any period and one account or all.
+- **Dashboard:** choose what you see first.
+  - Tap **Edit** to move, remove or change items, and **Add** to pick more. Each chart can have its
+    own title, period and account, so you can add the same chart once for each account.
+  - **Add** on a chart in Visualizations or Reports puts it on a dashboard too.
+  - The **⋮** menu makes a new dashboard, or renames, duplicates, resets or deletes this one.
+    Your dashboards are part of your backups.
+
+To open the menu, swipe right anywhere on the screen, or tap **More**. Swipe left to close it. Start
+the swipe a little way in: the very edge of the screen is Android's Back gesture.
 
 ## Backups
 
@@ -80,7 +92,8 @@ first.
 
 1. Open **Backup** and tap **Choose a backup file** under **Restore from a file**.
 2. Pick the `.cunevabak` file. If it is encrypted, enter its backup password.
-3. Check what the backup holds (accounts and transactions), enter your admin password and confirm.
+3. Check what the backup holds (accounts and transactions), enter your admin password if you have
+   one, and confirm.
 
 Cuneva restarts and tells you what it restored.
 
@@ -89,8 +102,8 @@ Cuneva restarts and tells you what it restored.
 1. Install Cuneva and open it.
 2. Choose **Restore from a backup**, then **Choose a backup file**, and pick the file.
 3. If it is encrypted, enter its backup password. Cuneva shows what the backup holds.
-4. Tap **Next** and choose a **new admin password**. Backups never hold the admin password, so you
-   always set one here.
+4. Tap **Next** and choose a **new admin password**, or skip it. Backups never hold the admin
+   password.
 
 A backup made on any Android device restores on any other, phone or tablet.
 
@@ -104,7 +117,7 @@ is no account. What you can do:
 1. If you have a backup file saved outside the app, open Android **Settings › Apps › Cuneva ›
    Storage** and tap **Clear storage** (or uninstall and reinstall Cuneva).
 2. Open Cuneva and follow [Restore on a new phone or a fresh install](#restore-on-a-new-phone-or-a-fresh-install).
-   You choose a new admin password at the end.
+   You can choose a new admin password at the end.
 
 Records made after that backup, and the automatic backups inside the app, are lost. If you have no
 backup file, clearing the storage starts Cuneva empty.
@@ -124,3 +137,26 @@ without it. If you still know your admin password, open Cuneva, set a new backup
   records only leave the phone in a backup file you save yourself.
 - Reminder alerts are kept in a small file inside the app with their times and text. Names and
   amounts are in it only if you chose **Show details**.
+
+[Privacy](../PRIVACY.md) has the full list of what is stored and which permissions are used.
+
+## Common questions
+
+**Can I use Cuneva on two devices at once?** Not with shared records. You can move everything to
+another device with a backup, but a restore replaces what is there; it does not merge.
+
+**Can Cuneva read my bank account or messages?** No. Download a statement from your bank and bring
+it in with **Import**.
+
+**Why does a chart say an amount has no exchange rate?** It is in a currency with no rate saved on
+or before its date, so it is left out of the totals. Add a rate in **Settings › Currency**.
+
+**A chart on my dashboard says its account was deleted.** Tap **Choose another account**, or
+remove the chart with **Edit**.
+
+**The menu does not open when I swipe.** Swipe quickly, and start a little way in from the edge. A
+slow drag on a chart shows its values instead. The **More** button always works.
+
+**Is there an iPhone or desktop version?** No, Cuneva is for Android only.
+
+**How do I get my records out?** **Export** on the Transactions page saves CSV, Excel or JSON.

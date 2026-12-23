@@ -1,13 +1,13 @@
 # Releases
 
-Sources: `git ls-remote --tags origin` (`v1.1.0`, `v1.2.0`, `v1.2.1`, `v1.2.2`, `v1.3.0`, `v1.4.0`) and the GitHub releases
-of `vanam-san/cuneva` (`v1.4.0`, `v1.3.0` and `v1.2.2` published, `v1.2.0` a draft), checked 2026-12-21.
+Sources: `git ls-remote --tags origin` (`v1.1.0`, `v1.2.0`, `v1.2.1`, `v1.2.2`, `v1.3.0`, `v1.4.0`, `v1.5.0`) and the GitHub releases
+of `vanam-san/cuneva` (`v1.5.0`, `v1.4.0`, `v1.3.0` and `v1.2.2` published), checked 2026-12-23.
 
-The latest published release is **1.4.0**.
+The latest published release is **1.5.0**.
 
 | Version | Date | Summary |
 |---|---|---|
-| 1.5.0 | Not tagged yet: tagged when its release PR (`chore(release): v1.5.0`) merges | Payee suggestions and every drop-down open as a short, scrollable list next to the field instead of Android's system popup, so the field and keyboard stay in view while typing. Android versionCode 1005000. |
+| 1.5.0 | Published 2026-12-21 (tag on `4d8ca66`, pull request #12) | Payee suggestions and every drop-down open as a short, scrollable list next to the field instead of Android's system popup, so the field and keyboard stay in view while typing. Android versionCode 1005000. |
 | 1.4.0 | Published 2026-12-20 (tag on `8eb6461`, pull request #10) | An optional overall monthly budget whose leftover carries into the next month, with a 12-month chart and a budget line on the "This month so far" charts; categories with nothing assigned are no longer shown as overspent; the admin password is optional (skip it at setup, set or remove it later). Schema 4. Android versionCode 1004000. |
 | 1.3.0 | Published 2026-12-20 (tag on `d99c96a`, the merge of pull request #8) | Visualizations page (income flowing into spending, daily calendar, month to date, spending by group, payee, tag and weekday, income sources, account balances) and two dashboard charts; a CSV import template, category and tag columns, and re-import of Cuneva exports; Cuneva's own app icon; deleting from the transaction editor no longer freezes. |
 | 1.2.2 | Tagged 2026-12-20 (`d304c5d`) | No app changes. Release builds skip Android's release-only lint check, whose download from Maven Central failed the 1.2.1 build. The first release with the 1.2.1 signing check. Android versionCode 1002002. Published 2026-12-20. |

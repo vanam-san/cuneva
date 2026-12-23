@@ -1,21 +1,28 @@
 # Getting help
 
-Thanks for using Cuneva. Pick the channel that fits your question:
-
 | You want to… | Go to |
 |---|---|
-| Set up, build or run the project | [README.md](README.md) (requirements, commands, troubleshooting) |
-| Report a bug | [Open a bug report](https://github.com/vanam-san/cuneva/issues/new?template=bug_report.yml) |
-| Suggest a feature or a new showcase section | [Open a feature request](https://github.com/vanam-san/cuneva/issues/new?template=feature_request.yml) |
-| Report a security vulnerability | Privately, as described in [SECURITY.md](SECURITY.md) — never in a public issue |
-| Contribute code or docs | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| Learn how something works, restore a backup or deal with a forgotten password | [User guide](docs/user-guide.md) |
+| See whether something changed in a new version | [Changelog](CHANGELOG.md) |
+| Report a bug | [Bug report](https://github.com/vanam-san/cuneva/issues/new?template=bug_report.yml) |
+| Suggest an improvement | [Feature request](https://github.com/vanam-san/cuneva/issues/new?template=feature_request.yml) |
+| Know what Cuneva stores and which permissions it uses | [Privacy](PRIVACY.md) |
+| Report a security problem | Privately, as described in the [security policy](SECURITY.md); never in a public issue |
+| Build Cuneva or change the code | [README](README.md#build-it-yourself), the [development guide](doc/development.md) and [Contributing](CONTRIBUTING.md) |
 
-Before opening an issue, please search the
-[existing issues](https://github.com/vanam-san/cuneva/issues) and include the app
-version (shown in Settings → About), your platform and architecture, and the steps to reproduce.
+## Before you open an issue
 
-Questions about Tauri, Vue or shadcn-vue themselves are usually best asked in those projects'
-own communities.
+1. Install the [latest release](https://github.com/vanam-san/cuneva/releases/latest) and see whether
+   the problem is still there.
+2. Search the [existing issues](https://github.com/vanam-san/cuneva/issues).
+3. Have ready: the app version (**Settings › About**), your device and Android version, and the
+   steps that lead to the problem.
 
-This is a community-maintained template, so support is best effort and there is no guaranteed
-response time.
+**Issues are public.** Do not attach a backup or a bank statement, and hide names, amounts and
+account numbers in screenshots. If a file is needed to show the problem, make a small one with
+invented data.
+
+Nobody can recover a forgotten admin or backup password for you, because Cuneva has no account and
+no server. The [user guide](docs/user-guide.md#forgotten-passwords) explains what you can do.
+
+Cuneva is maintained by volunteers in their spare time, so there is no guaranteed response time.

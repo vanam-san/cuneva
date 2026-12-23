@@ -769,14 +769,58 @@ own history is in its repository.
     the gesture bar, scrolls, picks), Back closing a list before the dialog, saving, and the
     rule and schedule editors.
 
-## Uncommitted — chore(release): v1.5.0
+## 4d8ca66161075ae1d3961bc9a373d27d934c1549 — chore(release): v1.5.0
 
-Working-tree snapshot on branch `release/v1.5.0`; its commit ID is assigned when it is committed.
-Reconcile this entry from Git on the next refresh.
-
+- **Date:** 2026-12-21 19:15:55 +0530 (merged as pull request #12, tagged `v1.5.0`)
+- **Scope:** 9 files, +28 / −14.
 - **Changed paths:** `M` version 1.5.0: `VERSION`, `package.json`,
   `src-tauri/{tauri.conf.json,Cargo.toml,Cargo.lock}`, `CHANGELOG.md` (`[1.5.0] - 2026-12-21`);
   `M README.md` (status line); `M doc/{releases,technical-log}.md`.
 - **Description:** `bun run version:auto` bumps 1.4.0 → 1.5.0 (one `feat` commit: the in-app
-  lists) and Android versionCode 1004000 → 1005000, and rolls the changelog. The tag `v1.5.0` is
-  created when the release PR merges.
+  lists) and Android versionCode 1004000 → 1005000, and rolls the changelog.
+
+## Uncommitted — docs, then chore(release): v1.6.0
+
+Working-tree snapshot on branch `feat/custom-dashboards`; the commits follow the one below.
+Reconcile this entry from Git on the next refresh.
+
+- **Changed paths:** `A PRIVACY.md`, `M README.md`, `M {CODE_OF_CONDUCT,CONTRIBUTING,SECURITY,SUPPORT}.md`,
+  `M .github/ISSUE_TEMPLATE/{bug_report,feature_request}.yml`, `M docs/user-guide.md`;
+  `M docs/screenshots/phone-{dashboard,budget}.png`, `M docs/screenshots/tablet-budget-dark.png`,
+  `A docs/screenshots/{phone-dashboard-edit,phone-transactions,phone-visualizations,tablet-visualizations}.png`,
+  `D docs/screenshots/phone-reports.png`; then the version files, `CHANGELOG.md` and `doc/releases.md`.
+- **Description:** The README is written for people who use the app first, with new screenshots
+  from the Android emulator (made-up data). A privacy page is new. Text left over from the starter
+  template is gone from the community files, and the user guide treats the admin password as
+  optional, as it has been since 1.4.0. Version 1.5.0 → 1.6.0.
+
+## Uncommitted — feat(dashboard): custom dashboards, full-width charts and a menu swipe
+
+Working-tree snapshot on branch `feat/custom-dashboards`; its commit ID is assigned when it is
+committed. Reconcile this entry from Git on the next refresh.
+
+- **Changed paths:** `A src/config/charts.ts`, `A src/components/charts/{chartViews.ts,CatalogueChart.vue}`,
+  `M src/components/charts/ChartCard.vue`;
+  `A src/lib/{dashboards,period}.ts`, `A src/stores/dashboards.ts`,
+  `A src/composables/{useChartContext,useDashboardData,useSeen,useSwipe}.ts`;
+  `A src/components/dashboard/{AddItemSheet,AddToDashboard,DashboardBoard,DashboardChart,ItemDialog,MissingRates,PanelCard}.vue`,
+  `A src/components/dashboard/panels/{Budget,Figures,Recent,Upcoming}Panel.vue`,
+  `D src/components/dashboard/DashboardCharts.vue`;
+  `M src/pages/{dashboard/DashboardPage,reports/ReportsPage,visualizations/VisualizationsPage}.vue`;
+  `M src/layouts/MobileLayout.vue`, `M src/components/layout/MobileDrawer.vue`;
+  `A src/__tests__/{chart-exports,dashboards,swipe}.test.ts` and a snapshot,
+  `M src/__tests__/visualizations.test.ts`;
+  `M CHANGELOG.md`, `M README.md`, `M PROJECT_SHEET.md` (D28), `M docs/user-guide.md`,
+  `M doc/{architecture,releases,tech-stack,technical-log}.md`.
+- **Description:**
+  - The 15 charts of Visualizations and Reports move into one catalogue. A snapshot of every
+    option and CSV was recorded from the 1.5.0 code first and matched after the move. Two options
+    then changed on purpose: the group treemap starts at the left edge (it was cut off on the
+    right), and the month-to-date chart leaves room for a second legend row.
+  - Dashboards: create, rename, duplicate, reorder, reset, delete; add, move, configure and remove
+    items. Saved in the `settings` table; no schema or Rust change.
+  - Charts fill the width on a phone and sit in two columns from 768 px.
+  - A quick swipe right opens the menu, a swipe left closes it.
+  - Checked: 485 frontend and 237 Rust tests, lint, types, clippy, build. On the Android 17
+    emulator (x86_64 debug APK): 18/18 checks for the swipe with real touches, saved dashboards and
+    the phone and tablet widths, and `emulator:check` 51/51 with no accessibility findings.

@@ -59,12 +59,19 @@ representative at an online or offline event.
 ## Enforcement
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
-reported to the community leaders responsible for enforcement — the project
-maintainers listed in [.github/CODEOWNERS](.github/CODEOWNERS) — through
-GitHub, for example by using GitHub's
-[report content](https://docs.github.com/en/communities/maintaining-your-safety-on-github/reporting-abuse-or-spam)
-feature on the offending issue, pull request or comment. Do not post the details
-of a report publicly.
+reported to the community leaders responsible for enforcement, who are the
+project maintainers listed in [.github/CODEOWNERS](.github/CODEOWNERS):
+
+* **To the maintainers:** contact them through their GitHub profile. If the only
+  way to reach them is a public issue, ask there for a private contact and leave
+  out the details.
+* **To GitHub:** use
+  [report content](https://docs.github.com/en/communities/maintaining-your-safety-on-github/reporting-abuse-or-spam)
+  on the issue, pull request or comment. Use this route as well when the report
+  is about a maintainer.
+
+Do not post the details of a report publicly.
+
 All complaints will be reviewed and investigated promptly and fairly.
 
 All community leaders are obligated to respect the privacy and security of the
