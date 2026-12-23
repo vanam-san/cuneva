@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ChevronRightIcon } from '@lucide/vue'
+import { watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import AppLogo from '@/components/shared/AppLogo.vue'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -7,6 +8,7 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { NAV_GROUPS, childPath } from '@/config/navigation'
 import { useActiveSection } from '@/composables/useActiveSection'
+import { swipeListeners } from '@/composables/useSwipe'
 import { useUiStore } from '@/stores/ui'
 
 const ui = useUiStore()
@@ -14,6 +16,18 @@ const { section: active, slug: activeSlug } = useActiveSection()
 const appVersion = __APP_VERSION__
 
 const close = () => (ui.mobileDrawerOpen = false)
+// Swipe left to close, from the menu or the dimmed page beside it (which lies outside the sheet).
+const swipeAway = swipeListeners('left', close, { ignoreOverlays: true })
+watch(
+  () => ui.mobileDrawerOpen,
+  (open, _, onCleanup) => {
+    if (!open) return
+    const root = document.documentElement
+    const entries = Object.entries(swipeAway) as [string, (e: Event) => void][]
+    for (const [name, listener] of entries) root.addEventListener(name, listener, { passive: true })
+    onCleanup(() => entries.forEach(([name, listener]) => root.removeEventListener(name, listener)))
+  },
+)
 </script>
 
 <template>

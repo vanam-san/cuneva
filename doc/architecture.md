@@ -19,16 +19,16 @@ flowchart TB
       bare["BareLayout<br/>full-screen, no navigation (setup, unlock)"]
     end
     chrome["components/layout/<br/>sidebar · topbar · breadcrumbs · theme · CommandPalette · Mobile*"]
-    shared["components/ shared (PageHeader, PhaseNotice, ErrorBoundary, ConfirmDialog…) · forms · charts (EChart)"]
+    shared["components/ shared (PageHeader, PhaseNotice, ErrorBoundary, ConfirmDialog…) · forms · charts (EChart, chartViews catalogue) · dashboard"]
     ledgerui["components/ledger/<br/>TransactionRegister: keyset pages of 200, SQL summary,<br/>@tanstack/vue-virtual on #main-content (2 columns ≥ 768 px), views, filters, bulk<br/>TransactionEditor (quick-add, transfer, splits, another currency with a live INR preview,<br/>transfer rate or amount received) · AmountPad · TransactionRow<br/>BulkEditDialog · CategorySelect · AccountDialog · RateImportDialog (preview, then import)"]
     planningui["components/planning/<br/>RuleEditor (live match count, shadow warning) · RuleApplyDialog<br/>ScheduleEditor (next dates, weekend shift, N payments) · UpcomingList<br/>PostOccurrenceDialog · OverdueBanner (in both layouts)"]
     ui["components/ui/<br/>shadcn-vue (reka-ui) primitives"]
-    pages["pages/<br/>SectionPage (fallback, unused in v1.0) · settings (General, Appearance, Security, Data, About)<br/>transactions · accounts (list, :id detail + reconcile) · categories · payees (merge)<br/>import (wizard, history, undo, export)<br/>access/SetupPage (wizard: start fresh or restore) · access/UnlockPage (retry countdown)<br/>backup/BackupPage (export · restore · backups on this device) · NotFoundPage<br/>rules · schedules · settings/Notifications (schedule and budget alerts)<br/>budget (month view, assign, rollover, copy last month, monthly budget card) · reports (5 ECharts views, PNG, CSV)<br/>visualizations (10 charts incl. Sankey and the 12-month monthly budget; period, account, compare; PNG and CSV each)<br/>dashboard (To budget, net worth, month-to-date (with the monthly budget line) and category charts, monthly budget, nearly spent, Upcoming, recent) · settings/Currency (rates, import)"]
+    pages["pages/<br/>SectionPage (fallback, unused in v1.0) · settings (General, Appearance, Security, Data, About)<br/>transactions · accounts (list, :id detail + reconcile) · categories · payees (merge)<br/>import (wizard, history, undo, export)<br/>access/SetupPage (wizard: start fresh or restore) · access/UnlockPage (retry countdown)<br/>backup/BackupPage (export · restore · backups on this device) · NotFoundPage<br/>rules · schedules · settings/Notifications (schedule and budget alerts)<br/>budget (month view, assign, rollover, copy last month, monthly budget card) · reports (5 ECharts views, PNG, CSV)<br/>visualizations (10 charts incl. Sankey and the 12-month monthly budget; period, account, compare; PNG and CSV each)<br/>dashboard (the user's dashboards: switcher, edit mode, add and settings dialogs) · settings/Currency (rates, import)"]
     navcfg["config/navigation.ts<br/>Main: Dashboard · Transactions · Accounts · Budget · Reports · Visualizations<br/>More: Schedules · Rules · Categories · Payees · Import · Backup · Settings"]
     router["router/<br/>routes built from navigation + /setup, /unlock<br/>beforeEach: accessRedirect(status, path)"]
     lib["lib/<br/>export (CSV, native save) · format · echarts registry · cssColor · dates<br/>register.ts: periods, day groups, amount pad, amount parsing · accounts.ts<br/>recurrence.ts · rules.ts · budget.ts: copies of the Rust engines (shared JSON cases)"]
     stores["stores/<br/>appearance · settings · ui<br/>ledger: accounts, balances, groups, payees, tags, currencies, formatMoney (no floats)<br/>access: mirrors the Rust lock (needs-setup · locked · unlocked;<br/>inactive in a plain browser) · onLock listeners"]
-    composables["composables/<br/>useConfirm · useChartTheme · usePlatform<br/>useAppInfo · useBreadcrumbs · useActiveSection · useBackDismiss · useAppLock<br/>useBackupDuties: automatic backup after unlock (when on) · export reminder<br/>useScheduleDuties: auto-post after unlock · reset alerts on any change"]
+    composables["composables/<br/>useConfirm · useChartTheme · usePlatform<br/>useAppInfo · useBreadcrumbs · useActiveSection · useBackDismiss · useAppLock<br/>useSwipe: menu swipe · useDashboardData: shared chart requests<br/>useBackupDuties: automatic backup after unlock (when on) · export reminder<br/>useScheduleDuties: auto-post after unlock · reset alerts on any change"]
     subgraph Services["services/"]
       storage["storage.ts<br/>appStorage: in-memory cache, ordered write-back,<br/>one-time localStorage import of settings"]
       dbsvc["db.ts<br/>typed invoke() wrappers: kv_* (settings)"]
@@ -370,6 +370,18 @@ flowchart TB
     group treemap, weekday averages and month-to-date totals. Long lists keep the largest and
     fold the rest into "Everything else"; each chart's CSV has every row.
   - `components/charts/ChartCard.vue` draws a chart only once it scrolls near the screen. The
-    Sankey module is registered by the page itself, so it stays out of the shared chart chunk.
-  - The dashboard loads `components/dashboard/DashboardCharts.vue` asynchronously after its first
-    screen.
+    Sankey module is registered in `chartViews.ts`, so it stays out of the shared chart setup.
+- **Chart catalogue.** `config/charts.ts` lists all 15 charts (title, filters, data source, default
+  width) and loads no charting code. `components/charts/chartViews.ts` turns the data into what
+  `ChartCard` needs: option, spoken label, CSV and empty state. Visualizations, Reports and
+  dashboards all draw through it. `__tests__/chart-exports.test.ts` pins every option and CSV.
+- **Dashboards (D28).** `lib/dashboards.ts` has the item types, limits, layout and the reading of
+  saved values (unknown items left out, default when nothing is readable); `stores/dashboards.ts`
+  keeps them in the `settings` table and writes nothing until the user changes something.
+  - `DashboardBoard.vue` lays items out in one column, or two from 768 px. A half-width item that
+    would sit alone fills its row. Charts are a lazy chunk, so the first screen has no ECharts.
+  - `useDashboardData.ts` shares one request between items with the same period and account while
+    the page is open, and starts afresh on every ledger change. A chart loads near the screen.
+- **Menu swipe.** `useSwipe.ts` listens for touches in `MobileLayout`: a quick, mostly horizontal
+  swipe opens the drawer. Fields, sliders, sideways scrollers and open dialogs are left alone, and
+  Android's edge Back gesture cancels the touch.

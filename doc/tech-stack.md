@@ -56,7 +56,7 @@ WebDriver tools and the tray feature were removed in Phase 8.
 | vue-sonner | 2.1.0 | Toasts |
 | @tanstack/vue-virtual | 3.13.60 | Virtual transaction list (D14). Brings @tanstack/virtual-core 3.20.0 |
 | @tauri-apps/plugin-notification | 2.8.1 | JS bindings for the notification plugin (Phase 6 alerts) |
-| echarts | 6.1.0 | Charts (modules registered in `src/lib/echarts.ts`): the Reports page (pie, bar, line), PNG export |
+| echarts | 6.1.0 | Charts (modules registered in `src/lib/echarts.ts`): the Reports and Visualizations pages and dashboards, PNG export |
 | vue-echarts | 8.4.0 | Vue wrapper for ECharts |
 | @internationalized/date | 3.12.4 | Date values for reka-ui calendars |
 

@@ -1,0 +1,1830 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`chart exports > keeps every report chart and its CSV as it was > charts 1`] = `
+[
+  {
+    "label": "Spending, 2026-01-01 to 2026-06-15",
+    "option": {
+      "legend": {
+        "bottom": 0,
+        "type": "scroll",
+      },
+      "series": [
+        {
+          "center": [
+            "50%",
+            "45%",
+          ],
+          "data": [
+            {
+              "name": "Fuel",
+              "value": 542100,
+            },
+            {
+              "name": "Food delivery",
+              "value": 482100,
+            },
+            {
+              "name": "Dining out",
+              "value": 422100,
+            },
+            {
+              "name": "Groceries",
+              "value": 362100,
+            },
+            {
+              "name": "Cooking gas",
+              "value": 302100,
+            },
+            {
+              "name": "Water",
+              "value": 242100,
+            },
+            {
+              "name": "Electricity",
+              "value": 182100,
+            },
+            {
+              "name": "Everything else",
+              "value": 196545,
+            },
+          ],
+          "itemStyle": {
+            "borderColor": "#888888",
+            "borderWidth": 2,
+          },
+          "label": {
+            "show": false,
+          },
+          "radius": [
+            "40%",
+            "70%",
+          ],
+          "type": "pie",
+        },
+      ],
+      "tooltip": {
+        "trigger": "item",
+      },
+    },
+  },
+  {
+    "label": "Income vs expense, 2026-01-01 to 2026-06-15",
+    "option": {
+      "grid": {
+        "bottom": 8,
+        "containLabel": true,
+        "left": 8,
+        "right": 16,
+        "top": 40,
+      },
+      "legend": {
+        "top": 0,
+      },
+      "series": [
+        {
+          "data": [
+            9000001,
+            9000002,
+            9000003,
+            9000004,
+            9000005,
+            9000006,
+          ],
+          "itemStyle": {
+            "color": "#888888",
+          },
+          "name": "Income",
+          "type": "bar",
+        },
+        {
+          "data": [
+            450900,
+            451800,
+            452700,
+            453600,
+            454500,
+            467745,
+          ],
+          "itemStyle": {
+            "color": "#888888",
+          },
+          "name": "Expense",
+          "type": "bar",
+        },
+      ],
+      "tooltip": {
+        "trigger": "axis",
+      },
+      "xAxis": {
+        "data": [
+          "Jan 26",
+          "Feb 26",
+          "Mar 26",
+          "Apr 26",
+          "May 26",
+          "Jun 26",
+        ],
+        "type": "category",
+      },
+      "yAxis": {
+        "axisLabel": {},
+        "type": "value",
+      },
+    },
+  },
+  {
+    "label": "Cash flow, 2026-01-01 to 2026-06-15",
+    "option": {
+      "grid": {
+        "bottom": 8,
+        "containLabel": true,
+        "left": 8,
+        "right": 16,
+        "top": 40,
+      },
+      "legend": {
+        "top": 0,
+      },
+      "series": [
+        {
+          "data": [
+            {
+              "itemStyle": {
+                "color": "#888888",
+              },
+              "value": 8549101,
+            },
+            {
+              "itemStyle": {
+                "color": "#888888",
+              },
+              "value": 8548202,
+            },
+            {
+              "itemStyle": {
+                "color": "#888888",
+              },
+              "value": 8547303,
+            },
+            {
+              "itemStyle": {
+                "color": "#888888",
+              },
+              "value": 8546404,
+            },
+            {
+              "itemStyle": {
+                "color": "#888888",
+              },
+              "value": 8545505,
+            },
+            {
+              "itemStyle": {
+                "color": "#888888",
+              },
+              "value": 8532261,
+            },
+          ],
+          "name": "Net for the month",
+          "type": "bar",
+        },
+        {
+          "data": [
+            8549101,
+            17097303,
+            25644606,
+            34191010,
+            42736515,
+            51268776,
+          ],
+          "itemStyle": {
+            "color": "#888888",
+          },
+          "name": "Running total",
+          "smooth": true,
+          "type": "line",
+        },
+      ],
+      "tooltip": {
+        "trigger": "axis",
+      },
+      "xAxis": {
+        "data": [
+          "Jan 26",
+          "Feb 26",
+          "Mar 26",
+          "Apr 26",
+          "May 26",
+          "Jun 26",
+        ],
+        "type": "category",
+      },
+      "yAxis": {
+        "axisLabel": {},
+        "type": "value",
+      },
+    },
+  },
+  {
+    "label": "Net worth, 2026-01-01 to 2026-06-15",
+    "option": {
+      "grid": {
+        "bottom": 8,
+        "containLabel": true,
+        "left": 8,
+        "right": 16,
+        "top": 40,
+      },
+      "legend": {
+        "top": 0,
+      },
+      "series": [
+        {
+          "data": [
+            8549101,
+            17097303,
+            25644606,
+            34191010,
+            42736515,
+            51268776,
+          ],
+          "itemStyle": {
+            "color": "#888888",
+          },
+          "name": "Assets",
+          "stack": "worth",
+          "type": "bar",
+        },
+        {
+          "data": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+          ],
+          "itemStyle": {
+            "color": "#888888",
+          },
+          "name": "Debts",
+          "stack": "worth",
+          "type": "bar",
+        },
+        {
+          "data": [
+            8549101,
+            17097303,
+            25644606,
+            34191010,
+            42736515,
+            51268776,
+          ],
+          "itemStyle": {
+            "color": "#888888",
+          },
+          "name": "Net worth",
+          "type": "line",
+        },
+      ],
+      "tooltip": {
+        "trigger": "axis",
+      },
+      "xAxis": {
+        "data": [
+          "Jan 26",
+          "Feb 26",
+          "Mar 26",
+          "Apr 26",
+          "May 26",
+          "Jun 26",
+        ],
+        "type": "category",
+      },
+      "yAxis": {
+        "axisLabel": {},
+        "type": "value",
+      },
+    },
+  },
+  {
+    "label": "Trends, 2026-01-01 to 2026-06-15",
+    "option": {
+      "grid": {
+        "bottom": 8,
+        "containLabel": true,
+        "left": 8,
+        "right": 16,
+        "top": 40,
+      },
+      "legend": {
+        "top": 0,
+        "type": "scroll",
+      },
+      "series": [
+        {
+          "data": [
+            90100,
+            90200,
+            90300,
+            90400,
+            90500,
+            90600,
+          ],
+          "name": "Fuel",
+          "smooth": true,
+          "type": "line",
+        },
+        {
+          "data": [
+            80100,
+            80200,
+            80300,
+            80400,
+            80500,
+            80600,
+          ],
+          "name": "Food delivery",
+          "smooth": true,
+          "type": "line",
+        },
+        {
+          "data": [
+            70100,
+            70200,
+            70300,
+            70400,
+            70500,
+            70600,
+          ],
+          "name": "Dining out",
+          "smooth": true,
+          "type": "line",
+        },
+        {
+          "data": [
+            60100,
+            60200,
+            60300,
+            60400,
+            60500,
+            60600,
+          ],
+          "name": "Groceries",
+          "smooth": true,
+          "type": "line",
+        },
+        {
+          "data": [
+            50100,
+            50200,
+            50300,
+            50400,
+            50500,
+            50600,
+          ],
+          "name": "Cooking gas",
+          "smooth": true,
+          "type": "line",
+        },
+      ],
+      "tooltip": {
+        "trigger": "axis",
+      },
+      "xAxis": {
+        "data": [
+          "Jan 26",
+          "Feb 26",
+          "Mar 26",
+          "Apr 26",
+          "May 26",
+          "Jun 26",
+        ],
+        "type": "category",
+      },
+      "yAxis": {
+        "axisLabel": {},
+        "type": "value",
+      },
+    },
+  },
+]
+`;
+
+exports[`chart exports > keeps every report chart and its CSV as it was > csv 1`] = `
+[
+  [
+    "cuneva-spending-2026-01-01-to-2026-06-15.csv",
+    "Category,Spent (INR)
+Fuel,5421.00
+Food delivery,4821.00
+Dining out,4221.00
+Groceries,3621.00
+Cooking gas,3021.00
+Water,2421.00
+Electricity,1821.00
+Home maintenance,1221.00
+Rent,621.00
+No category,123.45",
+  ],
+  [
+    "cuneva-flow-2026-01-01-to-2026-06-15.csv",
+    "Month,Income (INR),Expense (INR),Net (INR)
+2026-01,90000.01,'-4509.00,85491.01
+2026-02,90000.02,'-4518.00,85482.02
+2026-03,90000.03,'-4527.00,85473.03
+2026-04,90000.04,'-4536.00,85464.04
+2026-05,90000.05,'-4545.00,85455.05
+2026-06,90000.06,'-4677.45,85322.61",
+  ],
+  [
+    "cuneva-cash-2026-01-01-to-2026-06-15.csv",
+    "Month,Income (INR),Expense (INR),Net (INR)
+2026-01,90000.01,'-4509.00,85491.01
+2026-02,90000.02,'-4518.00,85482.02
+2026-03,90000.03,'-4527.00,85473.03
+2026-04,90000.04,'-4536.00,85464.04
+2026-05,90000.05,'-4545.00,85455.05
+2026-06,90000.06,'-4677.45,85322.61",
+  ],
+  [
+    "cuneva-worth-2026-01-01-to-2026-06-15.csv",
+    "Date,Assets (INR),Debts (INR),Net worth (INR)
+2026-01-31,85491.01,0.00,85491.01
+2026-02-28,170973.03,0.00,170973.03
+2026-03-31,256446.06,0.00,256446.06
+2026-04-30,341910.10,0.00,341910.10
+2026-05-31,427365.15,0.00,427365.15
+2026-06-15,512687.76,0.00,512687.76",
+  ],
+  [
+    "cuneva-trends-2026-01-01-to-2026-06-15.csv",
+    [
+      "2026-01,Cooking gas,501.00",
+      "2026-01,Dining out,701.00",
+      "2026-01,Electricity,301.00",
+      "2026-01,Food delivery,801.00",
+      "2026-01,Fuel,901.00",
+      "2026-01,Groceries,601.00",
+      "2026-01,Home maintenance,201.00",
+      "2026-01,Rent,101.00",
+      "2026-01,Water,401.00",
+      "2026-02,Cooking gas,502.00",
+      "2026-02,Dining out,702.00",
+      "2026-02,Electricity,302.00",
+      "2026-02,Food delivery,802.00",
+      "2026-02,Fuel,902.00",
+      "2026-02,Groceries,602.00",
+      "2026-02,Home maintenance,202.00",
+      "2026-02,Rent,102.00",
+      "2026-02,Water,402.00",
+      "2026-03,Cooking gas,503.00",
+      "2026-03,Dining out,703.00",
+      "2026-03,Electricity,303.00",
+      "2026-03,Food delivery,803.00",
+      "2026-03,Fuel,903.00",
+      "2026-03,Groceries,603.00",
+      "2026-03,Home maintenance,203.00",
+      "2026-03,Rent,103.00",
+      "2026-03,Water,403.00",
+      "2026-04,Cooking gas,504.00",
+      "2026-04,Dining out,704.00",
+      "2026-04,Electricity,304.00",
+      "2026-04,Food delivery,804.00",
+      "2026-04,Fuel,904.00",
+      "2026-04,Groceries,604.00",
+      "2026-04,Home maintenance,204.00",
+      "2026-04,Rent,104.00",
+      "2026-04,Water,404.00",
+      "2026-05,Cooking gas,505.00",
+      "2026-05,Dining out,705.00",
+      "2026-05,Electricity,305.00",
+      "2026-05,Food delivery,805.00",
+      "2026-05,Fuel,905.00",
+      "2026-05,Groceries,605.00",
+      "2026-05,Home maintenance,205.00",
+      "2026-05,Rent,105.00",
+      "2026-05,Water,405.00",
+      "2026-06,Cooking gas,506.00",
+      "2026-06,Dining out,706.00",
+      "2026-06,Electricity,306.00",
+      "2026-06,Food delivery,806.00",
+      "2026-06,Fuel,906.00",
+      "2026-06,Groceries,606.00",
+      "2026-06,Home maintenance,206.00",
+      "2026-06,No category,123.45",
+      "2026-06,Rent,106.00",
+      "2026-06,Water,406.00",
+      "Month,Category,Spent (INR)",
+    ],
+  ],
+]
+`;
+
+exports[`chart exports > keeps every visualization and its CSV as it was > charts 1`] = `
+[
+  {
+    "label": "Account balances at the end of each month for 2 accounts.",
+    "option": {
+      "grid": {
+        "bottom": 8,
+        "containLabel": true,
+        "left": 8,
+        "right": 16,
+        "top": 36,
+      },
+      "legend": {
+        "top": 0,
+        "type": "scroll",
+      },
+      "series": [
+        {
+          "barMaxWidth": 28,
+          "data": [
+            8749501,
+            17498503,
+            26247006,
+            34995010,
+            43742515,
+            52477176,
+          ],
+          "name": "Bank",
+          "stack": "balance",
+          "type": "bar",
+        },
+        {
+          "barMaxWidth": 28,
+          "data": [
+            -200400,
+            -401200,
+            -602400,
+            -804000,
+            -1006000,
+            -1208400,
+          ],
+          "name": "Card",
+          "stack": "balance",
+          "type": "bar",
+        },
+      ],
+      "tooltip": {
+        "trigger": "axis",
+      },
+      "xAxis": {
+        "data": [
+          "Jan 26",
+          "Feb 26",
+          "Mar 26",
+          "Apr 26",
+          "May 26",
+          "Jun 26",
+        ],
+        "type": "category",
+      },
+      "yAxis": {
+        "axisLabel": {},
+        "type": "value",
+      },
+    },
+  },
+  {
+    "label": "Average spending by weekday: Mon ₹193.00, Tue ₹153.35, Wed ₹149.93, Thu ₹171.92, Fri ₹167.79, Sat ₹159.42, Sun ₹155.25.",
+    "option": {
+      "grid": {
+        "bottom": 8,
+        "containLabel": true,
+        "left": 8,
+        "right": 16,
+        "top": 16,
+      },
+      "series": [
+        {
+          "barMaxWidth": 24,
+          "color": "#888888",
+          "data": [
+            19300,
+            15335,
+            14993,
+            17192,
+            16779,
+            15942,
+            15525,
+          ],
+          "itemStyle": {
+            "borderRadius": [
+              4,
+              4,
+              0,
+              0,
+            ],
+          },
+          "type": "bar",
+        },
+      ],
+      "tooltip": {
+        "axisPointer": {
+          "type": "shadow",
+        },
+        "trigger": "axis",
+      },
+      "xAxis": {
+        "data": [
+          "Mon",
+          "Tue",
+          "Wed",
+          "Thu",
+          "Fri",
+          "Sat",
+          "Sun",
+        ],
+        "type": "category",
+      },
+      "yAxis": {
+        "axisLabel": {},
+        "type": "value",
+      },
+    },
+  },
+  {
+    "label": "Daily spending calendar with 55 days of spending.",
+    "option": {
+      "calendar": {
+        "cellSize": [
+          "auto",
+          14,
+        ],
+        "dayLabel": {
+          "color": "#888888",
+          "firstDay": 1,
+          "fontSize": 10,
+          "nameMap": [
+            "S",
+            "M",
+            "T",
+            "W",
+            "T",
+            "F",
+            "S",
+          ],
+        },
+        "itemStyle": {
+          "borderColor": "#888888",
+          "borderWidth": 2,
+          "color": "transparent",
+        },
+        "left": 28,
+        "monthLabel": {
+          "color": "#888888",
+          "fontSize": 10,
+        },
+        "range": [
+          "2026-01-01",
+          "2026-06-15",
+        ],
+        "right": 8,
+        "splitLine": {
+          "show": false,
+        },
+        "top": 24,
+        "yearLabel": {
+          "show": false,
+        },
+      },
+      "series": [
+        {
+          "coordinateSystem": "calendar",
+          "data": [
+            [
+              "2026-01-01",
+              10100,
+            ],
+            [
+              "2026-01-02",
+              20100,
+            ],
+            [
+              "2026-01-03",
+              30100,
+            ],
+            [
+              "2026-01-04",
+              40100,
+            ],
+            [
+              "2026-01-05",
+              50100,
+            ],
+            [
+              "2026-01-06",
+              60100,
+            ],
+            [
+              "2026-01-07",
+              70100,
+            ],
+            [
+              "2026-01-08",
+              80100,
+            ],
+            [
+              "2026-01-09",
+              90100,
+            ],
+            [
+              "2026-02-01",
+              10200,
+            ],
+            [
+              "2026-02-02",
+              20200,
+            ],
+            [
+              "2026-02-03",
+              30200,
+            ],
+            [
+              "2026-02-04",
+              40200,
+            ],
+            [
+              "2026-02-05",
+              50200,
+            ],
+            [
+              "2026-02-06",
+              60200,
+            ],
+            [
+              "2026-02-07",
+              70200,
+            ],
+            [
+              "2026-02-08",
+              80200,
+            ],
+            [
+              "2026-02-09",
+              90200,
+            ],
+            [
+              "2026-03-01",
+              10300,
+            ],
+            [
+              "2026-03-02",
+              20300,
+            ],
+            [
+              "2026-03-03",
+              30300,
+            ],
+            [
+              "2026-03-04",
+              40300,
+            ],
+            [
+              "2026-03-05",
+              50300,
+            ],
+            [
+              "2026-03-06",
+              60300,
+            ],
+            [
+              "2026-03-07",
+              70300,
+            ],
+            [
+              "2026-03-08",
+              80300,
+            ],
+            [
+              "2026-03-09",
+              90300,
+            ],
+            [
+              "2026-04-01",
+              10400,
+            ],
+            [
+              "2026-04-02",
+              20400,
+            ],
+            [
+              "2026-04-03",
+              30400,
+            ],
+            [
+              "2026-04-04",
+              40400,
+            ],
+            [
+              "2026-04-05",
+              50400,
+            ],
+            [
+              "2026-04-06",
+              60400,
+            ],
+            [
+              "2026-04-07",
+              70400,
+            ],
+            [
+              "2026-04-08",
+              80400,
+            ],
+            [
+              "2026-04-09",
+              90400,
+            ],
+            [
+              "2026-05-01",
+              10500,
+            ],
+            [
+              "2026-05-02",
+              20500,
+            ],
+            [
+              "2026-05-03",
+              30500,
+            ],
+            [
+              "2026-05-04",
+              40500,
+            ],
+            [
+              "2026-05-05",
+              50500,
+            ],
+            [
+              "2026-05-06",
+              60500,
+            ],
+            [
+              "2026-05-07",
+              70500,
+            ],
+            [
+              "2026-05-08",
+              80500,
+            ],
+            [
+              "2026-05-09",
+              90500,
+            ],
+            [
+              "2026-06-01",
+              10600,
+            ],
+            [
+              "2026-06-02",
+              20600,
+            ],
+            [
+              "2026-06-03",
+              30600,
+            ],
+            [
+              "2026-06-04",
+              40600,
+            ],
+            [
+              "2026-06-05",
+              50600,
+            ],
+            [
+              "2026-06-06",
+              60600,
+            ],
+            [
+              "2026-06-07",
+              70600,
+            ],
+            [
+              "2026-06-08",
+              80600,
+            ],
+            [
+              "2026-06-09",
+              90600,
+            ],
+            [
+              "2026-06-10",
+              12345,
+            ],
+          ],
+          "type": "heatmap",
+        },
+      ],
+      "tooltip": {
+        "trigger": "item",
+      },
+      "visualMap": {
+        "inRange": {
+          "color": [
+            "#888888",
+            "#888888",
+          ],
+        },
+        "max": 90400,
+        "min": 0,
+        "show": false,
+      },
+    },
+  },
+  {
+    "label": "Income sources: Salary ₹5,40,000.21.",
+    "option": {
+      "legend": {
+        "bottom": 0,
+        "type": "scroll",
+      },
+      "series": [
+        {
+          "center": [
+            "50%",
+            "44%",
+          ],
+          "data": [
+            {
+              "name": "Salary",
+              "value": 54000021,
+            },
+          ],
+          "itemStyle": {
+            "borderColor": "#888888",
+            "borderWidth": 2,
+          },
+          "label": {
+            "show": false,
+          },
+          "radius": [
+            "42%",
+            "70%",
+          ],
+          "type": "pie",
+        },
+      ],
+      "tooltip": {
+        "trigger": "item",
+      },
+    },
+  },
+  {
+    "label": "Monthly budget, last 12 months: 2 months with a budget, 2 over. Jun 26: ₹4,554.00 spent of ₹4,000.00.",
+    "option": {
+      "grid": {
+        "bottom": 8,
+        "containLabel": true,
+        "left": 8,
+        "right": 16,
+        "top": 36,
+      },
+      "legend": {
+        "top": 0,
+      },
+      "series": [
+        {
+          "barGap": "10%",
+          "color": "#888888",
+          "data": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            400000,
+            400000,
+          ],
+          "name": "Available",
+          "type": "bar",
+        },
+        {
+          "color": "#888888",
+          "data": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            {
+              "itemStyle": {
+                "color": "#dc2626",
+              },
+              "value": 454500,
+            },
+            {
+              "itemStyle": {
+                "color": "#dc2626",
+              },
+              "value": 455400,
+            },
+          ],
+          "name": "Spent",
+          "type": "bar",
+        },
+        {
+          "color": "#888888",
+          "connectNulls": false,
+          "data": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            0,
+            0,
+          ],
+          "name": "Carried to next month",
+          "showSymbol": true,
+          "symbolSize": 5,
+          "type": "line",
+        },
+      ],
+      "tooltip": {
+        "trigger": "axis",
+      },
+      "xAxis": {
+        "data": [
+          "Jul 25",
+          "Aug 25",
+          "Sept 25",
+          "Oct 25",
+          "Nov 25",
+          "Dec 25",
+          "Jan 26",
+          "Feb 26",
+          "Mar 26",
+          "Apr 26",
+          "May 26",
+          "Jun 26",
+        ],
+        "type": "category",
+      },
+      "yAxis": {
+        "axisLabel": {},
+        "type": "value",
+      },
+    },
+  },
+  {
+    "label": "Spending by group: Food ₹12,663.00, Housing ₹9,105.00, Transport ₹5,421.00, No category ₹123.45.",
+    "option": {
+      "series": [
+        {
+          "breadcrumb": {
+            "bottom": 0,
+            "itemStyle": {
+              "borderColor": "#888888",
+              "color": "#888888",
+              "textStyle": {
+                "color": "#888888",
+              },
+            },
+            "show": true,
+          },
+          "data": [
+            {
+              "children": [
+                {
+                  "name": "Food delivery",
+                  "value": 482100,
+                },
+                {
+                  "name": "Dining out",
+                  "value": 422100,
+                },
+                {
+                  "name": "Groceries",
+                  "value": 362100,
+                },
+              ],
+              "name": "Food",
+              "value": 1266300,
+            },
+            {
+              "children": [
+                {
+                  "name": "Cooking gas",
+                  "value": 302100,
+                },
+                {
+                  "name": "Water",
+                  "value": 242100,
+                },
+                {
+                  "name": "Electricity",
+                  "value": 182100,
+                },
+                {
+                  "name": "Home maintenance",
+                  "value": 122100,
+                },
+                {
+                  "name": "Rent",
+                  "value": 62100,
+                },
+              ],
+              "name": "Housing",
+              "value": 910500,
+            },
+            {
+              "children": [
+                {
+                  "name": "Fuel",
+                  "value": 542100,
+                },
+              ],
+              "name": "Transport",
+              "value": 542100,
+            },
+            {
+              "children": [
+                {
+                  "name": "No category",
+                  "value": 12345,
+                },
+              ],
+              "name": "No category",
+              "value": 12345,
+            },
+          ],
+          "height": "88%",
+          "itemStyle": {
+            "borderColor": "#888888",
+            "borderWidth": 1,
+            "gapWidth": 1,
+          },
+          "label": {
+            "fontSize": 11,
+            "formatter": "{b}",
+            "show": true,
+          },
+          "left": 0,
+          "levels": [
+            {
+              "itemStyle": {
+                "borderColor": "#888888",
+                "borderWidth": 2,
+                "gapWidth": 2,
+              },
+            },
+            {
+              "colorSaturation": [
+                0.35,
+                0.6,
+              ],
+            },
+          ],
+          "nodeClick": "zoomToNode",
+          "roam": false,
+          "top": 0,
+          "type": "treemap",
+          "upperLabel": {
+            "color": "#fff",
+            "height": 20,
+            "show": true,
+          },
+          "width": "100%",
+        },
+      ],
+      "tooltip": {
+        "trigger": "item",
+      },
+    },
+  },
+  {
+    "label": "Spending by tag: home ₹3,021.00.",
+    "option": {
+      "grid": {
+        "bottom": 8,
+        "containLabel": true,
+        "left": 8,
+        "right": 24,
+        "top": 8,
+      },
+      "series": [
+        {
+          "barMaxWidth": 20,
+          "data": [
+            {
+              "itemStyle": {
+                "color": "#888888",
+              },
+              "value": 302100,
+            },
+          ],
+          "itemStyle": {
+            "borderRadius": [
+              0,
+              4,
+              4,
+              0,
+            ],
+          },
+          "type": "bar",
+        },
+      ],
+      "tooltip": {
+        "axisPointer": {
+          "type": "shadow",
+        },
+        "trigger": "axis",
+      },
+      "xAxis": {
+        "axisLabel": {},
+        "type": "value",
+      },
+      "yAxis": {
+        "axisLabel": {
+          "overflow": "truncate",
+          "width": 110,
+        },
+        "data": [
+          "home",
+        ],
+        "type": "category",
+      },
+    },
+  },
+  {
+    "label": "Spent this month so far: ₹4,677.45. Last month by the same day: ₹4,545.00. Monthly budget: ₹4,000.00.",
+    "option": {
+      "grid": {
+        "bottom": 8,
+        "containLabel": true,
+        "left": 8,
+        "right": 16,
+        "top": 56,
+      },
+      "legend": {
+        "top": 0,
+      },
+      "series": [
+        {
+          "color": "#888888",
+          "data": [
+            10600,
+            31200,
+            61800,
+            102400,
+            153000,
+            213600,
+            284200,
+            364800,
+            455400,
+            467745,
+            467745,
+            467745,
+            467745,
+            467745,
+            467745,
+          ],
+          "lineStyle": {
+            "width": 2.5,
+          },
+          "name": "This month",
+          "showSymbol": false,
+          "type": "line",
+        },
+        {
+          "color": "#888888",
+          "data": [
+            10500,
+            31000,
+            61500,
+            102000,
+            152500,
+            213000,
+            283500,
+            364000,
+            454500,
+            454500,
+            454500,
+            454500,
+            454500,
+            454500,
+            454500,
+            454500,
+            454500,
+            454500,
+            454500,
+            454500,
+            454500,
+            454500,
+            454500,
+            454500,
+            454500,
+            454500,
+            454500,
+            454500,
+            454500,
+            454500,
+            454500,
+          ],
+          "lineStyle": {
+            "type": [
+              8,
+              4,
+            ],
+          },
+          "name": "Last month",
+          "showSymbol": false,
+          "type": "line",
+        },
+        {
+          "color": "#888888",
+          "data": [
+            10400,
+            30800,
+            61200,
+            101600,
+            152000,
+            212400,
+            282800,
+            363200,
+            453600,
+            453600,
+            453600,
+            453600,
+            453600,
+            453600,
+            453600,
+            453600,
+            453600,
+            453600,
+            453600,
+            453600,
+            453600,
+            453600,
+            453600,
+            453600,
+            453600,
+            453600,
+            453600,
+            453600,
+            453600,
+            453600,
+            453600,
+          ],
+          "lineStyle": {
+            "type": "dotted",
+          },
+          "name": "3-month average",
+          "showSymbol": false,
+          "type": "line",
+        },
+        {
+          "color": "#dc2626",
+          "data": [
+            400000,
+            400000,
+            400000,
+            400000,
+            400000,
+            400000,
+            400000,
+            400000,
+            400000,
+            400000,
+            400000,
+            400000,
+            400000,
+            400000,
+            400000,
+            400000,
+            400000,
+            400000,
+            400000,
+            400000,
+            400000,
+            400000,
+            400000,
+            400000,
+            400000,
+            400000,
+            400000,
+            400000,
+            400000,
+            400000,
+            400000,
+          ],
+          "lineStyle": {
+            "type": "dashed",
+            "width": 1.5,
+          },
+          "name": "Monthly budget",
+          "showSymbol": false,
+          "type": "line",
+        },
+      ],
+      "tooltip": {
+        "trigger": "axis",
+      },
+      "xAxis": {
+        "boundaryGap": false,
+        "data": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "16",
+          "17",
+          "18",
+          "19",
+          "20",
+          "21",
+          "22",
+          "23",
+          "24",
+          "25",
+          "26",
+          "27",
+          "28",
+          "29",
+          "30",
+          "31",
+        ],
+        "type": "category",
+      },
+      "yAxis": {
+        "axisLabel": {},
+        "type": "value",
+      },
+    },
+  },
+  {
+    "label": "Top payees: Corner shop ₹19,926.00, No payee ₹7,386.45.",
+    "option": {
+      "grid": {
+        "bottom": 8,
+        "containLabel": true,
+        "left": 8,
+        "right": 24,
+        "top": 8,
+      },
+      "series": [
+        {
+          "barMaxWidth": 20,
+          "data": [
+            {
+              "itemStyle": {
+                "color": "#888888",
+              },
+              "value": 738645,
+            },
+            {
+              "itemStyle": {
+                "color": "#888888",
+              },
+              "value": 1992600,
+            },
+          ],
+          "itemStyle": {
+            "borderRadius": [
+              0,
+              4,
+              4,
+              0,
+            ],
+          },
+          "type": "bar",
+        },
+      ],
+      "tooltip": {
+        "axisPointer": {
+          "type": "shadow",
+        },
+        "trigger": "axis",
+      },
+      "xAxis": {
+        "axisLabel": {},
+        "type": "value",
+      },
+      "yAxis": {
+        "axisLabel": {
+          "overflow": "truncate",
+          "width": 110,
+        },
+        "data": [
+          "No payee",
+          "Corner shop",
+        ],
+        "type": "category",
+      },
+    },
+  },
+  {
+    "label": "Where the money went: ₹5,40,000.21 in, ₹27,312.45 spent. Food ₹12,663.00, Housing ₹9,105.00, Transport ₹5,421.00, No category ₹123.45, Left over ₹5,12,687.76.",
+    "option": {
+      "series": [
+        {
+          "bottom": 16,
+          "data": [
+            {
+              "itemStyle": {
+                "color": "#888888",
+              },
+              "name": "Salary",
+            },
+            {
+              "itemStyle": {
+                "color": "#888888",
+              },
+              "name": "Income",
+            },
+            {
+              "itemStyle": {
+                "color": "#888888",
+              },
+              "label": {
+                "show": false,
+              },
+              "name": "Food",
+            },
+            {
+              "itemStyle": {
+                "color": "#888888",
+              },
+              "label": {
+                "show": false,
+              },
+              "name": "Housing",
+            },
+            {
+              "itemStyle": {
+                "color": "#888888",
+              },
+              "label": {
+                "show": false,
+              },
+              "name": "Transport",
+            },
+            {
+              "itemStyle": {
+                "color": "#a855f7",
+              },
+              "label": {
+                "show": false,
+              },
+              "name": "No category",
+            },
+            {
+              "itemStyle": {
+                "color": "#888888",
+              },
+              "name": "Left over",
+            },
+          ],
+          "draggable": false,
+          "emphasis": {
+            "focus": "adjacency",
+          },
+          "label": {
+            "color": "#888888",
+            "fontSize": 11,
+          },
+          "layoutIterations": 0,
+          "left": 4,
+          "lineStyle": {
+            "color": "gradient",
+            "curveness": 0.5,
+            "opacity": 0.3,
+          },
+          "links": [
+            {
+              "source": "Salary",
+              "target": "Income",
+              "value": 54000021,
+            },
+            {
+              "source": "Income",
+              "target": "Food",
+              "value": 1266300,
+            },
+            {
+              "source": "Income",
+              "target": "Housing",
+              "value": 910500,
+            },
+            {
+              "source": "Income",
+              "target": "Transport",
+              "value": 542100,
+            },
+            {
+              "source": "Income",
+              "target": "No category",
+              "value": 12345,
+            },
+            {
+              "source": "Income",
+              "target": "Left over",
+              "value": 51268776,
+            },
+          ],
+          "nodeGap": 10,
+          "nodeWidth": 12,
+          "right": 96,
+          "top": 16,
+          "type": "sankey",
+        },
+      ],
+      "tooltip": {
+        "trigger": "item",
+      },
+    },
+  },
+]
+`;
+
+exports[`chart exports > keeps every visualization and its CSV as it was > csv 1`] = `
+[
+  [
+    "cuneva-balances-2026-01-01-to-2026-06-15.csv",
+    "Account,2026-01 (INR),2026-02 (INR),2026-03 (INR),2026-04 (INR),2026-05 (INR),2026-06 (INR)
+Bank,87495.01,174985.03,262470.06,349950.10,437425.15,524771.76
+Card,'-2004.00,'-4012.00,'-6024.00,'-8040.00,'-10060.00,'-12084.00",
+  ],
+  [
+    "cuneva-daily-2026-01-01-to-2026-06-15.csv",
+    "Date,Income (INR),Spent (INR)
+2026-01-01,90000.01,101.00
+2026-01-02,0.00,201.00
+2026-01-03,0.00,301.00
+2026-01-04,0.00,401.00
+2026-01-05,0.00,501.00
+2026-01-06,0.00,601.00
+2026-01-07,0.00,701.00
+2026-01-08,0.00,801.00
+2026-01-09,0.00,901.00
+2026-02-01,90000.02,102.00
+2026-02-02,0.00,202.00
+2026-02-03,0.00,302.00
+2026-02-04,0.00,402.00
+2026-02-05,0.00,502.00
+2026-02-06,0.00,602.00
+2026-02-07,0.00,702.00
+2026-02-08,0.00,802.00
+2026-02-09,0.00,902.00
+2026-03-01,90000.03,103.00
+2026-03-02,0.00,203.00
+2026-03-03,0.00,303.00
+2026-03-04,0.00,403.00
+2026-03-05,0.00,503.00
+2026-03-06,0.00,603.00
+2026-03-07,0.00,703.00
+2026-03-08,0.00,803.00
+2026-03-09,0.00,903.00
+2026-04-01,90000.04,104.00
+2026-04-02,0.00,204.00
+2026-04-03,0.00,304.00
+2026-04-04,0.00,404.00
+2026-04-05,0.00,504.00
+2026-04-06,0.00,604.00
+2026-04-07,0.00,704.00
+2026-04-08,0.00,804.00
+2026-04-09,0.00,904.00
+2026-05-01,90000.05,105.00
+2026-05-02,0.00,205.00
+2026-05-03,0.00,305.00
+2026-05-04,0.00,405.00
+2026-05-05,0.00,505.00
+2026-05-06,0.00,605.00
+2026-05-07,0.00,705.00
+2026-05-08,0.00,805.00
+2026-05-09,0.00,905.00
+2026-06-01,90000.06,106.00
+2026-06-02,0.00,206.00
+2026-06-03,0.00,306.00
+2026-06-04,0.00,406.00
+2026-06-05,0.00,506.00
+2026-06-06,0.00,606.00
+2026-06-07,0.00,706.00
+2026-06-08,0.00,806.00
+2026-06-09,0.00,906.00
+2026-06-10,0.00,123.45",
+  ],
+  [
+    "cuneva-flow-2026-01-01-to-2026-06-15.csv",
+    "From,To,Amount (INR)
+Salary,Income,540000.21
+Income,Food,12663.00
+Income,Housing,9105.00
+Income,Transport,5421.00
+Income,No category,123.45
+Income,Left over,512687.76",
+  ],
+  [
+    "cuneva-groups-2026-01-01-to-2026-06-15.csv",
+    "Group,Category,Spent (INR)
+Food,Food delivery,4821.00
+Food,Dining out,4221.00
+Food,Groceries,3621.00
+Housing,Cooking gas,3021.00
+Housing,Water,2421.00
+Housing,Electricity,1821.00
+Housing,Home maintenance,1221.00
+Housing,Rent,621.00
+Transport,Fuel,5421.00
+No category,No category,123.45",
+  ],
+  [
+    "cuneva-income-2026-01-01-to-2026-06-15.csv",
+    "Category,Income (INR)
+Salary,540000.21",
+  ],
+  [
+    "cuneva-month-to-date-2026-06-15.csv",
+    "Day of month,This month (INR),Last month (INR),3-month average (INR),Monthly budget (INR)
+1,106.00,105.00,104.00,4000.00
+2,312.00,310.00,308.00,4000.00
+3,618.00,615.00,612.00,4000.00
+4,1024.00,1020.00,1016.00,4000.00
+5,1530.00,1525.00,1520.00,4000.00
+6,2136.00,2130.00,2124.00,4000.00
+7,2842.00,2835.00,2828.00,4000.00
+8,3648.00,3640.00,3632.00,4000.00
+9,4554.00,4545.00,4536.00,4000.00
+10,4677.45,4545.00,4536.00,4000.00
+11,4677.45,4545.00,4536.00,4000.00
+12,4677.45,4545.00,4536.00,4000.00
+13,4677.45,4545.00,4536.00,4000.00
+14,4677.45,4545.00,4536.00,4000.00
+15,4677.45,4545.00,4536.00,4000.00
+16,,4545.00,4536.00,4000.00
+17,,4545.00,4536.00,4000.00
+18,,4545.00,4536.00,4000.00
+19,,4545.00,4536.00,4000.00
+20,,4545.00,4536.00,4000.00
+21,,4545.00,4536.00,4000.00
+22,,4545.00,4536.00,4000.00
+23,,4545.00,4536.00,4000.00
+24,,4545.00,4536.00,4000.00
+25,,4545.00,4536.00,4000.00
+26,,4545.00,4536.00,4000.00
+27,,4545.00,4536.00,4000.00
+28,,4545.00,4536.00,4000.00
+29,,4545.00,4536.00,4000.00
+30,,4545.00,4536.00,4000.00
+31,,4545.00,4536.00,4000.00",
+  ],
+  [
+    "cuneva-monthly-budget-2026-06.csv",
+    "Month,Monthly amount (INR),Carried in (INR),Available (INR),Spent (INR),Left (INR)
+2026-05,4000.00,0.00,4000.00,4545.00,'-545.00
+2026-06,4000.00,0.00,4000.00,4554.00,'-554.00",
+  ],
+  [
+    "cuneva-payees-2026-01-01-to-2026-06-15.csv",
+    "Payee,Spent (INR)
+Corner shop,19926.00
+No payee,7386.45",
+  ],
+  [
+    "cuneva-tags-2026-01-01-to-2026-06-15.csv",
+    "Tag,Spent (INR)
+home,3021.00",
+  ],
+  [
+    "cuneva-weekdays-2026-01-01-to-2026-06-15.csv",
+    "Weekday,Average spent (INR)
+Mon,193.00
+Tue,153.35
+Wed,149.93
+Thu,171.92
+Fri,167.79
+Sat,159.42
+Sun,155.25",
+  ],
+]
+`;

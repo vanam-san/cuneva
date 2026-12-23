@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { BarChart3Icon, CircleAlertIcon, DownloadIcon, FileSpreadsheetIcon, ImageIcon, InfoIcon, TriangleAlertIcon } from '@lucide/vue'
-import type { EChartsOption } from 'echarts'
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { toast } from 'vue-sonner'
 import EChart from '@/components/charts/EChart.vue'
+import { chartView } from '@/components/charts/chartViews'
+import AddToDashboard from '@/components/dashboard/AddToDashboard.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -14,9 +15,10 @@ import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { useChartTheme } from '@/composables/useChartTheme'
-import { toCsv, downloadText } from '@/lib/export'
-import { compactIndian, formatMinor } from '@/lib/money'
+import { useChartContext } from '@/composables/useChartContext'
+import type { ChartId } from '@/config/charts'
+import { downloadText } from '@/lib/export'
+import { periodRange, type PeriodId } from '@/lib/period'
 import { todayIso } from '@/lib/register'
 import { errorMessage } from '@/services/db'
 import { exportReportXlsx } from '@/services/statements'
@@ -36,12 +38,11 @@ const VIEWS: { id: View; label: string }[] = [
   { id: 'worth', label: 'Net worth' },
   { id: 'trends', label: 'Trends' },
 ]
-type Range = '3m' | '6m' | '12m' | 'ytd' | 'custom'
+type Range = Exclude<PeriodId, 'month'> | 'custom'
 
 const api = ledgerBackend()
 const ledger = useLedgerStore()
 const preview = api.kind === 'preview'
-const theme = useChartTheme()
 
 const view = ref<View>('spending')
 const range = ref<Range>('6m')
@@ -52,16 +53,11 @@ const loading = ref(true)
 const error = ref<string | null>(null)
 const chart = ref<InstanceType<typeof EChart>>()
 
-function monthsBack(n: number): string {
-  const [y, m] = todayIso().split('-').map(Number) as [number, number]
-  const d = new Date(Date.UTC(y, m - n, 1))
-  return d.toISOString().slice(0, 10)
-}
-
 function applyRange() {
   if (range.value === 'custom') return
-  to.value = todayIso()
-  from.value = range.value === 'ytd' ? `${todayIso().slice(0, 4)}-01-01` : monthsBack(Number.parseInt(range.value, 10))
+  const r = periodRange(range.value)
+  from.value = r.from
+  to.value = r.to
 }
 applyRange()
 
@@ -95,108 +91,12 @@ watch(() => ledger.revision, () => void load())
 const cur = computed(() => report.value?.currency ?? ledger.baseCurrency)
 const dec = computed(() => report.value?.decimals ?? 2)
 const money = (minor: number) => formatMoney(minor, cur.value, dec.value)
-const axisLabel = (minor: number) => (cur.value === 'INR' ? compactIndian(minor, dec.value) : formatMinor(Math.round(minor), dec.value))
 const categoryName = (id: string | null) => (id ? (ledger.categoryById.get(id)?.name ?? 'Deleted category') : 'No category')
-const monthName = (m: string) => new Intl.DateTimeFormat('en-IN', { month: 'short', year: '2-digit', timeZone: 'UTC' }).format(new Date(`${m}-01T00:00:00Z`))
 
-/** Amounts stay in minor units; only the labels are formatted. */
-const valueAxis = computed(() => ({ type: 'value' as const, axisLabel: { formatter: (v: number) => axisLabel(v) } }))
-const tooltipMoney = (v: unknown) => money(Number(v))
-
-const topSpending = computed(() => {
-  const list = report.value?.spending ?? []
-  if (list.length <= 8) return list.map((s) => ({ name: categoryName(s.categoryId), value: s.amount }))
-  const top = list.slice(0, 7).map((s) => ({ name: categoryName(s.categoryId), value: s.amount }))
-  return [...top, { name: 'Everything else', value: list.slice(7).reduce((sum, s) => sum + s.amount, 0) }]
-})
-
-const trendCategories = computed(() => (report.value?.spending ?? []).slice(0, 5).map((s) => s.categoryId))
-
-const option = computed<EChartsOption>(() => {
-  const r = report.value
-  if (!r) return {}
-  const months = r.months.map((m) => monthName(m.month))
-  const grid = { left: 8, right: 16, top: 40, bottom: 8, containLabel: true }
-  switch (view.value) {
-    case 'spending':
-      return {
-        tooltip: { trigger: 'item', valueFormatter: tooltipMoney },
-        legend: { type: 'scroll', bottom: 0 },
-        series: [
-          {
-            type: 'pie',
-            radius: ['40%', '70%'],
-            center: ['50%', '45%'],
-            itemStyle: { borderColor: theme.value.background, borderWidth: 2 },
-            label: { show: false },
-            data: topSpending.value,
-          },
-        ],
-      }
-    case 'flow':
-      return {
-        tooltip: { trigger: 'axis', valueFormatter: tooltipMoney },
-        legend: { top: 0 },
-        grid,
-        xAxis: { type: 'category', data: months },
-        yAxis: valueAxis.value,
-        series: [
-          { name: 'Income', type: 'bar', data: r.months.map((m) => m.income), itemStyle: { color: theme.value.palette[1] } },
-          { name: 'Expense', type: 'bar', data: r.months.map((m) => -m.expense), itemStyle: { color: theme.value.palette[4] } },
-        ],
-      }
-    case 'cash': {
-      let running = 0
-      return {
-        tooltip: { trigger: 'axis', valueFormatter: tooltipMoney },
-        legend: { top: 0 },
-        grid,
-        xAxis: { type: 'category', data: months },
-        yAxis: valueAxis.value,
-        series: [
-          { name: 'Net for the month', type: 'bar', data: r.months.map((m) => ({ value: m.net, itemStyle: { color: m.net < 0 ? theme.value.palette[4] : theme.value.palette[1] } })) },
-          { name: 'Running total', type: 'line', smooth: true, data: r.months.map((m) => (running += m.net)), itemStyle: { color: theme.value.primary } },
-        ],
-      }
-    }
-    case 'worth':
-      return {
-        tooltip: { trigger: 'axis', valueFormatter: tooltipMoney },
-        legend: { top: 0 },
-        grid,
-        xAxis: { type: 'category', data: r.netWorth.map((p) => monthName(p.date.slice(0, 7))) },
-        yAxis: valueAxis.value,
-        series: [
-          { name: 'Assets', type: 'bar', stack: 'worth', data: r.netWorth.map((p) => p.assets), itemStyle: { color: theme.value.palette[1] } },
-          { name: 'Debts', type: 'bar', stack: 'worth', data: r.netWorth.map((p) => p.liabilities), itemStyle: { color: theme.value.palette[4] } },
-          { name: 'Net worth', type: 'line', data: r.netWorth.map((p) => p.net), itemStyle: { color: theme.value.primary } },
-        ],
-      }
-    case 'trends':
-      return {
-        tooltip: { trigger: 'axis', valueFormatter: tooltipMoney },
-        legend: { type: 'scroll', top: 0 },
-        grid,
-        xAxis: { type: 'category', data: months },
-        yAxis: valueAxis.value,
-        series: trendCategories.value.map((id) => ({
-          name: categoryName(id),
-          type: 'line',
-          smooth: true,
-          data: r.months.map((m) => r.trends.find((t) => t.month === m.month && t.categoryId === id)?.amount ?? 0),
-        })),
-      }
-  }
-  return {}
-})
-
-const empty = computed(() => {
-  const r = report.value
-  if (!r) return false
-  if (view.value === 'spending' || view.value === 'trends') return !r.spending.length
-  if (view.value === 'worth') return r.netWorth.every((p) => p.assets === 0 && p.liabilities === 0)
-  return r.months.every((m) => m.income === 0 && m.expense === 0)
-})
+const context = useChartContext(() => ({ insights: null, recent: null, budget: null, report: report.value, from: from.value, to: to.value, account: '', detail: false }))
+const chartId = computed<ChartId>(() => `report-${view.value}`)
+const drawn = computed(() => chartView(chartId.value, context.value))
+const empty = computed(() => !!report.value && drawn.value.empty)
 
 const totals = computed(() => {
   const r = report.value
@@ -208,7 +108,7 @@ const totals = computed(() => {
 })
 
 const viewLabel = computed(() => VIEWS.find((v) => v.id === view.value)!.label)
-const fileStem = computed(() => `cuneva-${view.value}-${from.value}-to-${to.value}`)
+const fileStem = computed(() => drawn.value.fileStem)
 
 function exportPng() {
   chart.value?.exportPng(fileStem.value)
@@ -231,38 +131,9 @@ async function exportXlsx() {
 }
 
 async function exportCsv() {
-  const r = report.value
-  if (!r) return
-  const amount = (minor: number) => formatMinor(minor, r.decimals)
-  let csv: string
-  if (view.value === 'spending') {
-    csv = toCsv(r.spending, [
-      { header: 'Category', value: (s) => categoryName(s.categoryId) },
-      { header: `Spent (${r.currency})`, value: (s) => amount(s.amount) },
-    ])
-  } else if (view.value === 'worth') {
-    csv = toCsv(r.netWorth, [
-      { header: 'Date', value: (p) => p.date },
-      { header: `Assets (${r.currency})`, value: (p) => amount(p.assets) },
-      { header: `Debts (${r.currency})`, value: (p) => amount(p.liabilities) },
-      { header: `Net worth (${r.currency})`, value: (p) => amount(p.net) },
-    ])
-  } else if (view.value === 'trends') {
-    csv = toCsv(r.trends, [
-      { header: 'Month', value: (t) => t.month },
-      { header: 'Category', value: (t) => categoryName(t.categoryId) },
-      { header: `Spent (${r.currency})`, value: (t) => amount(t.amount) },
-    ])
-  } else {
-    csv = toCsv(r.months, [
-      { header: 'Month', value: (m) => m.month },
-      { header: `Income (${r.currency})`, value: (m) => amount(m.income) },
-      { header: `Expense (${r.currency})`, value: (m) => amount(m.expense) },
-      { header: `Net (${r.currency})`, value: (m) => amount(m.net) },
-    ])
-  }
+  if (!report.value) return
   try {
-    const saved = await downloadText(`${fileStem.value}.csv`, csv, 'text/csv;charset=utf-8')
+    const saved = await downloadText(`${fileStem.value}.csv`, drawn.value.csv(), 'text/csv;charset=utf-8')
     if (saved) toast.success('CSV saved', { description: saved })
   } catch (e) {
     toast.error('Could not save the CSV', { description: errorMessage(e) })
@@ -271,7 +142,7 @@ async function exportCsv() {
 </script>
 
 <template>
-  <div class="mx-auto w-full max-w-5xl space-y-6 p-4 sm:p-6 lg:p-8">
+  <div class="w-full space-y-6 p-4 sm:p-6 lg:p-8">
     <PageHeader title="Reports" description="Where the money went, and how your net worth is moving." :icon="BarChart3Icon" />
 
     <Alert v-if="preview">
@@ -328,8 +199,8 @@ async function exportCsv() {
         </AlertDescription>
       </Alert>
 
-      <Card>
-        <CardHeader class="space-y-3">
+      <Card class="-mx-4 rounded-none border-x-0 sm:mx-0 sm:rounded-xl sm:border-x">
+        <CardHeader class="space-y-3 px-4 sm:px-6">
           <Tabs v-model="view">
             <TabsList class="h-auto w-full flex-wrap justify-start">
               <TabsTrigger v-for="v in VIEWS" :key="v.id" :value="v.id">{{ v.label }}</TabsTrigger>
@@ -340,7 +211,7 @@ async function exportCsv() {
               <CardTitle class="text-base">{{ viewLabel }}</CardTitle>
               <CardDescription>In {{ cur }}, at the rate in effect on each date.</CardDescription>
             </div>
-            <div class="flex gap-2">
+            <div class="flex flex-wrap gap-2">
               <Button variant="outline" size="sm" :disabled="loading || empty" @click="exportPng"><ImageIcon aria-hidden="true" /> PNG</Button>
               <Button variant="outline" size="sm" :disabled="loading || !report" @click="exportCsv"><DownloadIcon aria-hidden="true" /> CSV</Button>
               <Button
@@ -352,15 +223,16 @@ async function exportCsv() {
               >
                 <FileSpreadsheetIcon aria-hidden="true" /> Excel
               </Button>
+              <AddToDashboard :chart="chartId" :period="range === 'custom' ? undefined : range" />
             </div>
           </div>
         </CardHeader>
-        <CardContent>
+        <CardContent class="px-2 sm:px-6">
           <Skeleton v-if="loading" class="h-80 w-full" />
           <p v-else-if="empty" class="text-muted-foreground py-16 text-center text-sm">Nothing to show for this period.</p>
-          <EChart v-else ref="chart" :option="option" :theme="theme" height="340px" :label="`${viewLabel}, ${from} to ${to}`" />
+          <EChart v-else ref="chart" :option="drawn.option" :theme="context.theme" :height="drawn.height" :label="drawn.label" />
 
-          <ol v-if="!loading && !empty && view === 'spending'" class="mt-4 divide-y text-sm">
+          <ol v-if="!loading && !empty && view === 'spending'" class="mt-4 divide-y px-2 text-sm sm:px-0">
             <li v-for="s in report!.spending" :key="s.categoryId ?? 'none'" class="flex justify-between gap-2 py-2">
               <span class="truncate">{{ categoryName(s.categoryId) }}</span><span class="tabular-nums">{{ money(s.amount) }}</span>
             </li>

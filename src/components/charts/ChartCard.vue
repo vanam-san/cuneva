@@ -1,19 +1,21 @@
 <script setup lang="ts">
 import { DownloadIcon, ImageIcon } from '@lucide/vue'
 import type { EChartsOption } from 'echarts'
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { ref } from 'vue'
 import { toast } from 'vue-sonner'
 import EChart from '@/components/charts/EChart.vue'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { ChartTheme } from '@/composables/useChartTheme'
+import { useSeen } from '@/composables/useSeen'
 import { downloadText } from '@/lib/export'
 import { errorMessage } from '@/services/db'
 
 /**
  * One chart with its title, PNG and CSV export, and loading and empty states. The chart is
  * drawn only once the card scrolls near the screen, so a long page opens quickly on a phone.
+ * On a phone the card runs from edge to edge, over the page's side padding (`p-4`).
  */
 const props = withDefaults(
   defineProps<{
@@ -36,23 +38,7 @@ const props = withDefaults(
 
 const root = ref<HTMLElement>()
 const chart = ref<InstanceType<typeof EChart>>()
-const seen = ref(typeof IntersectionObserver === 'undefined')
-let observer: IntersectionObserver | undefined
-
-onMounted(() => {
-  if (seen.value || !root.value) return
-  observer = new IntersectionObserver(
-    (entries) => {
-      if (entries.some((e) => e.isIntersecting)) {
-        seen.value = true
-        observer?.disconnect()
-      }
-    },
-    { rootMargin: '200px' },
-  )
-  observer.observe(root.value)
-})
-onBeforeUnmount(() => observer?.disconnect())
+const seen = useSeen(root)
 
 function exportPng() {
   chart.value?.exportPng(props.fileStem)
@@ -69,23 +55,24 @@ async function exportCsv() {
 </script>
 
 <template>
-  <div ref="root">
-    <Card class="gap-3">
-      <CardHeader class="flex flex-row flex-wrap items-start justify-between gap-2">
+  <div ref="root" class="-mx-4 min-w-0 sm:mx-0">
+    <Card class="h-full gap-3 rounded-none border-x-0 sm:rounded-xl sm:border-x">
+      <CardHeader class="flex flex-row flex-wrap items-start justify-between gap-2 px-4 sm:px-6">
         <div class="min-w-0">
           <CardTitle class="text-base">{{ title }}</CardTitle>
           <CardDescription v-if="description">{{ description }}</CardDescription>
         </div>
-        <div class="flex gap-2">
+        <div class="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" :disabled="loading || empty || !seen" :aria-label="`Save ${title} as PNG`" @click="exportPng">
             <ImageIcon aria-hidden="true" /> PNG
           </Button>
           <Button variant="outline" size="sm" :disabled="loading || empty" :aria-label="`Save ${title} as CSV`" @click="exportCsv">
             <DownloadIcon aria-hidden="true" /> CSV
           </Button>
+          <slot name="actions" />
         </div>
       </CardHeader>
-      <CardContent>
+      <CardContent class="px-2 sm:px-6">
         <Skeleton v-if="loading || !seen" class="w-full" :style="{ height }" />
         <p v-else-if="empty" class="text-muted-foreground py-12 text-center text-sm">{{ emptyText }}</p>
         <EChart v-else ref="chart" :option="option" :theme="theme" :height="height" :label="label" />

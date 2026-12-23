@@ -6,10 +6,21 @@ import MobileTopBar from '@/components/layout/MobileTopBar.vue'
 import SkipLink from '@/components/layout/SkipLink.vue'
 import OverdueBanner from '@/components/planning/OverdueBanner.vue'
 import ErrorBoundary from '@/components/shared/ErrorBoundary.vue'
+import { swipeListeners } from '@/composables/useSwipe'
+import { useUiStore } from '@/stores/ui'
+
+const ui = useUiStore()
+// Swipe right anywhere to open the menu (the More button stays).
+const openMenu = swipeListeners('right', () => (ui.mobileDrawerOpen = true))
 </script>
 
 <template>
-  <div class="flex h-svh flex-col overflow-hidden">
+  <div
+    class="flex h-svh flex-col overflow-hidden"
+    @touchstart.passive="openMenu.touchstart"
+    @touchend.passive="openMenu.touchend"
+    @touchcancel.passive="openMenu.touchcancel"
+  >
     <SkipLink />
     <MobileTopBar />
     <!-- Bottom padding keeps content clear of the fixed bottom navigation. -->
