@@ -9,6 +9,22 @@ that project's history is in its own changelog.
 
 ## [Unreleased]
 
+### Added
+
+- Make your own dashboards: up to 10, each with the figures and charts you choose, in your order.
+  Any chart from Visualizations and Reports can be added, as often as you like, with its own
+  title, period and account.
+- Swipe right anywhere to open the menu, and left to close it.
+
+### Changed
+
+- Charts use the full width of the screen on phones; tablets show them in two columns.
+
+### Fixed
+
+- The Spending by group chart is no longer cut off on the right.
+- The names above the This month so far chart no longer overlap it on narrow screens.
+
 ## [1.5.0] - 2026-12-21
 
 ### Changed

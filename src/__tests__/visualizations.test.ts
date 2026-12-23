@@ -275,8 +275,8 @@ describe('Visualizations page', () => {
     page.unmount()
   })
 
-  it('keeps the Sankey module in the Visualizations page, out of the shared chart setup', () => {
+  it('keeps the Sankey module with the chart catalogue, out of the shared chart setup', () => {
     expect(readFileSync('src/lib/echarts.ts', 'utf8')).not.toContain('Sankey')
-    expect(readFileSync('src/pages/visualizations/VisualizationsPage.vue', 'utf8')).toContain('use([SankeyChart])')
+    expect(readFileSync('src/components/charts/chartViews.ts', 'utf8')).toContain('use([SankeyChart])')
   })
 })
