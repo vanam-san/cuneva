@@ -9,6 +9,8 @@ that project's history is in its own changelog.
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-23
+
 ### Added
 
 - Make your own dashboards: up to 10, each with the figures and charts you choose, in your order.
