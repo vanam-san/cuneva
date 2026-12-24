@@ -11,6 +11,10 @@ services:
       # Bind mounts from the host do not deliver inotify events; Vite polls instead.
       VITE_USE_POLLING: "1"
       ASTRO_TELEMETRY_DISABLED: "1"
+      # /app belongs to a host user, so Git refuses to read it (and its release tags) otherwise.
+      GIT_CONFIG_COUNT: "1"
+      GIT_CONFIG_KEY_0: safe.directory
+      GIT_CONFIG_VALUE_0: /app
     volumes:
       - .:/app
       # Linux-native packages and build output stay inside Docker volumes so they
