@@ -232,7 +232,7 @@ Visual Studio. Every check and build runs through `scripts/docker.ps1`.
   rejected.
 - No outbound network requests while running. Checked with CSP, a capability review and a
   network log.
-- `doc/` (architecture, technical log, tech stack, releases) is refreshed. README and CHANGELOG
+- `docs/` (architecture, tech stack, development guide) is refreshed. README and CHANGELOG
   are updated.
 
 ## 9. Open decisions for the owner
@@ -267,6 +267,7 @@ Visual Studio. Every check and build runs through `scripts/docker.ps1`.
 | D26 | Optional admin password | **Decided 2026-12-20 (after 1.3.0):** the admin password can be skipped at setup (fresh or restore) after a warning, set later in Settings → Security, and removed there with the current password. `access.json` then has `"verifier": null`; the app never locks and auto-lock settings are kept for a later password. Older versions treat such a file as damaged and run setup again (the data stays). |
 | D27 | Monthly budget and unbudgeted categories | **Decided 2026-12-20:** an optional overall monthly budget, off by default: one amount in the base currency that applies from the month it is set until changed (0 turns it off). Each month has its amount plus what was left the month before; an overspend is not carried, so the next month starts from its amount again. "Spent" is the expense-category activity of budget accounts, as on the Budget page. It is shown on the Budget page, the dashboard and the Visualizations page, and is separate from the envelope maths. Schema 4 (`monthly_budget`). Also: an expense category with nothing assigned and nothing carried in that month is unbudgeted. It is never counted or alerted as overspent, and what it spent is taken from next month's "To budget" whatever its rollover setting. |
 | D28 | Custom dashboards | **Decided 2026-12-23:** dashboards are saved as one value in the `settings` table (`cuneva:dashboards`), so backups carry them and no schema change is needed. Like other preferences they can be read while the app is locked, though no screen shows them then; they hold names the user typed and account IDs, never account names or amounts. At most 10 dashboards of 30 items. A chart of a deleted account says so and never falls back to all accounts. Items a version does not know are left out. |
+| D29 | Website | **Decided 2026-12-24:** a public website with the user guide, built with Astro Starlight in `website/` and hosted on GitHub Pages. It counts visits with Umami. The app stays local-only, with no analytics. `doc/` is merged into `docs/`, without the technical and release logs. |
 
 
 ## 10. Name check: "Cuneva" (checked 2026-12-15, web search only; not legal advice)

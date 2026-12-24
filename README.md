@@ -17,7 +17,7 @@
 
 <p align="center">
   <a href="#install">Install</a> ·
-  <a href="docs/user-guide.md">User guide</a> ·
+  <a href="https://vanam-san.github.io/cuneva/">User guide</a> ·
   <a href="PRIVACY.md">Privacy</a> ·
   <a href="CHANGELOG.md">What's new</a> ·
   <a href="CONTRIBUTING.md">Contribute</a>
@@ -87,7 +87,7 @@ current devices).
 3. Open Cuneva and choose **Start fresh**, or **Restore from a backup**.
 
 To update, install the newer APK over the old one; your records stay. To check a download, compare
-it with `SHA256SUMS.txt` on the release page. The [user guide](docs/user-guide.md) explains the
+it with `SHA256SUMS.txt` on the release page. The [user guide](https://vanam-san.github.io/cuneva/) explains the
 first start, backups and what to do if you forget a password.
 
 ## Build it yourself
@@ -119,7 +119,7 @@ the Android app:
 
 Cuneva is built with [Tauri 2](https://v2.tauri.app/), Rust, SQLite, Vue 3, TypeScript, Tailwind CSS
 and shadcn-vue, with [Bun](https://bun.sh/) as the only JavaScript runtime. The
-[development guide](doc/development.md) covers every command, the emulator, signing and releases.
+[development guide](docs/development.md) covers every command, the emulator, signing and releases.
 
 ## Help and contributing
 
@@ -131,13 +131,13 @@ and shadcn-vue, with [Bun](https://bun.sh/) as the only JavaScript runtime. The
 
 | Document | What is in it |
 |---|---|
-| [User guide](docs/user-guide.md) | Using the app, backups, restoring, common questions |
+| [Website and user guide](https://vanam-san.github.io/cuneva/) | Using the app, backups, restoring, common questions |
 | [Privacy](PRIVACY.md) | What is stored, where, and which permissions are used |
 | [Changelog](CHANGELOG.md) | What changed in each version |
 | [Project sheet](PROJECT_SHEET.md) | Scope, data model and decisions |
-| [Architecture](doc/architecture.md) and [technology stack](doc/tech-stack.md) | How it is built |
-| [Development guide](doc/development.md) | Commands, Android, versioning and releases |
-| [Development phases](DEVELOPMENT_PHASES.md), [technical log](doc/technical-log.md), [releases](doc/releases.md) | Project history |
+| [Architecture](docs/architecture.md) and [technology stack](docs/tech-stack.md) | How it is built |
+| [Development guide](docs/development.md) | Commands, Android, versioning and releases |
+| [Development phases](DEVELOPMENT_PHASES.md) | Project history |
 
 ## About the name
 

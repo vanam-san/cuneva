@@ -61,7 +61,7 @@ You can work in one of two ways:
   the [Tauri 2 Android prerequisites](https://v2.tauri.app/start/prerequisites/) (JDK, Android
   SDK and NDK). The Docker route needs none of these.
 
-See the [development guide](doc/development.md#commands) for the full command table.
+See the [development guide](docs/development.md#commands) for the full command table.
 
 ## Workflow
 
@@ -70,11 +70,12 @@ See the [development guide](doc/development.md#commands) for the full command ta
 2. Make a focused change. Avoid unrelated refactoring or formatting churn.
 3. Add or update tests for behaviour you change.
 4. Run every check below and make sure it passes.
-5. Update documentation: the README for user-facing changes, the `[Unreleased]` section of
-   [CHANGELOG.md](CHANGELOG.md), and the affected files in [`doc/`](doc/). The changelog becomes
+5. Update documentation: the matching page of the [website](website/src/content/docs/guide/) for
+   anything users can see, the README if its summary changes, the `[Unreleased]` section of
+   [CHANGELOG.md](CHANGELOG.md), and the affected files in [`docs/`](docs/). The changelog becomes
    the GitHub release notes, so write it for people who use the app: one line per change, under
    `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed` or `Security`. Leave out tests, CI,
-   documentation and agent files; the commits and `doc/technical-log.md` record those.
+   documentation and agent files; the commits record those.
 6. Open a pull request using the template.
 
 ### Checks
@@ -90,6 +91,14 @@ bun run build
 cargo fmt --manifest-path src-tauri/Cargo.toml --check
 cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 cargo test --manifest-path src-tauri/Cargo.toml
+```
+
+For a change to the website or a document it copies in, also run these in `website/` (the
+[development guide](docs/development.md#website) has the Docker commands):
+
+```bash
+bun run check
+bun run build
 ```
 
 Do not skip, weaken or delete tests to make a check pass.
@@ -130,7 +139,7 @@ breaking changes with `!` or a `BREAKING CHANGE:` footer. Pull request titles us
 - **Releases:** a maintainer opens a release PR (`bun run version:auto`, title
   `chore(release): vX.Y.Z`). Merging it tags the merge commit `vX.Y.Z` automatically
   (`release-tag.yml`), and the release workflow builds the Android app and creates a draft GitHub
-  release for a maintainer to publish; see the [development guide](doc/development.md#releases).
+  release for a maintainer to publish; see the [development guide](docs/development.md#releases).
   Do not push release tags by hand. Never reuse or overwrite a released version.
 - **CI:** `.github/workflows/ci.yml` runs on every pull request. Workflows use Bun only (no
   Node, npm or other package-manager setup), and actions are pinned to commit SHAs.
@@ -166,7 +175,7 @@ bun run emulator:check
 ```
 
 Serious and critical findings fail the run; the report is written to
-`test-results/emulator-check/report.json`. See the [development guide](doc/development.md#android). Only add an entry to
+`test-results/emulator-check/report.json`. See the [development guide](docs/development.md#android). Only add an entry to
 [`scripts/a11y-allowlist.json`](scripts/a11y-allowlist.json) for a problem inside a third-party
 widget that this project cannot fix, and always give the reason.
 

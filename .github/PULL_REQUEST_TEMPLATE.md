@@ -35,7 +35,8 @@
       matches the commits since the last tag. Merging tags `vX.Y.Z` and starts the release; do
       not push the tag by hand.
 - [ ] Tests were added or updated for changed behaviour.
-- [ ] README, `CHANGELOG.md` (`[Unreleased]`) and affected `doc/` files are updated.
+- [ ] README, `CHANGELOG.md` (`[Unreleased]`) and affected `docs/` files are updated.
+- [ ] The website guide (`website/src/content/docs/guide/`) matches any change users can see.
 - [ ] Only Bun was used for JavaScript tooling; no other lockfiles were added.
 - [ ] No secrets, keystores or credentials are included.
 - [ ] Native features degrade gracefully in the browser preview.

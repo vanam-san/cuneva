@@ -1,0 +1,3 @@
+# Run Astro and its tools with Bun even though their shebang requests Node.
+[run]
+bun = true

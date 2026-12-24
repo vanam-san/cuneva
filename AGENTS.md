@@ -29,14 +29,25 @@ When documents conflict, the mandatory Bun rules below win; report any unresolve
   goes out with its release PR: approving and merging the release PR is the authorization for its
   tag (see "Versioning and releases"). Never push a release tag by hand in a separate step.
 - Keep secrets and signing material out of source control.
-- Refresh the generated `doc/` folder (architecture, technical log, tech stack, releases) as part
-  of any change that affects it.
+- Refresh the affected page in `docs/` (architecture, tech stack, development guide) as part of any
+  change that affects it.
+- `docs/` is the only documentation folder. This overrides the general baseline: Cuneva has no `doc/`
+  folder, **no technical log and no release log**. Git history, `CHANGELOG.md` and GitHub Releases
+  record those. Do not create them again, and keep exact versions in the lockfiles, not in `docs/`.
+- **Keep the website current.** Any change a user can see (a feature, a label, a default, a file
+  format, a permission) updates the matching page in `website/src/content/docs/guide/` in the same
+  change; a new feature without a page gets one, added to the sidebar in
+  `website/astro.config.ts`. `docs/*.md`, `PRIVACY.md` and `CHANGELOG.md` are copied into the site
+  by `website/scripts/sync-docs.ts`: edit the source, never the copy. Then run `bun run check` and
+  `bun run build` in `website/`; a broken link fails the build.
+- The website may count visits with Umami, set only through `PUBLIC_UMAMI_*` variables. Nothing of
+  the kind ever goes into the app.
 
 ## Bun toolchain (mandatory)
 
 - Bun is the **only** JavaScript runtime, package manager and script runner. Never use Node.js,
   npm, npx, pnpm or yarn, and never add their setup steps to CI.
-- Commit only `bun.lock` for JavaScript, plus `src-tauri/Cargo.lock` for Rust.
+- Commit only `bun.lock` for JavaScript (one in the root, one in `website/`), plus `src-tauri/Cargo.lock` for Rust.
 - Bun is pinned in `.bun-version`, `package.json` `packageManager`, the Docker image and CI. Use
   `bun install --frozen-lockfile` in CI.
 - `bunfig.toml` sets `run.bun = true` so package binaries run under Bun. If a tool does not work

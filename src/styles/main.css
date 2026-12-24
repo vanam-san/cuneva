@@ -2,6 +2,9 @@
 @import 'tw-animate-css';
 @import './accents.css';
 
+/* The website is a separate project: its files must not add classes to the app. */
+@source not '../../website';
+
 @custom-variant dark (&:is(.dark *));
 
 /*
