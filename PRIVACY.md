@@ -4,7 +4,7 @@ Cuneva keeps your records on your device and sends them nowhere. There is no acc
 advertising, no analytics and no crash reporting, so the people who make Cuneva receive nothing
 about you or how you use it.
 
-This page describes the released Android app.
+This page describes the released Android app. The [website](#the-website) is separate.
 
 ## What is stored on your device
 
@@ -49,6 +49,16 @@ to load the app from a development computer.
 **Settings › Data › Erase everything** in Cuneva explains the steps. Clearing the app's storage in
 Android, or uninstalling Cuneva, deletes everything it holds, including the backups inside the app.
 Files you saved elsewhere stay until you delete them.
+
+## The website
+
+This part is about the website, <https://vanam-san.github.io/cuneva/>, not the app. The website
+counts visits with [Umami](https://umami.is/), running on a server of the maintainer
+(`analytics.vanam.dev`). It records the page, the site that linked to it, and the browser,
+operating system, device type, screen size, language and country. It sets no cookies, and does
+nothing if your browser sends **Do Not Track**.
+
+GitHub Pages hosts the website, so GitHub's privacy statement (below) applies to it too.
 
 ## GitHub
 

@@ -107,3 +107,11 @@ $RECYCLE.BIN/
 # Logs
 # ---------------------------------------------------------------------------
 *.log
+
+# ---------------------------------------------------------------------------
+# Website (website/): build cache and pages copied from the repository's documents
+# ---------------------------------------------------------------------------
+website/.astro/
+website/src/content/docs/privacy.md
+website/src/content/docs/changelog.md
+website/src/content/docs/developers/

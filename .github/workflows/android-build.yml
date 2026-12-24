@@ -72,7 +72,7 @@ jobs:
         # Checked first so a release without signing secrets fails in seconds, not after
         # the build. Android refuses to install an unsigned APK.
         run: |
-          echo "::error::No ANDROID_KEYSTORE_BASE64 secret. A release APK must be signed; add the Android secrets (doc/development.md, Releases)."
+          echo "::error::No ANDROID_KEYSTORE_BASE64 secret. A release APK must be signed; add the Android secrets (docs/development.md, Releases)."
           exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0

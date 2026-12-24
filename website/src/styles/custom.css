@@ -1,0 +1,55 @@
+/* The teal and clay of the app icon. */
+:root {
+  --sl-color-accent-low: #0b3b37;
+  --sl-color-accent: #0f766e;
+  --sl-color-accent-high: #a7e8df;
+}
+:root[data-theme='light'] {
+  --sl-color-accent-low: #d3f1ec;
+  --sl-color-accent: #0f766e;
+  --sl-color-accent-high: #0b4a45;
+}
+
+/* Markdown puts neighbouring images in one paragraph. Two fit across a phone. */
+.shots > p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 1rem;
+}
+.shots img {
+  flex: 1 1 8rem;
+  min-width: 0;
+  max-width: 15rem;
+  height: auto;
+  margin: 0 !important;
+}
+.sl-markdown-content img {
+  border-radius: 0.75rem;
+}
+.shot img {
+  max-width: min(20rem, 100%);
+}
+
+pre.mermaid {
+  overflow-x: auto;
+  background: none;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 0.5rem;
+}
+/* Natural size: Starlight would shrink a wide diagram until its text is unreadable. */
+pre.mermaid svg {
+  display: block;
+  max-width: none;
+  margin-inline: auto;
+}
+
+/* Light screenshots need an edge on a light page, and dark ones on a dark page. */
+.shots img,
+.shot img {
+  border: 1px solid var(--sl-color-gray-5);
+}
+.shots.tablet img {
+  flex-basis: 14rem;
+  max-width: 24rem;
+}

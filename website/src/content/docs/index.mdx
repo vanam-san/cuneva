@@ -1,0 +1,59 @@
+---
+title: Cuneva
+description: A private expense tracker and budget for Android phones and tablets. Your records stay on your device, in one file you own.
+template: splash
+head:
+  - tag: title
+    content: Cuneva, a private expense tracker and budget for Android
+hero:
+  tagline: A private expense tracker and budget for Android. Your records stay on your device, in one file you own.
+  image:
+    file: ../../../public/favicon.svg
+  actions:
+    - text: Install
+      link: /cuneva/guide/install/
+      icon: right-arrow
+    - text: View on GitHub
+      link: https://github.com/vanam-san/cuneva
+      icon: external
+      variant: minimal
+---
+
+import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components'
+
+<div class="shots">
+
+![Dashboard with money to budget, net worth, income and spending this month](../../../../docs/screenshots/phone-dashboard.png)
+![Income flowing into spending groups and what was left over](../../../../docs/screenshots/phone-visualizations.png)
+![Budget for a month with income, assigned and available money](../../../../docs/screenshots/phone-budget.png)
+![Transactions grouped by day, with search, filters and an add button](../../../../docs/screenshots/phone-transactions.png)
+
+</div>
+
+## Why Cuneva
+
+<CardGrid>
+  <Card title="Private by design" icon="seti:lock">
+    No account, no server, no ads and no tracking in the app. It does not even have permission to use the internet.
+  </Card>
+  <Card title="Yours to keep" icon="document">
+    Everything is in one file. A backup made on one Android device restores on any other, and you can export to CSV, Excel or JSON.
+  </Card>
+  <Card title="Free and open source" icon="open-book">
+    MIT licensed, with the full source on GitHub.
+  </Card>
+  <Card title="Phones and tablets" icon="laptop">
+    One app for both, with charts in two columns on a tablet.
+  </Card>
+</CardGrid>
+
+## What it does
+
+<CardGrid>
+  <LinkCard title="Track your money" href="/cuneva/guide/transactions/" description="Expenses, income, transfers, splits, payees and tags." />
+  <LinkCard title="Plan with a budget" href="/cuneva/guide/budget/" description="Give each category an amount, and carry over what is left." />
+  <LinkCard title="Remember your bills" href="/cuneva/guide/schedules/" description="Repeating bills and income, with private reminders." />
+  <LinkCard title="Import statements" href="/cuneva/guide/import-export/" description="CSV, OFX/QFX, QIF, CAMT.053 and MT940, with a preview and undo." />
+  <LinkCard title="See where it goes" href="/cuneva/guide/dashboards/" description="Your own dashboards, reports and 15 charts." />
+  <LinkCard title="Keep it safe" href="/cuneva/guide/backups/" description="Backup files you can encrypt, and an optional app lock." />
+</CardGrid>

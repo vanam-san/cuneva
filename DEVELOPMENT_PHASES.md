@@ -4,7 +4,7 @@ Status: **approved 2026-12-15; Phases 0–1 accepted, Phase 2 complete (2026-12-
 (2026-12-16); Phase 4 accepted (2026-12-17); Phase 5 complete (2026-12-17), awaiting acceptance; Phase 6 complete (2026-12-19), awaiting acceptance; Phase 7 complete (2026-12-20); Phase 8 complete (2026-12-20); Phase 9 complete (2026-12-20), awaiting acceptance.** Use with
 [PROJECT_SHEET.md](PROJECT_SHEET.md) and `AGENTS.md`. Each phase ends at a gate with a completion
 report: what changed, the commands run and their real results, what is untested, and the risks.
-Work stops at every gate for the owner's go-ahead. Every phase refreshes `doc/` when it changes
+Work stops at every gate for the owner's go-ahead. Every phase refreshes `docs/` when it changes
 architecture, dependencies or history.
 
 > **Scope change (2026-12-16): Cuneva is Android only** (PROJECT_SHEET D10). Phases 3–9 below are
@@ -432,7 +432,7 @@ mobile. Currency tests cover the cases below.
 ## Phase 9 — Quality, docs and the first release (1.2.0)
 
 **Work:** Accessibility pass, error and empty states, a performance check, a no-network check,
-README and user guide (backup, restore, password reset), CHANGELOG, `doc/` refresh, and the
+README and user guide (backup, restore, password reset), CHANGELOG, `docs/` refresh, and the
 release PR `chore(release): v1.0.0` (released as v1.2.0, see the result). **Name clearance (D1):** search the IP India and USPTO registers, Google Play and the domain for "Cuneva"
 before tagging the release (see PROJECT_SHEET §10).
 **Gate:** The definition of done in PROJECT_SHEET §8 is met with evidence. The release PR is ready
@@ -452,7 +452,7 @@ for `APPROVE PR`.
 | Fresh-install restore, new password | Pass | Debug build: 10,001 transactions exported unencrypted through the system dialog → `pm clear` → wizard restore → new password → balances, count, budget and Unicode identical; old password refused, new one unlocks. Release 1.2.0: golden v3 backup restored on a cleared install with a new password; old password refused. |
 | Local release test (1.2.0) | Pass (emulator), 20/20 | Signed with a throwaway key (never committed). `Cuneva_1.2.0_arm64-v8a.apk` 21.54 MiB, `.aab` 8.58 MiB, `sha256sum -c` OK, `apksigner` v2 and `jarsigner` verified, manifest marks both signed. On the emulator (arm64 through ARM translation): 0.1.0 release installed and set up → 1.2.0 installed over it (versionCode 1000 → 1002000) → unlock screen with data kept, wrong password refused, the 0.1.0 password unlocks; the menu shows "Version 1.2.0"; not debuggable; no crashes. |
 | Name check (D1) | Partly done | PROJECT_SHEET §10: USPTO no CUNEVA marks (CUNOVA, classes include 9 and 42); Google Play no Cuneva app; cuneva.com taken (marketplace), cuneva.app taken, cuneva.in free. **IP India not checked**: the old register returned 503 and the new portal needs a signed-in account. |
-| Docs | Done | `docs/user-guide.md` (first start, backups, restore, forgotten passwords), README status and features, CHANGELOG (`[1.2.0] - 2026-12-20`), `doc/` refreshed. Starter leftovers removed: the eight demo screenshots in `docs/screenshots/`, four unused form widgets (date picker, date range picker, file drop zone, multi-select), `useNativeAction`, `utils/time` and the unused packages `/vue-table`, `vee-validate`, `-validate/zod` and `zod`. README and docs describe only what the app has. |
+| Docs | Done | `docs/user-guide.md` (first start, backups, restore, forgotten passwords), README status and features, CHANGELOG (`[1.2.0] - 2026-12-20`), `docs/` refreshed. Starter leftovers removed: the eight demo screenshots in `docs/screenshots/`, four unused form widgets (date picker, date range picker, file drop zone, multi-select), `useNativeAction`, `utils/time` and the unused packages `/vue-table`, `vee-validate`, `-validate/zod` and `zod`. README and docs describe only what the app has. |
 | Version | 1.2.0 | All version files 1.2.0, Android versionCode 1002000. The GitHub repository keeps the starter's tag `v1.1.0` (on `59281df`), which `release:check` counts as a release, so the owner chose 1.2.0 over deleting the tag. `release:check --release --tag v1.2.0` passes in a clone with that tag; `release:notes` passes. |
 | Seven checks | Pass | lint, typecheck, Vitest 15 files / 398 tests, build, `cargo fmt --check`, `clippy -D warnings`, `cargo test` 220 passed, 3 ignored. |
 
