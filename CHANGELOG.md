@@ -9,6 +9,8 @@ that project's history is in its own changelog.
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-24
+
 ### Changed
 
 - New transactions you add start as Cleared; choose Not cleared for one your bank has not shown yet.
