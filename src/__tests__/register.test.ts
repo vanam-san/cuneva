@@ -262,6 +262,16 @@ describe('ledger components', () => {
     editor.unmount()
   })
 
+  it('keeps every side panel clear of the status and gesture bars', () => {
+    const files = import.meta.glob<string>(['../components/**/*.vue', '../pages/**/*.vue', '!../components/ui/**'], { query: '?raw', import: 'default', eager: true })
+    const panels = Object.entries(files).flatMap(([file, text]) => (text.match(/<SheetContent\b[^>]*>/g) ?? []).map((tag) => ({ file, tag })))
+    expect(panels.length).toBeGreaterThanOrEqual(3)
+    for (const { file, tag } of panels) {
+      expect(tag, file).toMatch(/\bpt-safe\b/)
+      expect(tag, file).toMatch(/\bpb-safe\b/)
+    }
+  })
+
   it('refuses a split whose parts do not add up', async () => {
     const cash = await ledger.accountCreate({ name: 'Cash', type: 'cash', currency: 'INR', onBudget: true, openingDate: '2026-01-01' })
     await useLedgerStore().load(true)

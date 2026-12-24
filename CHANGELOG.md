@@ -13,6 +13,10 @@ that project's history is in its own changelog.
 
 - New transactions you add start as Cleared; choose Not cleared for one your bank has not shown yet.
 
+### Fixed
+
+- The title of the Filters panel on Transactions no longer sits under the phone's status bar.
+
 ## [1.6.0] - 2026-12-23
 
 ### Added

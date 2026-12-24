@@ -516,7 +516,7 @@ defineExpose({ openEditor })
 
     <!-- Filters -->
     <Sheet v-model:open="filtersOpen">
-      <SheetContent side="right" class="w-full overflow-y-auto sm:max-w-sm">
+      <SheetContent side="right" class="w-full overflow-y-auto pt-safe pb-safe sm:max-w-sm">
         <SheetHeader>
           <SheetTitle>Filters</SheetTitle>
           <SheetDescription>Every filter applies at once.</SheetDescription>
