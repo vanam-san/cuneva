@@ -53,7 +53,7 @@ const payeeName = ref('')
 const categoryId = ref('')
 const categoryTouched = ref(false)
 const notes = ref('')
-const cleared = ref<ClearedState>('uncleared')
+const cleared = ref<ClearedState>('cleared')
 const tagIds = ref<string[]>([])
 const splitOn = ref(false)
 const parts = ref<Part[]>([])
@@ -172,7 +172,7 @@ function reset() {
     payeeName.value = ''
     categoryId.value = ''
     notes.value = ''
-    cleared.value = 'uncleared'
+    cleared.value = 'cleared'
     tagIds.value = []
     splitOn.value = false
     parts.value = []

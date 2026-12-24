@@ -22,6 +22,7 @@ import {
 import type { Transaction } from '@/services/ledger'
 import { __resetPreviewLedger, previewLedger as ledger } from '@/services/ledger/preview'
 import { formatMoney, useLedgerStore } from '@/stores/ledger'
+import { chooseOption, selectField } from './selectHelpers'
 
 describe('register periods', () => {
   it('finds weeks (Monday first) and months, across year ends and leap days', () => {
@@ -226,6 +227,38 @@ describe('ledger components', () => {
     const [saved] = await ledger.transactionList()
     expect(saved).toMatchObject({ accountId: cash.id, amount: -25000, categoryId: groceries.id })
     expect(editor.emitted('saved')).toHaveLength(1)
+    editor.unmount()
+  })
+
+  it('starts a new transaction as cleared, and keeps the status of one being edited', async () => {
+    const cash = await ledger.accountCreate({ name: 'Cash', type: 'cash', currency: 'INR', onBudget: true, openingDate: '2026-01-01' })
+    await useLedgerStore().load(true)
+    const submit = async () => {
+      document.getElementById('transaction-form')!.dispatchEvent(new Event('submit'))
+      await flushPromises()
+    }
+    const add = async (amount: string, choose?: string) => {
+      const editor = mount(TransactionEditor, { props: { open: true, defaultAccountId: cash.id }, attachTo: document.body })
+      await flushPromises()
+      expect(selectField('tx-cleared')?.textContent?.trim()).toBe('Cleared')
+      const field = document.getElementById('tx-amount') as HTMLInputElement
+      field.value = amount
+      field.dispatchEvent(new Event('input'))
+      if (choose) await chooseOption('tx-cleared', choose)
+      await nextTick()
+      await submit()
+      editor.unmount()
+      return (await ledger.transactionList()).find((t) => t.amount === -Number(amount) * 100)!
+    }
+    expect((await add('10')).cleared).toBe('cleared')
+    const pending = await add('20', 'Not cleared')
+    expect(pending.cleared).toBe('uncleared')
+
+    const editor = mount(TransactionEditor, { props: { open: true, transaction: pending }, attachTo: document.body })
+    await flushPromises()
+    expect(selectField('tx-cleared')?.textContent?.trim()).toBe('Not cleared')
+    await submit()
+    expect((await ledger.transactionList()).find((t) => t.id === pending.id)!.cleared).toBe('uncleared')
     editor.unmount()
   })
 
