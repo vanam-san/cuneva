@@ -101,7 +101,7 @@ export function useScheduleDuties() {
       autoPosted.value = [...autoPosted.value, ...result.posted]
       await ledger.changed()
       toast.success(`${result.posted.length} scheduled transaction${result.posted.length === 1 ? '' : 's'} posted`, {
-        description: result.capped ? 'Some schedules had more missed dates; the rest post next time.' : 'They are uncleared until your statement shows them.',
+        description: result.capped ? 'Some schedules had more missed dates; the rest post next time.' : 'They are marked as cleared.',
         action: { label: 'Review', onClick: () => void router.push('/schedules') },
         duration: 10_000,
       })

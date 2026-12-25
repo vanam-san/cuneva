@@ -52,6 +52,11 @@ fn validate(conn: &Connection, input: &AccountInput) -> AppResult<String> {
     let name = clean_name(&input.name, "account name", 100)?;
     check_date(&input.opening_date, "opening date")?;
     check_notes(&input.notes)?;
+    if input.account_type == AccountType::EmergencyFund && input.on_budget {
+        return Err(AppError::Invalid(
+            "an emergency fund stays out of the budget".into(),
+        ));
+    }
     let currency = currencies::get(conn, &input.currency)?;
     if !currency.enabled {
         return Err(AppError::Invalid(format!(
@@ -172,6 +177,29 @@ pub(crate) mod tests {
             notes: String::new(),
             sort_order: 0,
         }
+    }
+
+    #[test]
+    fn an_emergency_fund_is_always_off_budget() {
+        let mut conn = test_conn();
+        let mut fund = input("Runway", "INR", true);
+        fund.account_type = AccountType::EmergencyFund;
+        assert!(matches!(create(&conn, &fund), Err(AppError::Invalid(_))));
+        fund.on_budget = false;
+        let acc = create(&conn, &fund).unwrap();
+        assert_eq!(acc.account_type, AccountType::EmergencyFund);
+        fund.on_budget = true;
+        assert!(update(&mut conn, &acc.id, &fund).is_err());
+        assert!(
+            conn.execute("UPDATE accounts SET on_budget = 1 WHERE id = ?1", [&acc.id])
+                .is_err(),
+            "the schema refuses it as well"
+        );
+        // An existing savings account can become the emergency fund.
+        let savings = create(&conn, &input("Savings", "INR", true)).unwrap();
+        let mut change = input("Savings", "INR", false);
+        change.account_type = AccountType::EmergencyFund;
+        assert!(!update(&mut conn, &savings.id, &change).unwrap().on_budget);
     }
 
     #[test]

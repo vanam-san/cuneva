@@ -80,7 +80,7 @@ const what = computed(() => {
       <DialogHeader>
         <DialogTitle>Post “{{ item?.name }}”</DialogTitle>
         <DialogDescription>
-          Due {{ item ? dayLabel(item.dueDate, today, settings.locale) : '' }}. {{ what }}. It is added as uncleared.
+          Due {{ item ? dayLabel(item.dueDate, today, settings.locale) : '' }}. {{ what }}. It is added as cleared.
         </DialogDescription>
       </DialogHeader>
       <form id="post-form" class="space-y-4" novalidate @submit.prevent="post">

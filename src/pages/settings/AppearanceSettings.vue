@@ -40,7 +40,7 @@ function reset() {
         <CardDescription>System follows your operating system and updates automatically.</CardDescription>
       </CardHeader>
       <CardContent>
-        <div class="grid grid-cols-3 gap-3" role="radiogroup" aria-label="Theme">
+        <div class="grid grid-cols-[repeat(auto-fit,minmax(4rem,1fr))] gap-3" role="radiogroup" aria-label="Theme">
           <button
             v-for="mode in THEME_MODES"
             :key="mode"
@@ -69,7 +69,7 @@ function reset() {
                 </div>
               </div>
             </div>
-            <span class="flex items-center gap-1.5 text-sm font-medium">
+            <span class="flex flex-wrap items-center gap-x-1.5 text-sm font-medium">
               <component :is="modeMeta[mode].icon" class="size-4" />
               {{ modeMeta[mode].label }}
             </span>

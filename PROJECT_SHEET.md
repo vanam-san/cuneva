@@ -61,7 +61,7 @@ Timestamps are ISO-8601 UTC.
 |---|---|
 | `meta` | `db_id` (UUID made when the file is created), `schema_version`, `created_at`, `created_on_platform` |
 | `settings` | Base currency, first day of the week or month, theme, backup schedule. (Auto-lock settings are device-local, in `access.json`.) |
-| `accounts` | name, type (cash, checking, savings, credit_card, loan, investment, asset, other), currency, on_budget, opening balance, archived |
+| `accounts` | name, type (cash, checking, savings, emergency_fund, credit_card, loan, investment, asset, other), currency, on_budget, opening balance, archived |
 | `category_groups`, `categories` | Expense and income groups (Actual style), hidden flag, sort order |
 | `payees` | Merchant or payee, default category |
 | `tags`, `transaction_tags` | Free tags (Sure style) |
@@ -90,7 +90,7 @@ This covers a malformed restored file as well as bugs.
 |---|---|
 | First run | Choose **Create new** or **Restore from backup**, then set the admin password, or skip it after a warning (D26). Restore also sets a new password, or none. |
 | Lock | Unlock screen; manual lock; auto-lock after N minutes idle (default 5); lock when the app goes to the background (on by default, after a 30 s grace period, paused while a system file picker is open; can be switched off); slower retries after repeated failures. |
-| Accounts | CRUD, archive, balances per account and in total, net worth (assets minus liabilities), off-budget accounts |
+| Accounts | CRUD, archive, balances per account and in total, net worth (assets minus liabilities), off-budget accounts, an emergency fund that is always off budget (D30) |
 | Transactions | CRUD, transfers between accounts, splits, cleared and reconciled state, search, filters (date, account, category, payee, tag, amount), bulk edit and delete. **Day, week and month views.** |
 | Fast entry | A floating **quick-add** button with a large amount pad, on phones and tablets. **Choosing a payee fills in its usual category.** (The keyboard-first register and command palette are not in v1.0, D9.) |
 | Alerts (local) | Local OS notifications, never email or webhooks: a category reaching 80% or 100% of its budget, a bill due in N days, an overdue scheduled item. Each can be switched off. |
@@ -268,6 +268,7 @@ Visual Studio. Every check and build runs through `scripts/docker.ps1`.
 | D27 | Monthly budget and unbudgeted categories | **Decided 2026-12-20:** an optional overall monthly budget, off by default: one amount in the base currency that applies from the month it is set until changed (0 turns it off). Each month has its amount plus what was left the month before; an overspend is not carried, so the next month starts from its amount again. "Spent" is the expense-category activity of budget accounts, as on the Budget page. It is shown on the Budget page, the dashboard and the Visualizations page, and is separate from the envelope maths. Schema 4 (`monthly_budget`). Also: an expense category with nothing assigned and nothing carried in that month is unbudgeted. It is never counted or alerted as overspent, and what it spent is taken from next month's "To budget" whatever its rollover setting. |
 | D28 | Custom dashboards | **Decided 2026-12-23:** dashboards are saved as one value in the `settings` table (`cuneva:dashboards`), so backups carry them and no schema change is needed. Like other preferences they can be read while the app is locked, though no screen shows them then; they hold names the user typed and account IDs, never account names or amounts. At most 10 dashboards of 30 items. A chart of a deleted account says so and never falls back to all accounts. Items a version does not know are left out. |
 | D29 | Website | **Decided 2026-12-24:** a public website with the user guide, built with Astro Starlight in `website/` and hosted on GitHub Pages. It counts visits with Umami. The app stays local-only, with no analytics. `doc/` is merged into `docs/`, without the technical and release logs. |
+| D30 | Emergency fund and cleared by default | **Decided 2026-12-25:** a new account type, `emergency_fund` ("Emergency fund / runway"), holds money that is never part of "To budget". It is always off budget (checked in Rust and by SQLite) and counts as an asset in net worth. Migration 0005 rebuilds `accounts`; schema 5, and older backups still restore. The app does not work out how many months the fund lasts. Also: every new transaction starts as cleared, including those posted from a schedule. |
 
 
 ## 10. Name check: "Cuneva" (checked 2026-12-15, web search only; not legal advice)

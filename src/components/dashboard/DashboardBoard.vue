@@ -36,7 +36,7 @@ function configure(item: DashboardItem) {
 </script>
 
 <template>
-  <ul class="grid gap-6 md:grid-cols-2" :aria-label="dashboard.name">
+  <ul class="grid grid-cols-1 gap-6 md:grid-cols-2" :aria-label="dashboard.name">
     <li v-for="(item, i) in items" :key="item.id" class="flex min-w-0 flex-col gap-2" :class="fullWidth[i] ? 'md:col-span-2' : ''" :data-item="item.kind">
       <div v-if="editing" class="bg-muted flex items-center gap-1 rounded-lg p-1 pl-3">
         <span class="min-w-0 flex-1 truncate text-sm font-medium">{{ titleOf(item) }}</span>

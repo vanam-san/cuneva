@@ -39,7 +39,7 @@ import type {
   TransactionSummary,
   TransferInput,
 } from './types'
-import { LIABILITY_TYPES } from './types'
+import { LIABILITY_TYPES, OFF_BUDGET_TYPES } from './types'
 
 /**
  * **Preview data only.** A localStorage stand-in for the Rust ledger, so the UI can be built
@@ -392,14 +392,14 @@ function postOne(s: Store, schedule: Schedule, date: string, amount = schedule.a
     if (amount > 0) fail('a scheduled transfer moves money out of its account')
     const pair = buildTransfer(
       s,
-      { fromAccountId: schedule.accountId, toAccountId: schedule.transferAccountId, date, amount: -amount, payeeId: schedule.payeeId, categoryId: schedule.categoryId, notes, scheduleId: schedule.id },
+      { fromAccountId: schedule.accountId, toAccountId: schedule.transferAccountId, date, amount: -amount, payeeId: schedule.payeeId, categoryId: schedule.categoryId, notes, cleared: 'cleared', scheduleId: schedule.id },
       [newId(), newId()],
       newId(),
     )
     s.transactions.push(...pair)
     return pair
   }
-  const input = fillFromRules(s, { accountId: schedule.accountId, date, amount, payeeId: schedule.payeeId, categoryId: schedule.categoryId, notes, scheduleId: schedule.id })
+  const input = fillFromRules(s, { accountId: schedule.accountId, date, amount, payeeId: schedule.payeeId, categoryId: schedule.categoryId, notes, cleared: 'cleared', scheduleId: schedule.id })
   const t = buildTransaction(s, input, newId())
   s.transactions.push(t)
   return [t]
@@ -1285,6 +1285,7 @@ function toAccount(store: Store, input: AccountInput, id: string): Account {
   checkMinor(input.openingBalance ?? 0, 'opening balance')
   const c = currency(store, input.currency)
   if (!c.enabled) fail(`switch on ${c.code} in Settings → Currencies first`)
+  if (input.onBudget && OFF_BUDGET_TYPES.includes(input.type)) fail('an emergency fund stays out of the budget')
   return {
     id,
     name,

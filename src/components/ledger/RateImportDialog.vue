@@ -136,7 +136,7 @@ const changes = computed(() => (preview.value ? preview.value.newCount + preview
         <p v-if="error" class="text-destructive text-sm" role="alert">{{ error }}</p>
 
         <template v-if="preview && !loading">
-          <div class="grid gap-3 sm:grid-cols-2">
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div class="space-y-1 sm:col-span-2">
               <Label for="rate-layout">The file is</Label>
               <NativeSelect id="rate-layout" :model-value="preview.layout" class="w-full" @update:model-value="(v) => setLayout(String(v))">

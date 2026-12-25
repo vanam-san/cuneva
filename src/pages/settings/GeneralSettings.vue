@@ -55,7 +55,7 @@ async function resetSettings() {
             <p class="text-muted-foreground text-sm">Reduce animations and transitions.</p>
           </div>
           <Select :model-value="store.settings.motion" @update:model-value="(v) => (store.settings.motion = v as MotionPreference)">
-            <SelectTrigger id="motion" class="w-40"><SelectValue /></SelectTrigger>
+            <SelectTrigger id="motion" class="w-36 sm:w-40"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="system">Follow system</SelectItem>
               <SelectItem value="reduce">Reduce</SelectItem>

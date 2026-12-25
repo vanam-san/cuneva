@@ -482,7 +482,7 @@ defineExpose({ openEditor })
             {{ dayLabel((lines[item.index] as { date: string }).date, today, settings.locale) }}
           </h3>
         </template>
-        <div v-else class="grid gap-2 pb-2 md:grid-cols-2">
+        <div v-else class="grid grid-cols-1 gap-2 pb-2 md:grid-cols-2">
           <TransactionRow
             v-for="tx in (lines[item.index] as { txs: Transaction[] }).txs"
             :key="tx.id"

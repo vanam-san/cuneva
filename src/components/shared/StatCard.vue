@@ -29,7 +29,7 @@ withDefaults(
         <component :is="icon" v-if="icon" class="size-4" aria-hidden="true" />
       </div>
       <Skeleton v-if="loading" class="h-8 w-28" />
-      <p v-else class="text-2xl font-semibold tracking-tight tabular-nums">{{ value }}</p>
+      <p v-else class="text-lg font-semibold tracking-tight whitespace-nowrap tabular-nums sm:text-2xl">{{ value }}</p>
       <div v-if="delta !== undefined || hint" class="flex items-center gap-1.5 text-xs">
         <span
           v-if="delta !== undefined && !loading"

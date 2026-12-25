@@ -4,6 +4,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { toast } from 'vue-sonner'
 import EChart from '@/components/charts/EChart.vue'
+import TotalsCard from '@/components/charts/TotalsCard.vue'
 import { chartView } from '@/components/charts/chartViews'
 import AddToDashboard from '@/components/dashboard/AddToDashboard.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
@@ -180,15 +181,7 @@ async function exportCsv() {
     </Alert>
 
     <template v-else>
-      <div class="grid grid-cols-3 gap-3">
-        <Card v-for="s in totals" :key="s.label" class="gap-0 py-0">
-          <CardContent class="p-3 sm:p-4">
-            <p class="text-muted-foreground text-xs sm:text-sm">{{ s.label }}</p>
-            <Skeleton v-if="loading" class="mt-1 h-6 w-20" />
-            <p v-else class="truncate text-base font-semibold tabular-nums sm:text-xl" :title="money(s.value)">{{ money(s.value) }}</p>
-          </CardContent>
-        </Card>
-      </div>
+      <TotalsCard :items="totals.map((s) => ({ label: s.label, value: money(s.value) }))" :loading="loading" />
 
       <Alert v-if="report?.missingRates">
         <TriangleAlertIcon aria-hidden="true" />

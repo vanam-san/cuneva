@@ -30,8 +30,9 @@ const money = (minor: number) => formatMoney(minor, budget.value?.currency ?? le
       <span class="text-destructive">{{ error }}</span>
       <Button size="sm" variant="outline" @click="load">Try again</Button>
     </div>
-    <div v-else class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <StatCard title="To budget" :value="money(budget?.toBudget ?? 0)" :icon="PiggyBankIcon" :loading="loading" :hint="budget && budget.toBudget < 0 ? 'More assigned than came in' : 'Money without a job yet'" />
+    <!-- Two or four in a row while the amounts fit; a card with a longer amount takes a row of its own. -->
+    <div v-else class="flex flex-wrap gap-3 *:flex-1 *:basis-[calc(50%-0.375rem)] *:lg:basis-[calc(25%-0.5625rem)]">
+      <StatCard title="To budget" :value="money(budget?.toBudget ?? 0)" :icon="PiggyBankIcon" :loading="loading" :hint="budget && budget.toBudget < 0 ? 'More assigned than came in' : undefined" />
       <StatCard title="Net worth" :value="money(worth?.net ?? 0)" :icon="LandmarkIcon" :loading="loading" :hint="`Debts ${money(worth?.liabilities ?? 0)}`" />
       <StatCard title="Income this month" :value="money(report?.income ?? 0)" :icon="TrendingUpIcon" :loading="loading" />
       <StatCard title="Spent this month" :value="money(-(report?.expense ?? 0))" :icon="TrendingDownIcon" :loading="loading" />

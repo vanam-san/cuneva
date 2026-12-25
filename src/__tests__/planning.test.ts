@@ -249,13 +249,15 @@ describe('preview backend: rules and schedules', () => {
       ['2026-12-30', false],
     ])
     const posted = await ledger.schedulePost(rent.id, '2026-11-30', { amount: -2600000 })
-    expect(posted[0]).toMatchObject({ amount: -2600000, date: '2026-11-30', cleared: 'uncleared', scheduleId: rent.id })
+    expect(posted[0]).toMatchObject({ amount: -2600000, date: '2026-11-30', cleared: 'cleared', scheduleId: rent.id })
     await expect(ledger.schedulePost(rent.id, '2026-11-30')).rejects.toThrow()
     expect((await ledger.scheduleSkip(rent.id, '2026-12-30')).nextDate).toBe('2027-01-30')
 
     const sip = await ledger.scheduleCreate({ name: 'SIP', accountId: account.id, amount: -500000, frequency: { unit: 'month', interval: 1, monthDay: 5 }, startDate: '2026-10-05', autoPost: true })
     const first = await ledger.scheduleAutoPost('2026-12-19')
     expect(first.posted.map((p) => p.date)).toEqual(['2026-10-05', '2026-11-05', '2026-12-05'])
+    const rows = await ledger.transactionList()
+    expect(first.posted.map((p) => rows.find((t) => t.id === p.transactionId)!.cleared)).toEqual(['cleared', 'cleared', 'cleared'])
     expect((await ledger.scheduleList()).find((s) => s.id === sip.id)!.nextDate).toBe('2027-01-05')
     // The clock set back: nothing is posted.
     expect(await ledger.scheduleAutoPost('2026-12-01')).toMatchObject({ clockBack: true, posted: [] })

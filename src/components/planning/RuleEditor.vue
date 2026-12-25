@@ -203,7 +203,7 @@ const FIELDS: { id: Field; label: string }[] = [
       </DialogHeader>
 
       <form id="rule-form" class="space-y-5" novalidate @submit.prevent="save">
-        <div class="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
           <div class="space-y-2">
             <Label for="rule-name">Name</Label>
             <Input id="rule-name" v-model="name" maxlength="100" autocomplete="off" placeholder="Food delivery" required />

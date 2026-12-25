@@ -301,7 +301,7 @@ async function skipPassword() {
             Open backup
           </Button>
         </form>
-        <dl v-if="summary" class="bg-muted/50 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-md p-3 text-sm" aria-label="Backup contents">
+        <dl v-if="summary" class="bg-muted/50 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 rounded-md p-3 text-sm" aria-label="Backup contents">
           <dt class="text-muted-foreground">Made</dt>
           <dd>{{ formatWhen(summary.createdAt) }}</dd>
           <dt class="text-muted-foreground">Contains</dt>

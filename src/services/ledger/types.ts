@@ -52,9 +52,11 @@ export interface RateInEffect {
   source: RateSource
 }
 
-export const ACCOUNT_TYPES = ['cash', 'checking', 'savings', 'credit_card', 'loan', 'investment', 'asset', 'other'] as const
+export const ACCOUNT_TYPES = ['cash', 'checking', 'savings', 'emergency_fund', 'credit_card', 'loan', 'investment', 'asset', 'other'] as const
 export type AccountType = (typeof ACCOUNT_TYPES)[number]
 export const LIABILITY_TYPES: readonly AccountType[] = ['credit_card', 'loan']
+/** Kept out of the budget whatever the form says. */
+export const OFF_BUDGET_TYPES: readonly AccountType[] = ['emergency_fund']
 
 export interface Account {
   id: string

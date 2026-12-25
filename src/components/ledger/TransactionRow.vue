@@ -40,6 +40,10 @@ const detail = computed(() => {
 })
 
 const tags = computed(() => props.tx.tagIds.map((id) => ledger.tagById.get(id)?.name).filter(Boolean))
+/** The line under the title. A transfer has no category, so only the parts that exist are joined. */
+const summary = computed(() =>
+  [detail.value, props.showAccount ? account.value : '', tags.value.length ? `#${tags.value.join(' #')}` : ''].filter(Boolean).join(' · '),
+)
 const label = computed(() => `${title.value}, ${amount.value}, ${props.tx.date}${props.tx.cleared !== 'uncleared' ? `, ${props.tx.cleared}` : ''}`)
 
 function activate() {
@@ -72,9 +76,7 @@ function activate() {
     </div>
     <div class="min-w-0 flex-1">
       <p class="truncate text-sm font-medium">{{ title }}</p>
-      <p class="text-muted-foreground truncate text-xs">
-        {{ detail }}<template v-if="showAccount"> · {{ account }}</template><template v-if="tags.length"> · #{{ tags.join(' #') }}</template>
-      </p>
+      <p class="text-muted-foreground truncate text-xs">{{ summary }}</p>
     </div>
     <div class="flex shrink-0 flex-col items-end gap-0.5">
       <span class="text-sm font-semibold tabular-nums" :class="tx.amount > 0 ? 'text-emerald-600 dark:text-emerald-400' : ''">{{ amount }}</span>

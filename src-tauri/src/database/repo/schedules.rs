@@ -367,7 +367,7 @@ fn write_posting(
                     payee_id: s.payee_id.clone(),
                     category_id: s.category_id.clone(),
                     notes,
-                    cleared: ClearedState::Uncleared,
+                    cleared: ClearedState::Cleared,
                     tag_ids: Vec::new(),
                     schedule_id: Some(s.id.clone()),
                 },
@@ -382,7 +382,7 @@ fn write_posting(
                 payee_id: s.payee_id.clone(),
                 category_id: s.category_id.clone(),
                 notes,
-                cleared: ClearedState::Uncleared,
+                cleared: ClearedState::Cleared,
                 tag_ids: Vec::new(),
                 splits: Vec::new(),
                 foreign: None,
@@ -395,7 +395,7 @@ fn write_posting(
 }
 
 /// Post the schedule's next date (`date`) now, with the changes made in the sheet. The new
-/// transaction is uncleared and dated on the due date unless the sheet changed it.
+/// transaction is cleared and dated on the due date unless the sheet changed it.
 pub fn post(
     conn: &mut Connection,
     id: &str,
@@ -761,7 +761,7 @@ mod posting_tests {
         assert_eq!(posted[0].date, "2026-10-31");
         assert_eq!(posted[0].amount, m(-2_500_000));
         assert_eq!(posted[0].schedule_id.as_deref(), Some(s.id.as_str()));
-        assert_eq!(posted[0].cleared, ClearedState::Uncleared);
+        assert_eq!(posted[0].cleared, ClearedState::Cleared);
         assert_eq!(
             get(&conn, &s.id).unwrap().next_date.as_deref(),
             Some("2026-11-30")

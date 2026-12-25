@@ -9,6 +9,27 @@ that project's history is in its own changelog.
 
 ## [Unreleased]
 
+### Added
+
+- Emergency fund / runway: a new account type for money you keep aside. It counts in your net worth
+  but never in To budget.
+
+### Changed
+
+- Transactions posted from a schedule start as Cleared too.
+- Spending in Reports shows every category as its own bar, with its amount, instead of grouping the
+  smaller ones as "Everything else".
+- Income, expense and net in Reports and Visualizations are listed in rows on a phone.
+- The To budget card no longer says "Money without a job yet".
+
+### Fixed
+
+- Long category, account and payee names no longer push rows and forms past the edge of the screen.
+- Large amounts show in full in Reports, Budget, Accounts and on dashboards.
+- The figures that pop up on a chart no longer cover the buttons and menu, and now go away by
+  themselves, or when you tap elsewhere or scroll.
+- Transfers in the transactions list no longer start their second line with a stray dot.
+
 ## [1.7.0] - 2026-12-24
 
 ### Changed

@@ -82,6 +82,8 @@ pub enum AccountType {
     Cash,
     Checking,
     Savings,
+    /// Money set aside for emergencies (runway). Always off budget.
+    EmergencyFund,
     CreditCard,
     Loan,
     Investment,
@@ -90,10 +92,11 @@ pub enum AccountType {
 }
 
 impl AccountType {
-    pub const ALL: [AccountType; 8] = [
+    pub const ALL: [AccountType; 9] = [
         Self::Cash,
         Self::Checking,
         Self::Savings,
+        Self::EmergencyFund,
         Self::CreditCard,
         Self::Loan,
         Self::Investment,
@@ -106,6 +109,7 @@ impl AccountType {
             Self::Cash => "cash",
             Self::Checking => "checking",
             Self::Savings => "savings",
+            Self::EmergencyFund => "emergency_fund",
             Self::CreditCard => "credit_card",
             Self::Loan => "loan",
             Self::Investment => "investment",

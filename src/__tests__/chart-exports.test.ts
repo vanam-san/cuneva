@@ -84,6 +84,21 @@ describe('chart exports', () => {
     w.unmount()
   })
 
+  it('gives every spending category its own bar, with nothing folded away', async () => {
+    const spend = (await ledger.categoryTree()).filter((g) => g.kind === 'expense').flatMap((g) => g.categories)
+    const bank = (await ledger.accountList(true))[0]!
+    for (const c of spend) await ledger.transactionCreate({ accountId: bank.id, date: '2026-06-12', amount: -5000, categoryId: c.id })
+    const w = await open(ReportsPage, '/reports')
+    const { option, label } = charts(w)[0]! as { option: { yAxis: { data: string[] }; series: { type: string; data: { value: number }[] }[] }; label: string }
+    expect(option.series[0]!.type).toBe('bar')
+    // Every category, plus the spending that has none.
+    expect([...option.yAxis.data].sort()).toEqual([...spend.map((c) => c.name), 'No category'].sort())
+    expect(label).not.toContain('Everything else')
+    const values = option.series[0]!.data.map((d) => d.value)
+    expect(values).toEqual([...values].sort((a, b) => a - b))
+    w.unmount()
+  })
+
   it('keeps every report chart and its CSV as it was', async () => {
     const w = await open(ReportsPage, '/reports')
     const drawn = []

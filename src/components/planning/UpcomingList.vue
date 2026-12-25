@@ -93,9 +93,9 @@ defineExpose({ load })
     <ul v-else class="divide-y">
       <li v-for="o in items" :key="`${o.scheduleId}:${o.date}`" class="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
         <div class="min-w-0 flex-1 basis-40">
-          <p class="flex items-center gap-2 truncate text-sm font-medium">
-            {{ o.name }}
-            <RepeatIcon v-if="o.autoPost" class="text-muted-foreground size-3.5" aria-label="Posts automatically" />
+          <p class="flex items-center gap-2 text-sm font-medium">
+            <span class="truncate">{{ o.name }}</span>
+            <RepeatIcon v-if="o.autoPost" class="text-muted-foreground size-3.5 shrink-0" aria-label="Posts automatically" />
           </p>
           <p class="text-xs" :class="o.overdue ? 'text-destructive font-medium' : 'text-muted-foreground'">
             {{ when(o) }}<template v-if="o.dueDate !== o.date"> (moved off a weekend)</template>
