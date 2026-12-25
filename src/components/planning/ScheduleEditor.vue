@@ -170,7 +170,7 @@ const canSave = computed(() => !!name.value.trim() && !!accountId.value && !!amo
           <ToggleGroupItem value="transfer" class="flex-1" :disabled="ledger.openAccounts.length < 2">Transfer</ToggleGroupItem>
         </ToggleGroup>
 
-        <div class="grid gap-4 sm:grid-cols-2">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div class="space-y-2">
             <Label for="schedule-name">Name</Label>
             <Input id="schedule-name" v-model="name" maxlength="100" autocomplete="off" placeholder="Rent" required />
@@ -240,7 +240,7 @@ const canSave = computed(() => !!name.value.trim() && !!accountId.value && !!amo
           </div>
         </fieldset>
 
-        <div class="grid gap-4 sm:grid-cols-2">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div class="space-y-2">
             <Label for="schedule-start">First date</Label>
             <Input id="schedule-start" v-model="startDate" type="date" required />
@@ -278,7 +278,7 @@ const canSave = computed(() => !!name.value.trim() && !!accountId.value && !!amo
           <div class="flex items-start justify-between gap-4">
             <div>
               <Label for="schedule-auto">Post automatically</Label>
-              <p class="text-muted-foreground text-xs">When you open Cuneva on or after the due date, it is added as uncleared. Best for fixed amounts such as rent or a SIP.</p>
+              <p class="text-muted-foreground text-xs">When you open Cuneva on or after the due date, it is added as cleared. Best for fixed amounts such as rent or a SIP.</p>
             </div>
             <Switch id="schedule-auto" v-model="autoPost" />
           </div>

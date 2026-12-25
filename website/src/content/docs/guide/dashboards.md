@@ -27,13 +27,13 @@ Your dashboards are part of your backups.
 
 <div class="shots">
 
-![Income against expense for the last six months](../../../../../docs/screenshots/phone-reports.png)
+![Income, expense and net for the last six months, and a bar for every spending category](../../../../../docs/screenshots/phone-reports.png)
 
 </div>
 
 | Report | Shows |
 |---|---|
-| Spending by category | Your largest categories |
+| Spending by category | Every category you spent in, largest first |
 | Income vs expense | Money in and out for each month |
 | Cash flow | What each month added or took, and the running total |
 | Net worth | What you have, what you owe and the difference, by month |
@@ -55,6 +55,9 @@ Your dashboards are part of your backups.
 | Account balances | Balances at the end of every month |
 
 Most charts can show any period, and one account or all of them.
+
+Tap a chart to see the figures at that point. They go away after a few seconds, or when you tap
+somewhere else or scroll.
 
 ## Save a chart
 

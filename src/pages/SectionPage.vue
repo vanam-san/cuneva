@@ -27,7 +27,7 @@ const child = computed(() => (slug.value ? section.value?.children?.find((c) => 
         <CardDescription>What this section will do, from the project sheet.</CardDescription>
       </CardHeader>
       <CardContent>
-        <ul class="grid gap-2 sm:grid-cols-2">
+        <ul class="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <li v-for="feature in section.features" :key="feature" class="flex items-start gap-2 text-sm">
             <CheckIcon class="text-primary mt-0.5 size-4 shrink-0" />
             {{ feature }}

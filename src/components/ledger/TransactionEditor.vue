@@ -482,7 +482,7 @@ const KINDS: { value: Kind; label: string }[] = [
             <GlobeIcon aria-hidden="true" />
             {{ foreignOn ? `Paid in ${currency}` : 'Paid in another currency' }}
           </Button>
-          <fieldset v-if="foreignOn" class="grid gap-3 rounded-lg border p-3 sm:grid-cols-2">
+          <fieldset v-if="foreignOn" class="grid grid-cols-1 gap-3 rounded-lg border p-3 sm:grid-cols-2">
             <legend class="px-1 text-sm font-medium">Another currency</legend>
             <div class="space-y-1">
               <Label for="tx-foreign-currency">Currency</Label>
@@ -518,7 +518,7 @@ const KINDS: { value: Kind; label: string }[] = [
           </fieldset>
         </div>
 
-        <div class="grid gap-4 sm:grid-cols-2">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div class="space-y-2">
             <Label for="tx-account">{{ kind === 'transfer' ? 'From account' : 'Account' }}</Label>
             <NativeSelect id="tx-account" v-model="accountId" class="w-full">
@@ -591,7 +591,7 @@ const KINDS: { value: Kind; label: string }[] = [
           </Button>
           <fieldset v-if="splitOn" class="space-y-3 rounded-lg border p-3">
             <legend class="px-1 text-sm font-medium">Parts</legend>
-            <div v-for="(part, i) in parts" :key="i" class="grid grid-cols-[1fr_auto] gap-2 sm:grid-cols-[7rem_1fr_auto]">
+            <div v-for="(part, i) in parts" :key="i" class="grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:grid-cols-[7rem_minmax(0,1fr)_auto]">
               <Input v-model="part.amount" inputmode="decimal" :aria-label="`Part ${i + 1} amount`" class="tabular-nums" />
               <CategorySelect
                 v-model="part.categoryId"

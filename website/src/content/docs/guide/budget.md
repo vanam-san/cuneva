@@ -16,6 +16,8 @@ amount for each category. As you spend, each category shows what is still availa
 
 - **Copy last month** starts from the amounts you used the month before.
 - If **To budget** goes below zero, you have assigned more than came in. Lower an amount.
+- Money in an [emergency fund](/cuneva/guide/accounts/#emergency-fund) or another account outside the
+  budget is not part of **To budget**.
 - A transaction with no category counts nowhere in the budget. Cuneva tells you when there are any.
 
 ## What happens at the end of the month

@@ -29,7 +29,7 @@ and account, and how often it repeats. You can also:
 - **Auto-post** adds it for you when you open Cuneva on or after the due date. It suits fixed
   amounts such as rent.
 
-Posted transactions start as **not cleared** until your bank shows them.
+Posted transactions start as **cleared**. Choose **Not cleared** on one your bank has not shown yet.
 
 ## Reminders
 

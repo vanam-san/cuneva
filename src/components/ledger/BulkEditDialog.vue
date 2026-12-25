@@ -109,7 +109,7 @@ async function apply() {
             <NativeSelectOption v-for="(label, value) in CLEARED_LABEL" :key="value" :value="value">{{ label }}</NativeSelectOption>
           </NativeSelect>
         </div>
-        <div v-if="ledger.tags.length" class="grid gap-4 sm:grid-cols-2">
+        <div v-if="ledger.tags.length" class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div class="space-y-2">
             <Label for="bulk-add-tag">Add tag</Label>
             <NativeSelect id="bulk-add-tag" v-model="addTag" class="w-full">

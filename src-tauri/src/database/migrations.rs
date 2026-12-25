@@ -42,6 +42,12 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: include_str!("../../migrations/0004_monthly_budget.sql"),
         rebuilds_tables: false,
     },
+    Migration {
+        version: 5,
+        name: "emergency_fund",
+        sql: include_str!("../../migrations/0005_emergency_fund.sql"),
+        rebuilds_tables: true,
+    },
 ];
 
 pub fn latest_version() -> i64 {
@@ -123,7 +129,7 @@ mod tests {
     fn migrate_is_idempotent() {
         let mut conn = Connection::open_in_memory().unwrap();
         let first = migrate(&mut conn).unwrap();
-        assert_eq!(first, vec![1, 2, 3, 4]);
+        assert_eq!(first, vec![1, 2, 3, 4, 5]);
         assert_eq!(current_version(&conn).unwrap(), latest_version());
         let second = migrate(&mut conn).unwrap();
         assert!(second.is_empty());
@@ -160,7 +166,7 @@ mod tests {
         ))
         .unwrap();
 
-        assert_eq!(migrate(&mut conn).unwrap(), vec![2, 3, 4]);
+        assert_eq!(migrate(&mut conn).unwrap(), vec![2, 3, 4, 5]);
         let linked: i64 = conn
             .query_row(
                 "SELECT count(*) FROM transactions WHERE import_batch_id = ?1",
@@ -191,6 +197,104 @@ mod tests {
                 ["00000000-0000-7000-8000-0000000000bc", a],
             )
             .is_err()
+        );
+    }
+
+    /// Migration 5 rebuilds `accounts`, which almost every ledger table points to.
+    #[test]
+    fn migration_5_keeps_accounts_and_everything_linked_to_them() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        conn.pragma_update(None, "foreign_keys", "ON").unwrap();
+        for m in &MIGRATIONS[..4] {
+            if m.rebuilds_tables {
+                conn.pragma_update(None, "foreign_keys", "OFF").unwrap();
+            }
+            apply(&mut conn, m).unwrap();
+            conn.pragma_update(None, "foreign_keys", "ON").unwrap();
+        }
+        let a = "00000000-0000-7000-8000-00000000000a";
+        let b = "00000000-0000-7000-8000-00000000000b";
+        let pair = "00000000-0000-7000-8000-0000000000aa";
+        conn.execute_batch(&format!(
+            "INSERT INTO accounts (id, name, type, currency, on_budget, opening_balance, opening_date,
+                                   archived, sort_order, notes, created_at, updated_at)
+                  VALUES ('{a}', 'A', 'savings', 'INR', 1, 12345, '2026-01-01', 0, 3, 'n', 'c1', 'u1'),
+                         ('{b}', 'B', 'loan', 'INR', 0, -500, '2026-01-02', 1, 4, '', 'c2', 'u2');
+             INSERT INTO import_mappings (account_id, mapping) VALUES ('{a}', '{{}}');
+             INSERT INTO transactions (id, account_id, date, amount)
+                  VALUES ('00000000-0000-7000-8000-000000000001', '{a}', '2026-01-02', -500);
+             INSERT INTO ledger_edits (group_id) VALUES ('{pair}');
+             INSERT INTO transactions (id, account_id, date, amount, transfer_id)
+                  VALUES ('00000000-0000-7000-8000-000000000002', '{a}', '2026-01-03', -700, '{pair}'),
+                         ('00000000-0000-7000-8000-000000000003', '{b}', '2026-01-03', 700, '{pair}');
+             DELETE FROM ledger_edits;"
+        ))
+        .unwrap();
+        let dump = |conn: &Connection| -> Vec<String> {
+            let mut stmt = conn
+                .prepare(
+                    "SELECT id || '|' || name || '|' || type || '|' || currency || '|' || on_budget
+                            || '|' || opening_balance || '|' || opening_date || '|' || archived
+                            || '|' || sort_order || '|' || notes || '|' || created_at || '|' || updated_at
+                       FROM accounts ORDER BY id",
+                )
+                .unwrap();
+            stmt.query_map([], |r| r.get(0))
+                .unwrap()
+                .collect::<Result<_, _>>()
+                .unwrap()
+        };
+        let schema = |conn: &Connection| -> Vec<String> {
+            let mut stmt = conn
+                .prepare(
+                    "SELECT type || ' ' || name || ' ' || sql FROM sqlite_master
+                      WHERE sql IS NOT NULL AND name <> 'accounts' ORDER BY type, name",
+                )
+                .unwrap();
+            stmt.query_map([], |r| r.get(0))
+                .unwrap()
+                .collect::<Result<_, _>>()
+                .unwrap()
+        };
+        let (rows, objects) = (dump(&conn), schema(&conn));
+
+        assert_eq!(migrate(&mut conn).unwrap(), vec![5]);
+        assert_eq!(dump(&conn), rows);
+        assert_eq!(
+            schema(&conn),
+            objects,
+            "every other table, index, view and trigger is unchanged"
+        );
+        let linked: i64 = conn
+            .query_row(
+                "SELECT (SELECT count(*) FROM transactions) + (SELECT count(*) FROM import_mappings)",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(linked, 4);
+        // The new type is accepted off budget only, and the old rules still hold.
+        let add = |id: &str, name: &str, kind: &str, on_budget: i64| {
+            conn.execute(
+                "INSERT INTO accounts (id, name, type, currency, on_budget, opening_date)
+                      VALUES (?1, ?2, ?3, 'INR', ?4, '2026-01-01')",
+                rusqlite::params![id, name, kind, on_budget],
+            )
+        };
+        let c = "00000000-0000-7000-8000-00000000000c";
+        assert!(add(c, "C", "emergency_fund", 1).is_err());
+        assert!(add(c, "C", "piggy", 0).is_err());
+        assert!(add(c, "a", "cash", 1).is_err(), "names stay unique");
+        add(c, "C", "emergency_fund", 0).unwrap();
+        assert!(
+            conn.execute("DELETE FROM accounts WHERE id = ?1", [a])
+                .is_err(),
+            "an account with transactions cannot be deleted"
+        );
+        assert!(
+            conn.execute("UPDATE accounts SET currency = 'USD' WHERE id = ?1", [a])
+                .is_err(),
+            "the currency trigger is back"
         );
     }
 

@@ -150,14 +150,14 @@ async function removeTag(t: Tag) {
             <PlusIcon aria-hidden="true" /> Add group
           </Button>
         </div>
-        <div class="grid gap-4 md:grid-cols-2">
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
           <Card v-for="g in section.groups" :key="g.id" :class="g.hidden ? 'opacity-70' : ''">
             <CardHeader class="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
-              <CardTitle class="flex items-center gap-2 text-base">
-                {{ g.name }}
+              <CardTitle class="flex min-w-0 items-center gap-2 text-base">
+                <span class="truncate py-0.5" :title="g.name">{{ g.name }}</span>
                 <Badge v-if="g.hidden" variant="outline">Hidden</Badge>
               </CardTitle>
-              <div class="flex">
+              <div class="flex shrink-0">
                 <Button variant="ghost" size="icon" :aria-label="`Rename ${g.name}`" @click="open({ what: 'group', group: g, kind: g.kind })">
                   <PencilIcon aria-hidden="true" />
                 </Button>

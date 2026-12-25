@@ -686,7 +686,7 @@ async function restore() {
         </form>
 
         <template v-else-if="pending">
-          <dl class="bg-muted/50 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-md p-3 text-sm">
+          <dl class="bg-muted/50 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 rounded-md p-3 text-sm">
             <dt class="text-muted-foreground">Made</dt>
             <dd>{{ pendingWhen }}</dd>
             <template v-if="pending.from === 'file' && pending.summary">

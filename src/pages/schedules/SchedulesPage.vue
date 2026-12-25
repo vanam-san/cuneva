@@ -116,7 +116,7 @@ function next(s: Schedule) {
       <RepeatIcon aria-hidden="true" />
       <AlertDescription>
         Posted automatically since Cuneva opened: {{ autoPosted.map((p) => `${p.name} (${dayLabel(p.date, today, settings.locale)})`).join(', ') }}.
-        They are uncleared; edit or delete them in <RouterLink to="/transactions" class="underline underline-offset-4">Transactions</RouterLink>.
+        They are marked as cleared; edit or delete them in <RouterLink to="/transactions" class="underline underline-offset-4">Transactions</RouterLink>.
       </AlertDescription>
     </Alert>
 

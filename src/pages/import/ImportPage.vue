@@ -284,7 +284,7 @@ async function exportAll(format: ExportFormat) {
         </CardDescription>
       </CardHeader>
       <CardContent class="space-y-4">
-        <div class="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
           <div class="space-y-2">
             <Label for="imp-account">Into account</Label>
             <NativeSelect id="imp-account" v-model="accountId" class="w-full" :disabled="!!preview || working" @change="preview && runPreview()">
@@ -352,7 +352,7 @@ async function exportAll(format: ExportFormat) {
           <AlertDescription>{{ w }}</AlertDescription>
         </Alert>
 
-        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div class="space-y-2">
             <Label for="imp-format">File type</Label>
             <NativeSelect id="imp-format" :model-value="preview.format" class="w-full" @update:model-value="(v) => setOption('format', v as StatementFormat)">
@@ -388,7 +388,7 @@ async function exportAll(format: ExportFormat) {
               {{ preview.csv.mappingSource === 'saved' ? 'Saved for this account' : preview.csv.mappingSource === 'guessed' ? 'Guessed' : 'Your choice' }}
             </Badge>
           </h3>
-          <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <div v-for="f in CSV_FIELDS" :key="f.field" class="space-y-1">
               <Label :for="`col-${f.field}`">{{ f.label }}</Label>
               <NativeSelect :id="`col-${f.field}`" :model-value="columnOf(f.field)" class="w-full" @update:model-value="(v) => setColumn(f.field, String(v ?? ''))">

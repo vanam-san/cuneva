@@ -191,7 +191,7 @@ function rateText(code: string, rate: string) {
               <div class="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  class="flex min-w-0 flex-1 items-center gap-2 text-left"
+                  class="flex min-w-0 flex-1 basis-44 items-center gap-2 text-left"
                   :aria-expanded="open === c.code"
                   :aria-controls="`rates-${c.code}`"
                   @click="open = open === c.code ? null : c.code"

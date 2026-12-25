@@ -39,7 +39,7 @@ const links = [
       </CardContent>
     </Card>
 
-    <ul class="grid gap-2">
+    <ul class="grid grid-cols-1 gap-2">
       <li v-for="l in links" :key="l.to">
         <RouterLink
           :to="l.to"

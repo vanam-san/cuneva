@@ -189,19 +189,19 @@ const incomeName = (id: string | null) => (id ? (ledger.categoryById.get(id)?.na
 
     <template v-else>
       <Card>
-        <CardContent class="grid gap-4 p-4 sm:grid-cols-4 sm:p-5">
-          <div class="sm:col-span-1">
+        <CardContent class="flex flex-col gap-4 p-4 sm:flex-row sm:flex-wrap sm:p-5">
+          <div class="sm:flex-1">
             <p class="text-muted-foreground text-sm">To budget</p>
             <Skeleton v-if="loading" class="mt-1 h-8 w-32" />
-            <p v-else class="text-2xl font-semibold tabular-nums" :class="view && view.toBudget < 0 ? 'text-destructive' : ''">{{ money(view?.toBudget ?? 0) }}</p>
+            <p v-else class="text-2xl font-semibold whitespace-nowrap tabular-nums" :class="view && view.toBudget < 0 ? 'text-destructive' : ''">{{ money(view?.toBudget ?? 0) }}</p>
             <p v-if="view && view.toBudget < 0 && !loading" class="text-destructive text-xs">More is assigned than came in. Lower an amount or add income.</p>
           </div>
-          <div v-for="item in totals" :key="item.label">
+          <div v-for="item in totals" :key="item.label" class="sm:flex-1">
             <p class="text-muted-foreground text-sm">{{ item.label }}</p>
             <Skeleton v-if="loading" class="mt-1 h-6 w-24" />
-            <p v-else class="text-lg font-medium tabular-nums">{{ money(item.value) }}</p>
+            <p v-else class="text-lg font-medium whitespace-nowrap tabular-nums">{{ money(item.value) }}</p>
           </div>
-          <p v-if="view && !loading" class="text-muted-foreground text-xs sm:col-span-4">
+          <p v-if="view && !loading" class="text-muted-foreground text-xs sm:basis-full">
             Carried in from last month: {{ money(view.carriedToBudget, 'exceptZero') }}. Spent this month: {{ money(-view.activity) }}.
           </p>
         </CardContent>

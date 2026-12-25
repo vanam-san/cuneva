@@ -128,7 +128,7 @@ async function reconcile() {
       <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div class="min-w-0">
           <h1 class="flex flex-wrap items-center gap-2 text-2xl font-semibold tracking-tight">
-            {{ account.name }}
+            <span class="min-w-0 wrap-anywhere">{{ account.name }}</span>
             <Badge v-if="account.archived" variant="outline"><ArchiveIcon aria-hidden="true" /> Archived</Badge>
             <Badge v-if="!account.onBudget" variant="secondary">Off-budget</Badge>
           </h1>
@@ -145,23 +145,24 @@ async function reconcile() {
         </div>
       </div>
 
-      <div class="grid gap-4 sm:grid-cols-3">
+      <!-- Side by side while the amounts fit, then one below the other. -->
+      <div class="flex flex-col gap-4 sm:flex-row sm:flex-wrap *:sm:flex-1">
         <Card>
           <CardContent class="pt-6">
             <p class="text-muted-foreground text-sm">Balance</p>
-            <p class="text-2xl font-semibold tabular-nums">{{ money(balance?.balance ?? account.openingBalance) }}</p>
+            <p class="text-2xl font-semibold whitespace-nowrap tabular-nums">{{ money(balance?.balance ?? account.openingBalance) }}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent class="pt-6">
             <p class="text-muted-foreground text-sm">Cleared balance</p>
-            <p class="text-2xl font-semibold tabular-nums">{{ money(balance?.clearedBalance ?? account.openingBalance) }}</p>
+            <p class="text-2xl font-semibold whitespace-nowrap tabular-nums">{{ money(balance?.clearedBalance ?? account.openingBalance) }}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent class="pt-6">
             <p class="text-muted-foreground text-sm">Opening balance</p>
-            <p class="text-2xl font-semibold tabular-nums">{{ money(account.openingBalance) }}</p>
+            <p class="text-2xl font-semibold whitespace-nowrap tabular-nums">{{ money(account.openingBalance) }}</p>
             <p class="text-muted-foreground text-xs">on {{ account.openingDate }}</p>
           </CardContent>
         </Card>

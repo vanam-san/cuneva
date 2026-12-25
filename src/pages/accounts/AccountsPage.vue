@@ -30,7 +30,7 @@ const sections = computed(() => {
   return [
     { title: 'Budget accounts', hint: 'Spending from these counts in the budget.', accounts: sort(visible.filter((a) => a.onBudget && !ledger.isLiability(a))) },
     { title: 'Cards and loans', hint: 'What you owe.', accounts: sort(visible.filter((a) => ledger.isLiability(a))) },
-    { title: 'Off-budget', hint: 'Investments and other assets: net worth only.', accounts: sort(visible.filter((a) => !a.onBudget && !ledger.isLiability(a))) },
+    { title: 'Off-budget', hint: 'Emergency fund, investments and other assets: net worth only.', accounts: sort(visible.filter((a) => !a.onBudget && !ledger.isLiability(a))) },
   ].filter((s) => s.accounts.length)
 })
 
@@ -64,7 +64,7 @@ const archivedCount = computed(() => ledger.accounts.filter((a) => a.archived).l
 
     <template v-else-if="ledger.loaded">
       <!-- Net worth -->
-      <section v-if="ledger.totals.length" aria-labelledby="net-worth" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <section v-if="ledger.totals.length" aria-labelledby="net-worth" class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-4">
         <h2 id="net-worth" class="sr-only">Net worth</h2>
         <Card v-for="t in ledger.totals" :key="t.currency">
           <CardHeader class="pb-2">
@@ -86,20 +86,20 @@ const archivedCount = computed(() => ledger.accounts.filter((a) => a.archived).l
         <Button @click="dialogOpen = true"><PlusIcon aria-hidden="true" /> Add account</Button>
       </div>
 
-      <section v-for="s in sections" :key="s.title" class="space-y-2" :aria-label="s.title">
+      <section v-for="s in sections" :key="s.title" class="@container space-y-2" :aria-label="s.title">
         <div>
           <h2 class="text-base font-semibold">{{ s.title }}</h2>
           <p class="text-muted-foreground text-xs">{{ s.hint }}</p>
         </div>
-        <ul class="grid gap-2 md:grid-cols-2">
+        <ul class="grid grid-cols-1 gap-2 @2xl:grid-cols-2">
           <li v-for="a in s.accounts" :key="a.id">
             <RouterLink
               :to="`/accounts/${a.id}`"
               class="bg-card hover:bg-muted/50 focus-visible:ring-ring flex items-center gap-3 rounded-lg border p-3 transition-colors outline-none focus-visible:ring-2"
             >
               <div class="min-w-0 flex-1">
-                <p class="flex items-center gap-2 truncate font-medium">
-                  {{ a.name }}
+                <p class="flex items-center gap-2 font-medium">
+                  <span class="truncate">{{ a.name }}</span>
                   <Badge v-if="a.archived" variant="outline"><ArchiveIcon aria-hidden="true" /> Archived</Badge>
                 </p>
                 <p class="text-muted-foreground text-xs">

@@ -109,18 +109,22 @@ function ringOption(c: ChartContext, h: Helpers, data: Slice[], radius: [string,
   }
 }
 
-function barOption(c: ChartContext, h: Helpers, slices: Slice[]): EChartsOption {
+/** One bar per slice, the first on top. With `amounts`, each bar ends with its amount. */
+function barOption(c: ChartContext, h: Helpers, slices: Slice[], amounts = false): EChartsOption {
   const rows = [...slices].reverse()
+  const longest = Math.max(0, ...rows.map((r) => h.money(r.value).length))
   return {
     tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, valueFormatter: h.tooltipMoney },
-    grid: { left: 8, right: 24, top: 8, bottom: 8, containLabel: true },
-    xAxis: h.valueAxis,
-    yAxis: { type: 'category', data: rows.map((r) => r.name), axisLabel: { width: 110, overflow: 'truncate' } },
+    // The axis leaves room for its own labels, but not for the amounts after the bars.
+    grid: { left: 8, right: amounts ? longest * 7 + 12 : 24, top: 8, bottom: 8, containLabel: true },
+    xAxis: amounts ? { ...h.valueAxis, splitNumber: 2, splitLine: { show: false } } : h.valueAxis,
+    yAxis: { type: 'category', data: rows.map((r) => r.name), axisLabel: { width: 110, overflow: 'truncate', ...(amounts ? { interval: 0 } : {}) } },
     series: [
       {
         type: 'bar',
         barMaxWidth: 20,
         itemStyle: { borderRadius: [0, 4, 4, 0] },
+        ...(amounts ? { label: { show: true, position: 'right' as const, color: c.theme.text, fontSize: 11, formatter: (p: { value: unknown }) => h.money(Number(p.value)) } } : {}),
         data: rows.map((r) => ({ value: r.value, itemStyle: { color: r.name === EVERYTHING_ELSE ? c.theme.muted : c.theme.primary } })),
       },
     ],
@@ -479,7 +483,7 @@ const balances: Builder = (c, h) => {
 // ---------------------------------------------------------------------- reports
 
 /** The parts every report chart shares. */
-function reportView(c: ChartContext, h: Helpers, name: string, title: string, rest: Pick<ChartView, 'option' | 'csv' | 'empty'>): ChartView {
+function reportView(c: ChartContext, h: Helpers, name: string, title: string, rest: Pick<ChartView, 'option' | 'csv' | 'empty'> & Partial<ChartView>): ChartView {
   return {
     description: `In ${h.cur}, at the rate in effect on each date.`,
     label: `${title}, ${c.from} to ${c.to}`,
@@ -499,10 +503,12 @@ const reportAxis = (h: Helpers, months: string[], legend: Row = { top: 0 }) => (
 
 const reportSpending: Builder = (c, h) => {
   const spending = c.report?.spending ?? []
-  const named = spending.map((s) => ({ name: h.categoryName(s.categoryId), value: s.amount }))
-  const top = named.length <= 8 ? named : [...named.slice(0, 7), { name: EVERYTHING_ELSE, value: named.slice(7).reduce((sum, s) => sum + s.value, 0) }]
+  // Every category has its own bar: nothing is folded into “Everything else”.
+  const all = spending.map((s) => ({ name: h.categoryName(s.categoryId), value: s.amount }))
   return reportView(c, h, 'spending', 'Spending', {
-    option: ringOption(c, h, top, ['40%', '70%'], '45%'),
+    option: barOption(c, h, all, true),
+    label: `Spending, ${c.from} to ${c.to}: ${list(all, h.money)}.`,
+    height: barHeight(all.length),
     csv: () =>
       toCsv(spending, [
         { header: 'Category', value: (s) => h.categoryName(s.categoryId) },

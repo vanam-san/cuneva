@@ -3,16 +3,15 @@ import { ChartNetworkIcon, CircleAlertIcon, InfoIcon, TriangleAlertIcon } from '
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import CatalogueChart from '@/components/charts/CatalogueChart.vue'
+import TotalsCard from '@/components/charts/TotalsCard.vue'
 import { BUDGET_MONTHS } from '@/components/charts/chartViews'
 import AddToDashboard from '@/components/dashboard/AddToDashboard.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
-import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { useChartContext } from '@/composables/useChartContext'
 import { CHARTS } from '@/config/charts'
@@ -173,20 +172,10 @@ const tiles = computed(() => {
     </Alert>
 
     <template v-else>
-      <div class="grid grid-cols-3 gap-3">
-        <Card v-for="s in tiles" :key="s.label" class="gap-0 py-0">
-          <CardContent class="p-3 sm:p-4">
-            <p class="text-muted-foreground text-xs sm:text-sm">{{ s.label }}</p>
-            <Skeleton v-if="busy" class="mt-1 h-6 w-20" />
-            <template v-else>
-              <p class="truncate text-base font-semibold tabular-nums sm:text-xl" :title="money(s.value)">{{ money(s.value) }}</p>
-              <p v-if="s.was !== null" class="text-muted-foreground truncate text-xs tabular-nums" :title="`Period before: ${money(s.was)}`">
-                Before: {{ money(s.was) }}
-              </p>
-            </template>
-          </CardContent>
-        </Card>
-      </div>
+      <TotalsCard
+        :items="tiles.map((s) => ({ label: s.label, value: money(s.value), hint: s.was === null ? undefined : `Before: ${money(s.was)}` }))"
+        :loading="busy"
+      />
 
       <Alert v-if="data?.missingRates">
         <TriangleAlertIcon aria-hidden="true" />
@@ -197,7 +186,7 @@ const tiles = computed(() => {
         </AlertDescription>
       </Alert>
 
-      <div class="grid gap-6 md:grid-cols-2">
+      <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
         <CatalogueChart
           v-for="(c, i) in charts"
           :key="c.id"

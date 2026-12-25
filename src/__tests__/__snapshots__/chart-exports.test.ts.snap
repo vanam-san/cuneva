@@ -3,68 +3,130 @@
 exports[`chart exports > keeps every report chart and its CSV as it was > charts 1`] = `
 [
   {
-    "label": "Spending, 2026-01-01 to 2026-06-15",
+    "label": "Spending, 2026-01-01 to 2026-06-15: Fuel ₹5,421.00, Food delivery ₹4,821.00, Dining out ₹4,221.00, Groceries ₹3,621.00, Cooking gas ₹3,021.00, Water ₹2,421.00, Electricity ₹1,821.00, Home maintenance ₹1,221.00, Rent ₹621.00, No category ₹123.45.",
     "option": {
-      "legend": {
-        "bottom": 0,
-        "type": "scroll",
+      "grid": {
+        "bottom": 8,
+        "containLabel": true,
+        "left": 8,
+        "right": 75,
+        "top": 8,
       },
       "series": [
         {
-          "center": [
-            "50%",
-            "45%",
-          ],
+          "barMaxWidth": 20,
           "data": [
             {
-              "name": "Fuel",
-              "value": 542100,
+              "itemStyle": {
+                "color": "#888888",
+              },
+              "value": 12345,
             },
             {
-              "name": "Food delivery",
-              "value": 482100,
+              "itemStyle": {
+                "color": "#888888",
+              },
+              "value": 62100,
             },
             {
-              "name": "Dining out",
-              "value": 422100,
+              "itemStyle": {
+                "color": "#888888",
+              },
+              "value": 122100,
             },
             {
-              "name": "Groceries",
-              "value": 362100,
-            },
-            {
-              "name": "Cooking gas",
-              "value": 302100,
-            },
-            {
-              "name": "Water",
-              "value": 242100,
-            },
-            {
-              "name": "Electricity",
+              "itemStyle": {
+                "color": "#888888",
+              },
               "value": 182100,
             },
             {
-              "name": "Everything else",
-              "value": 196545,
+              "itemStyle": {
+                "color": "#888888",
+              },
+              "value": 242100,
+            },
+            {
+              "itemStyle": {
+                "color": "#888888",
+              },
+              "value": 302100,
+            },
+            {
+              "itemStyle": {
+                "color": "#888888",
+              },
+              "value": 362100,
+            },
+            {
+              "itemStyle": {
+                "color": "#888888",
+              },
+              "value": 422100,
+            },
+            {
+              "itemStyle": {
+                "color": "#888888",
+              },
+              "value": 482100,
+            },
+            {
+              "itemStyle": {
+                "color": "#888888",
+              },
+              "value": 542100,
             },
           ],
           "itemStyle": {
-            "borderColor": "#888888",
-            "borderWidth": 2,
+            "borderRadius": [
+              0,
+              4,
+              4,
+              0,
+            ],
           },
           "label": {
-            "show": false,
+            "color": "#888888",
+            "fontSize": 11,
+            "position": "right",
+            "show": true,
           },
-          "radius": [
-            "40%",
-            "70%",
-          ],
-          "type": "pie",
+          "type": "bar",
         },
       ],
       "tooltip": {
-        "trigger": "item",
+        "axisPointer": {
+          "type": "shadow",
+        },
+        "trigger": "axis",
+      },
+      "xAxis": {
+        "axisLabel": {},
+        "splitLine": {
+          "show": false,
+        },
+        "splitNumber": 2,
+        "type": "value",
+      },
+      "yAxis": {
+        "axisLabel": {
+          "interval": 0,
+          "overflow": "truncate",
+          "width": 110,
+        },
+        "data": [
+          "No category",
+          "Rent",
+          "Home maintenance",
+          "Electricity",
+          "Water",
+          "Cooking gas",
+          "Groceries",
+          "Dining out",
+          "Food delivery",
+          "Fuel",
+        ],
+        "type": "category",
       },
     },
   },

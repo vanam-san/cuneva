@@ -83,6 +83,8 @@ flowchart TB
 
 - **Migrations** are numbered SQL files tracked by `PRAGMA user_version`. Each runs in its own
   transaction. A file with a newer schema than the app is refused.
+- **Accounts** outside the budget count only in net worth. An emergency fund (D30) is always one of
+  them: the form, Rust and a `CHECK` in SQLite all refuse it in the budget.
 - **Money** is an integer number of minor units, never a float. Rates are exact decimal strings, and
   conversion rounds half to even. `src/lib/money.ts` mirrors `money.rs`.
 - **Queries** bind every value; SQL text comes only from fixed strings.
@@ -135,7 +137,8 @@ flowchart TB
   open view to refresh.
 - **Charts:** `config/charts.ts` lists all 15, and `chartViews.ts` turns data into each chart, its
   spoken label and its CSV. Dashboards, Reports and Visualizations share them. Charts load near the
-  screen, and ECharts only with the first chart.
+  screen, and ECharts only with the first chart. `EChart.vue` keeps a chart's popup under the app's
+  own bars and closes it on a tap elsewhere, on scrolling, or after 4 seconds on a touch screen.
 - **Dashboards** (D28): `lib/dashboards.ts` holds the rules and ignores saved items it does not know.
   Items with the same period and account share one request.
 - **Errors** are logged on the device and shown as a message. A failed page shows **Try again**, and

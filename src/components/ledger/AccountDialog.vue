@@ -11,7 +11,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { TYPE_LABEL } from '@/lib/accounts'
 import { minorToPad, parseAmountInput, todayIso } from '@/lib/register'
 import { errorMessage } from '@/services/db'
-import { ACCOUNT_TYPES, ledgerBackend, type Account, type AccountType } from '@/services/ledger'
+import { ACCOUNT_TYPES, OFF_BUDGET_TYPES, ledgerBackend, type Account, type AccountType } from '@/services/ledger'
 import { useLedgerStore } from '@/stores/ledger'
 
 /** Create or edit an account. */
@@ -49,9 +49,14 @@ watch(
   { immediate: true },
 )
 
-// Cards and loans usually sit outside the budget; their payments are transfers.
+const alwaysOffBudget = computed(() => OFF_BUDGET_TYPES.includes(type.value))
+
+// Cards and loans usually sit outside the budget; their payments are transfers. An emergency
+// fund is always outside it.
 watch(type, (t, old) => {
-  if (!props.account && old && (t === 'credit_card' || t === 'loan' || t === 'investment')) onBudget.value = t === 'credit_card'
+  if (alwaysOffBudget.value) onBudget.value = false
+  else if (!props.account && old && (t === 'credit_card' || t === 'loan' || t === 'investment')) onBudget.value = t === 'credit_card'
+  else if (!props.account && old && OFF_BUDGET_TYPES.includes(old)) onBudget.value = true
 })
 
 async function save() {
@@ -99,7 +104,7 @@ async function save() {
           <Label for="acc-name">Name</Label>
           <Input id="acc-name" v-model="name" maxlength="100" required autocomplete="off" />
         </div>
-        <div class="grid gap-4 sm:grid-cols-2">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div class="space-y-2">
             <Label for="acc-type">Type</Label>
             <NativeSelect id="acc-type" v-model="type" class="w-full">
@@ -127,9 +132,11 @@ async function save() {
         <div class="flex items-center justify-between gap-4">
           <div>
             <Label for="acc-budget">In the budget</Label>
-            <p id="acc-budget-hint" class="text-muted-foreground text-xs">Off-budget accounts (loans, investments) count only in net worth.</p>
+            <p id="acc-budget-hint" class="text-muted-foreground text-xs">
+              {{ alwaysOffBudget ? 'An emergency fund is never counted in To budget, only in net worth.' : 'Off-budget accounts (loans, investments) count only in net worth.' }}
+            </p>
           </div>
-          <Switch id="acc-budget" v-model="onBudget" aria-describedby="acc-budget-hint" />
+          <Switch id="acc-budget" v-model="onBudget" :disabled="alwaysOffBudget" aria-describedby="acc-budget-hint" />
         </div>
         <div class="space-y-2">
           <Label for="acc-notes">Notes</Label>

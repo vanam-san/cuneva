@@ -34,9 +34,9 @@ async function copyDetails() {
 <template>
   <div class="space-y-6">
     <Card>
-      <CardContent class="flex flex-col items-start gap-4 pt-6 sm:flex-row sm:items-center">
+      <CardContent class="flex flex-col items-start gap-4 pt-6 sm:flex-row sm:flex-wrap sm:items-center">
         <AppLogo :size="56" />
-        <div class="flex-1">
+        <div class="min-w-0 sm:flex-1 sm:basis-48">
           <h2 class="text-lg font-semibold">{{ info.name }}</h2>
           <p class="text-muted-foreground text-sm">Private, local-only expense tracker and budget.</p>
           <p class="text-muted-foreground mt-2 text-sm">

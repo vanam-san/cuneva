@@ -31,7 +31,7 @@ export const CHARTS = [
   { id: 'weekdays', title: 'Spending by weekday', summary: 'Average spent on each day of the week.', group: 'visualizations', source: 'insights', period: true, account: true, wide: false },
   { id: 'income', title: 'Income sources', summary: 'Money in by income category.', group: 'visualizations', source: 'insights', period: true, account: true, wide: false },
   { id: 'balances', title: 'Account balances', summary: 'Balances at the end of every month.', group: 'visualizations', source: 'insights', period: true, account: true, wide: true },
-  { id: 'report-spending', title: 'Spending by category', summary: 'The largest categories as a ring.', group: 'reports', source: 'report', period: true, account: false, wide: false },
+  { id: 'report-spending', title: 'Spending by category', summary: 'Every category, largest first.', group: 'reports', source: 'report', period: true, account: false, wide: false },
   { id: 'report-flow', title: 'Income vs expense', summary: 'Money in and out for each month.', group: 'reports', source: 'report', period: true, account: false, wide: false },
   { id: 'report-cash', title: 'Cash flow', summary: 'What each month added or took, and the running total.', group: 'reports', source: 'report', period: true, account: false, wide: false },
   { id: 'report-worth', title: 'Net worth', summary: 'Assets, debts and net worth by month.', group: 'reports', source: 'report', period: true, account: false, wide: false },

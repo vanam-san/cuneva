@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { EChartsOption } from 'echarts'
 import { init } from 'echarts/core'
-import { computed, ref } from 'vue'
+import { useEventListener } from '@vueuse/core'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import VChart from 'vue-echarts'
 import '@/lib/echarts'
 import type { ChartTheme } from '@/composables/useChartTheme'
@@ -18,6 +19,51 @@ const props = withDefaults(
 )
 
 const chart = ref<InstanceType<typeof VChart>>()
+const root = ref<HTMLElement>()
+
+// ECharts closes its popup when the mouse leaves the chart. A finger never "leaves", so on a
+// touch screen it stayed open: close it on a tap elsewhere, on scrolling, and after a while.
+const POPUP_MS = 4000
+let popupMayBeOpen = false
+let popupTimer: ReturnType<typeof setTimeout> | undefined
+let scrolling = false
+
+function closePopup() {
+  clearTimeout(popupTimer)
+  if (!popupMayBeOpen) return
+  popupMayBeOpen = false
+  chart.value?.dispatchAction({ type: 'hideTip' })
+  // The line or band that marks the point on the axis.
+  chart.value?.dispatchAction({ type: 'updateAxisPointer', currTrigger: 'leave' })
+}
+
+function onPointer(e: PointerEvent) {
+  if (e.type === 'pointerdown') scrolling = false
+  opened(e.pointerType === 'touch')
+}
+
+function opened(touch: boolean) {
+  popupMayBeOpen = true
+  clearTimeout(popupTimer)
+  if (touch) popupTimer = setTimeout(closePopup, POPUP_MS)
+}
+
+function onScroll() {
+  scrolling = true
+  closePopup()
+}
+
+// A swipe that starts on the chart scrolls the page, yet the chart still gets the finger's
+// moves and opens its popup again: close it once more when the finger lifts.
+function onTouchEnd() {
+  if (scrolling) closePopup()
+}
+
+useEventListener(document, 'pointerdown', (e) => {
+  if (!root.value?.contains(e.target as Node)) closePopup()
+}, { capture: true, passive: true })
+useEventListener(document, 'scroll', onScroll, { capture: true, passive: true })
+onBeforeUnmount(() => clearTimeout(popupTimer))
 
 /** Base styling from design tokens; the caller's option wins on conflicts. */
 const merged = computed<EChartsOption>(() => {
@@ -75,7 +121,19 @@ defineExpose({ exportPng, exportSvg })
 </script>
 
 <template>
-  <div role="img" :aria-label="label" class="w-full" :style="{ height }">
+  <div
+    ref="root"
+    role="img"
+    :aria-label="label"
+    class="isolate w-full"
+    :style="{ height }"
+    @pointerdown.passive="onPointer"
+    @pointermove.passive="onPointer"
+    @touchmove.passive="opened(true)"
+    @touchend.passive="onTouchEnd"
+    @touchcancel.passive="onTouchEnd"
+  >
+    <!-- `isolate` above: ECharts gives its popup a z-index of 9999999, which would cover the app's own bars and menus. -->
     <VChart ref="chart" :option="merged" autoresize :update-options="{ notMerge: true }" class="size-full" />
   </div>
 </template>
