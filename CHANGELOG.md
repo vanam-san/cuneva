@@ -9,6 +9,8 @@ that project's history is in its own changelog.
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-25
+
 ### Added
 
 - Emergency fund / runway: a new account type for money you keep aside. It counts in your net worth
