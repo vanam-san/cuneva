@@ -39,5 +39,5 @@ way in: the very edge of the screen is Android's Back gesture.
 
 </div>
 
-**Settings › General** chooses the page Cuneva opens on, and **Settings › Appearance** the theme and
-colours.
+**Settings › General** chooses the page Cuneva opens on and the account new transactions start on,
+and **Settings › Appearance** the theme and colours.

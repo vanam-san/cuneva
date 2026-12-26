@@ -16,6 +16,9 @@ description: Record expenses, income and transfers, split them, tag them, and fi
 3. Check the account and date, then add a payee, category, notes or tags if you want them.
 4. Tap **Save**.
 
+A new transaction starts on the first account in your list. To start on another one, choose it in
+**Settings › General › Default account**. Adding from an account's own page always uses that account.
+
 Choosing a payee you have used before fills in its usual category. The status starts as
 **Cleared**; choose **Not cleared** if your bank has not shown it yet (see
 [Cleared transactions](/cuneva/guide/accounts/#cleared-transactions)).

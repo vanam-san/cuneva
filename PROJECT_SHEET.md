@@ -60,7 +60,7 @@ Timestamps are ISO-8601 UTC.
 | Table | Purpose |
 |---|---|
 | `meta` | `db_id` (UUID made when the file is created), `schema_version`, `created_at`, `created_on_platform` |
-| `settings` | Base currency, first day of the week or month, theme, backup schedule. (Auto-lock settings are device-local, in `access.json`.) |
+| `settings` | Base currency, first day of the week or month, theme, default account for new transactions (its ID only), backup schedule. (Auto-lock settings are device-local, in `access.json`.) |
 | `accounts` | name, type (cash, checking, savings, emergency_fund, credit_card, loan, investment, asset, other), currency, on_budget, opening balance, archived |
 | `category_groups`, `categories` | Expense and income groups (Actual style), hidden flag, sort order |
 | `payees` | Merchant or payee, default category |

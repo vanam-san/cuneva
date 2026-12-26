@@ -41,6 +41,8 @@ export interface AppSettings {
   startPage: string
   motion: MotionPreference
   confirmDeletes: boolean
+  /** Account a new transaction starts on; empty for the first open account. */
+  defaultAccountId: string
   alerts: AlertSettings
 }
 
@@ -53,6 +55,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   startPage: '/',
   motion: 'system',
   confirmDeletes: true,
+  defaultAccountId: '',
   alerts: { billDue: true, billDueDays: 3, overdue: true, budget: true, showDetails: false },
 }
 
@@ -71,6 +74,7 @@ export function sanitizeSettings(raw: unknown): AppSettings {
     startPage: START_PAGES.some((p) => p.path === v.startPage) ? (v.startPage as string) : d.startPage,
     motion: v.motion === 'reduce' || v.motion === 'full' || v.motion === 'system' ? v.motion : d.motion,
     confirmDeletes: bool(v.confirmDeletes, d.confirmDeletes),
+    defaultAccountId: typeof v.defaultAccountId === 'string' ? v.defaultAccountId : d.defaultAccountId,
     alerts: {
       billDue: bool(a.billDue, d.alerts.billDue),
       billDueDays: BILL_DUE_DAYS.includes(a.billDueDays as (typeof BILL_DUE_DAYS)[number]) ? (a.billDueDays as number) : d.alerts.billDueDays,

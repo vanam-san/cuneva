@@ -28,6 +28,7 @@ export interface CategoryOption extends Category {
  */
 export const useLedgerStore = defineStore('ledger', () => {
   const api = ledgerBackend()
+  const preferences = useSettingsStore()
   const accounts = ref<Account[]>([])
   const balances = ref<AccountBalance[]>([])
   const totals = ref<CurrencyTotal[]>([])
@@ -91,6 +92,10 @@ export const useLedgerStore = defineStore('ledger', () => {
   const accountById = computed(() => new Map(accounts.value.map((a) => [a.id, a])))
   const balanceById = computed(() => new Map(balances.value.map((b) => [b.accountId, b])))
   const openAccounts = computed(() => accounts.value.filter((a) => !a.archived))
+  /** The default account from Settings; '' when none is chosen, or it is archived or deleted. */
+  const chosenAccountId = computed(() => openAccounts.value.find((a) => a.id === preferences.settings.defaultAccountId)?.id ?? '')
+  /** The account a new transaction starts on; '' without an open account. */
+  const defaultAccountId = computed(() => chosenAccountId.value || (openAccounts.value[0]?.id ?? ''))
   const categoryOptions = computed<CategoryOption[]>(() =>
     groups.value.flatMap((g) => g.categories.map((c) => ({ ...c, groupName: g.name, kind: g.kind }))),
   )
@@ -130,6 +135,8 @@ export const useLedgerStore = defineStore('ledger', () => {
     accountById,
     balanceById,
     openAccounts,
+    chosenAccountId,
+    defaultAccountId,
     categoryOptions,
     categoryById,
     payeeById,
