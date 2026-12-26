@@ -9,9 +9,15 @@ that project's history is in its own changelog.
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-26
+
 ### Added
 
 - Default account: choose the account new transactions start on, in Settings › General.
+
+### Fixed
+
+- The Motion setting no longer runs past the edge of its card on tablets.
 
 ## [1.8.0] - 2026-12-25
 
