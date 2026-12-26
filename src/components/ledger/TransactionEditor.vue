@@ -31,7 +31,7 @@ const props = defineProps<{
   open: boolean
   /** The transaction to edit; null to add one. */
   transaction?: Transaction | null
-  /** Account preselected for a new transaction. */
+  /** Account preselected for a new transaction; without it, the default account from Settings. */
   defaultAccountId?: string | null
   /** Quick-add: the amount pad instead of a text field. */
   quick?: boolean
@@ -160,7 +160,7 @@ function reset() {
   transferRateText.value = ''
   transferRateTouched.value = false
   const tx = editing.value
-  const firstAccount = props.defaultAccountId ?? ledger.openAccounts[0]?.id ?? ''
+  const firstAccount = props.defaultAccountId ?? ledger.defaultAccountId
   if (!tx) {
     kind.value = 'expense'
     pad.value = ''

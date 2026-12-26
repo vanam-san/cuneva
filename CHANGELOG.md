@@ -9,6 +9,10 @@ that project's history is in its own changelog.
 
 ## [Unreleased]
 
+### Added
+
+- Default account: choose the account new transactions start on, in Settings › General.
+
 ## [1.8.0] - 2026-12-25
 
 ### Added
