@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs'
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { APPEARANCE_STORAGE_KEY, DEFAULT_APPEARANCE, sanitizeAppearance } from '@/config/appearance'
 import { useAppearanceStore } from '@/stores/appearance'
@@ -70,5 +71,38 @@ describe('appearance store', () => {
     const store = useAppearanceStore()
     store.setRadius(-2)
     expect(store.radius).toBe(DEFAULT_APPEARANCE.radius)
+  })
+})
+
+describe('Android status bar icons', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    setActivePinia(createPinia())
+  })
+  afterEach(() => {
+    delete window.CunevaSystemBars
+  })
+
+  it('follow the app theme from the start and on every change', async () => {
+    const setDark = vi.fn()
+    window.CunevaSystemBars = { setDark }
+    localStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify({ mode: 'light' }))
+    const store = useAppearanceStore()
+    expect(setDark).toHaveBeenLastCalledWith(false)
+    store.setMode('dark')
+    await nextTick()
+    expect(setDark).toHaveBeenLastCalledWith(true)
+  })
+
+  it('are left alone where there is no Android bridge', () => {
+    expect(() => useAppearanceStore().setMode('dark')).not.toThrow()
+  })
+
+  it('use a bridge that the release build keeps', () => {
+    const android = 'src-tauri/gen/android/app'
+    const activity = readFileSync(`${android}/src/main/java/dev/vanam/cuneva/MainActivity.kt`, 'utf8')
+    expect(activity).toContain('addJavascriptInterface(SystemBars(), "CunevaSystemBars")')
+    expect(activity).toContain('isAppearanceLightStatusBars = !dark')
+    expect(readFileSync(`${android}/proguard-rules.pro`, 'utf8')).toContain('dev.vanam.cuneva.MainActivity$SystemBars')
   })
 })

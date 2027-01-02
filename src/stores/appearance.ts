@@ -9,6 +9,7 @@ import {
   type AppearancePreferences,
   type ThemeMode,
 } from '@/config/appearance'
+import { syncSystemBars } from '@/services/systemBars'
 
 /** Apply resolved appearance to the document root. Exported for tests. */
 export function applyAppearance(root: HTMLElement, prefs: AppearancePreferences, dark: boolean) {
@@ -48,6 +49,7 @@ export const useAppearanceStore = defineStore('appearance', () => {
         transitionTimer = setTimeout(() => root.classList.remove('theme-transition'), 250)
       }
       applyAppearance(root, value, dark)
+      syncSystemBars(dark)
     },
     { immediate: true, deep: true },
   )
