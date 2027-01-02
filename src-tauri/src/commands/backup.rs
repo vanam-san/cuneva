@@ -30,9 +30,9 @@ fn now_ms() -> u64 {
         .unwrap_or(0)
 }
 
-/// Accept a file location from a system dialog. On Android only a `content://` URI; elsewhere
-/// (development builds) an absolute path outside the app's own data folder, so a command can
-/// never overwrite or read the data file, the access file or the kept backups.
+/// Accept a file location from a system dialog. On Android only a `content://` URI; on a computer
+/// an absolute path outside the app's own data folder, so a command can never overwrite or read
+/// the data file, the access file or the kept backups.
 pub(crate) fn check_location(location: &str, data_dir: &Path, android: bool) -> AppResult<()> {
     let refused = || AppError::Invalid("choose the file with the system file picker".into());
     if location.starts_with("content://") {
@@ -47,10 +47,23 @@ pub(crate) fn check_location(location: &str, data_dir: &Path, android: bool) -> 
             .components()
             .any(|c| c == std::path::Component::ParentDir)
         || path.starts_with(data_dir)
+        || resolves_into(path, data_dir)
     {
         return Err(refused());
     }
     Ok(())
+}
+
+/// Whether `path` ends up inside `dir` once the file system has resolved it. Comparing the text is
+/// not enough: Windows ignores case and has short (8.3) names, and links can point anywhere. A
+/// file that does not exist yet is judged by its folder; a folder that does not exist cannot be
+/// opened either.
+fn resolves_into(path: &Path, dir: &Path) -> bool {
+    let Ok(dir) = dir.canonicalize() else {
+        return false;
+    };
+    let inside = |p: &Path| p.canonicalize().is_ok_and(|p| p.starts_with(&dir));
+    inside(path) || path.parent().is_some_and(inside)
 }
 
 pub(crate) fn open_location(app: &AppHandle, location: &str, write: bool) -> AppResult<File> {
@@ -307,7 +320,10 @@ mod tests {
 
     #[test]
     fn locations_are_limited() {
-        let data = Path::new("/data/app/files");
+        // Windows needs a drive letter for an absolute path.
+        let drive = if cfg!(windows) { "C:" } else { "" };
+        let data = std::path::PathBuf::from(format!("{drive}/data/app/files"));
+        let data = data.as_path();
         let uri = "content://com.android.providers.downloads.documents/document/14";
         assert!(check_location(uri, data, true).is_ok());
         assert!(check_location(uri, data, false).is_ok());
@@ -315,15 +331,53 @@ mod tests {
             check_location("/sdcard/Download/b.cunevabak", data, true).is_err(),
             "Android: URIs only"
         );
-        assert!(check_location("/home/me/b.cunevabak", data, false).is_ok());
+        let elsewhere = format!("{drive}/home/me/b.cunevabak");
+        assert!(check_location(&elsewhere, data, false).is_ok());
         for bad in [
-            "/data/app/files/cuneva.db",
-            "/data/app/files/backups/auto/x.cunevabak",
-            "/home/me/../../data/app/files/access.json",
-            "relative/b.cunevabak",
-            "",
+            format!("{drive}/data/app/files/cuneva.db"),
+            format!("{drive}/data/app/files/backups/auto/x.cunevabak"),
+            format!("{drive}/home/me/../../data/app/files/access.json"),
+            "relative/b.cunevabak".into(),
+            String::new(),
         ] {
-            assert!(check_location(bad, data, false).is_err(), "{bad}");
+            assert!(check_location(&bad, data, false).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn the_data_folder_is_refused_however_it_is_spelled() {
+        let root = tempfile::tempdir().unwrap();
+        let data = root.path().join("Data");
+        std::fs::create_dir(&data).unwrap();
+        std::fs::write(data.join("cuneva.db"), b"x").unwrap();
+        let text = |p: std::path::PathBuf| p.to_string_lossy().into_owned();
+
+        assert!(check_location(&text(root.path().join("new.cunevabak")), &data, false).is_ok());
+        assert!(check_location(&text(data.join("cuneva.db")), &data, false).is_err());
+
+        #[cfg(windows)]
+        for spelled in [
+            "data\\CUNEVA.DB",
+            "DATA\\new.cunevabak",
+            "data\\cuneva.db::$DATA",
+        ] {
+            let path = text(root.path().join(spelled));
+            assert!(check_location(&path, &data, false).is_err(), "{path}");
+        }
+
+        #[cfg(unix)]
+        {
+            let link = root.path().join("link");
+            std::os::unix::fs::symlink(&data, &link).unwrap();
+            for name in ["cuneva.db", "new.cunevabak"] {
+                assert!(
+                    check_location(&text(link.join(name)), &data, false).is_err(),
+                    "{name}"
+                );
+            }
+            let file = root.path().join("file.cunevabak");
+            std::os::unix::fs::symlink(data.join("cuneva.db"), &file).unwrap();
+            assert!(check_location(&text(file), &data, false).is_err());
         }
     }
 }

@@ -58,7 +58,7 @@ You can work in one of two ways:
   [`scripts/docker.ps1`](scripts/docker.ps1), for example `./scripts/docker.ps1 bun run test`.
   The script calls `docker compose run --rm dev <command>`, which also works on its own.
 - **Native host:** Bun (see `.bun-version`), Rust (see `rust-version` in `src-tauri/Cargo.toml`) and
-  the [Tauri 2 Android prerequisites](https://v2.tauri.app/start/prerequisites/) (JDK, Android
+  the [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/) (JDK, Android
   SDK and NDK). The Docker route needs none of these.
 
 See the [development guide](docs/development.md#commands) for the full command table.
@@ -138,14 +138,14 @@ breaking changes with `!` or a `BREAKING CHANGE:` footer. Pull request titles us
   PR whose bump is smaller than its commits need.
 - **Releases:** a maintainer opens a release PR (`bun run version:auto`, title
   `chore(release): vX.Y.Z`). Merging it tags the merge commit `vX.Y.Z` automatically
-  (`release-tag.yml`), and the release workflow builds the Android app and creates a draft GitHub
+  (`release-tag.yml`), and the release workflow builds the Android, Windows and Linux apps and creates a draft GitHub
   release for a maintainer to publish; see the [development guide](docs/development.md#releases).
   Do not push release tags by hand. Never reuse or overwrite a released version.
 - **CI:** `.github/workflows/ci.yml` runs on every pull request. Workflows use Bun only (no
   Node, npm or other package-manager setup), and actions are pinned to commit SHAs.
-- **Platforms:** Cuneva targets Android only (phones and tablets). Keep layouts free of
-  horizontal overflow at 375 px, and make sure native features degrade gracefully in the browser
-  preview. There is no desktop build (D10).
+- **Platforms:** Cuneva targets Android, Windows and Linux (D31). Keep layouts free of horizontal
+  overflow at 375 px, check the sidebar layout of a wide window too, and make sure native features
+  degrade gracefully in the browser preview. A backup must restore on every platform.
 - **Native code:** native work belongs in Rust commands under `src-tauri/src/`. Grant only the
   capabilities a feature needs in `src-tauri/capabilities/`.
 - **Data:** use migrations and parameterized queries for SQLite. Core features must work offline.

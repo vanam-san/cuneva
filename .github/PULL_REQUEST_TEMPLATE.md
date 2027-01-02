@@ -23,6 +23,7 @@
 - [ ] `cargo fmt --check`, `cargo clippy -- -D warnings` and `cargo test` (if Rust changed)
 - [ ] Checked at 375 px and at tablet width (if UI changed)
 - [ ] Android build or emulator run: <!-- e.g. x86_64 debug APK on the emulator in Docker -->
+- [ ] Windows or Linux build or run (if desktop behaviour or packaging changed)
 
 ## Risks and compatibility
 

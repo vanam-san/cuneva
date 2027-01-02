@@ -166,7 +166,7 @@ function rateText(code: string, rate: string) {
           <CardTitle class="text-base">Other currencies</CardTitle>
           <CardDescription>Switch on the currencies you use, then enter their rates by hand or load them from a downloaded file. Cuneva never looks rates up online.</CardDescription>
         </div>
-        <Button variant="outline" size="sm" :disabled="!isTauri()" :title="isTauri() ? undefined : 'Needs the Android app'" @click="importOpen = true">
+        <Button variant="outline" size="sm" :disabled="!isTauri()" :title="isTauri() ? undefined : 'Needs the Cuneva app'" @click="importOpen = true">
           <FileUpIcon aria-hidden="true" /> Import rates from a file
         </Button>
       </CardHeader>

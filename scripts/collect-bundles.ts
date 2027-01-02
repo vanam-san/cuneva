@@ -11,8 +11,10 @@
  * Every target name must also pass the release name gate (scripts/lib/release-manifest.ts).
  * Checksums and the JSON manifest come from `bun run release:manifest`.
  *
- * Android only (D10): the APK and AAB from Gradle. Options: --out <dir> (default
- * dist-artifacts), --dry-run, --only release|debug.
+ * By default the APK and AAB from Gradle; with --desktop the Windows and Linux packages from the
+ * Tauri bundler instead. Desktop packages are not code-signed, so their names say `_unsigned`.
+ * Options: --out <dir> (default dist-artifacts), --dry-run, --desktop, --only release|debug
+ * (Android).
  */
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { basename, join, relative, resolve } from 'node:path'
@@ -21,6 +23,7 @@ import {
   androidAbiLabel,
   androidVariant,
   hasJarSignature,
+  parseDesktopBundle,
   releaseBaseName,
   releaseFileName,
   type BundleName,
@@ -31,6 +34,7 @@ const root = fileURLToPath(new URL('..', import.meta.url))
 const args = process.argv.slice(2)
 const outDir = resolve(root, args.includes('--out') ? args[args.indexOf('--out') + 1]! : 'dist-artifacts')
 const dryRun = args.includes('--dry-run')
+const desktop = args.includes('--desktop')
 /** `--only release` or `--only debug`: collect one build type (bun run build:android). */
 const only = args.includes('--only') ? args[args.indexOf('--only') + 1] : undefined
 if (only !== undefined && only !== 'release' && only !== 'debug') {
@@ -68,7 +72,7 @@ const found: Found[] = []
 const problems: string[] = []
 
 // Android: Gradle outputs under src-tauri/gen/android/app/build/outputs/{apk,bundle}.
-for (const file of walk(join(root, 'src-tauri/gen/android/app/build/outputs'))) {
+for (const file of desktop ? [] : walk(join(root, 'src-tauri/gen/android/app/build/outputs'))) {
   const kind = file.endsWith('.apk') ? 'apk' : file.endsWith('.aab') ? 'aab' : undefined
   if (!kind) continue
   const entries = zipEntryNames(file)
@@ -82,6 +86,22 @@ for (const file of walk(join(root, 'src-tauri/gen/android/app/build/outputs'))) 
   if (kind === 'aab' && !variant && !hasJarSignature(entries)) variant = 'unsigned'
   if (only && (only === 'debug') !== (variant === 'debug')) continue
   found.push({ source: file, bundle: { kind, version, arch, variant } })
+}
+
+// Desktop: src-tauri/target/[<triple>/]release/bundle/<format>/<package>.
+if (desktop) {
+  const target = join(root, 'src-tauri/target')
+  const triples = existsSync(target) ? readdirSync(target).filter((d) => /-(windows|linux)-/.test(d)) : []
+  for (const dir of ['release', ...triples.map((t) => join(t, 'release'))]) {
+    for (const format of ['nsis', 'appimage', 'deb', 'rpm']) {
+      const folder = join(target, dir, 'bundle', format)
+      if (!existsSync(folder)) continue
+      for (const entry of readdirSync(folder, { withFileTypes: true })) {
+        const bundle = entry.isFile() ? parseDesktopBundle(entry.name, productName) : undefined
+        if (bundle) found.push({ source: join(folder, entry.name), bundle: { ...bundle, variant: 'unsigned' } })
+      }
+    }
+  }
 }
 
 for (const { source, bundle } of found) {
@@ -105,7 +125,7 @@ if (problems.length) {
   process.exit(1)
 }
 if (targets.size === 0) {
-  console.error('No build outputs found. Run `bun run build:android` first.')
+  console.error('No build outputs found. Run `bun run build:android` or `bun run build:desktop` first.')
   process.exit(1)
 }
 

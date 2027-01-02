@@ -176,7 +176,9 @@ const flow: Builder = (c, h) => {
           draggable: false,
           emphasis: { focus: 'adjacency' },
           lineStyle: { color: 'gradient', opacity: 0.3, curveness: 0.5 },
-          label: { color: t.text, fontSize: 11, formatter: (p: { name: string; value: unknown }) => `${p.name}\n${h.axisLabel(Number(p.value))}` },
+          // Without a line height ECharts guesses one from a Chinese character, and the two lines
+          // overlap on a computer that has no Chinese font.
+          label: { color: t.text, fontSize: 11, lineHeight: 14, formatter: (p: { name: string; value: unknown }) => `${p.name}\n${h.axisLabel(Number(p.value))}` },
           data: f.nodes.map((n) => ({
             name: n.name,
             itemStyle: { color: color(n.role) },

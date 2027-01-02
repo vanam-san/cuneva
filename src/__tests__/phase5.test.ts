@@ -232,6 +232,10 @@ describe('release file name gate', () => {
     ['Cuneva_1.0.0_arm64-v8a.aab', 'android', 'aab', 'arm64-v8a', true],
     ['Cuneva_1.0.0_arm64-v8a_unsigned.aab', 'android', 'aab', 'arm64-v8a', false],
     ['Cuneva_1.0.0_universal_unsigned.apk', 'android', 'apk', 'universal', false],
+    ['Cuneva_1.0.0_x64_unsigned-setup.exe', 'windows', 'nsis', 'x64', false],
+    ['Cuneva_1.0.0_amd64_unsigned.AppImage', 'linux', 'appimage', 'amd64', false],
+    ['Cuneva_1.0.0_amd64_unsigned.deb', 'linux', 'deb', 'amd64', false],
+    ['Cuneva_1.0.0_x86_64_unsigned.rpm', 'linux', 'rpm', 'x86_64', false],
   ])('accepts %s', (name, platform, format, architecture, signed) => {
     expect(parseReleaseFileName(name, BASE, '1.0.0')).toMatchObject({ platform, format, architecture, signed, debug: false })
   })
@@ -251,9 +255,9 @@ describe('release file name gate', () => {
     ['Cuneva_1.0.0_arm64-v8a_signed.apk', /unexpected qualifier/],
     ['Cuneva_1.0.0_x64.zip', /not a release package type/],
     ['Cuneva_1.0.0_arm64-v8a.apk.idsig', /not a release package type/],
-    // Desktop packages are not release types any more (Android only, D10).
-    ['Cuneva_1.0.0_x64-setup.exe', /not a release package type/],
-    ['Cuneva_1.0.0_amd64.deb', /not a release package type/],
+    ['Cuneva_1.0.0_x64.exe', /not a release package type/],
+    ['Cuneva_1.0.0_x86_64.deb', /not a deb architecture/],
+    // macOS is out of scope (D31).
     ['Cuneva_1.0.0_aarch64.dmg', /not a release package type/],
   ])('rejects %s', (name, reason) => {
     expect(() => parseReleaseFileName(name, BASE, '1.0.0')).toThrow(reason)
@@ -265,6 +269,10 @@ describe('release file name gate', () => {
       { kind: 'aab', version: '1.2.3', arch: 'arm64-v8a' },
       { kind: 'apk', version: '1.2.3', arch: 'x86_64' },
       { kind: 'aab', version: '1.2.3', arch: 'universal' },
+      { kind: 'nsis', version: '1.2.3', arch: 'x64' },
+      { kind: 'appimage', version: '1.2.3', arch: 'amd64' },
+      { kind: 'deb', version: '1.2.3', arch: 'amd64' },
+      { kind: 'rpm', version: '1.2.3', arch: 'x86_64' },
     ]
     for (const bundle of bundles) {
       for (const extra of [undefined, 'unsigned', 'debug', 'unsigned_debug']) {
@@ -477,13 +485,15 @@ describe('workflows', () => {
   const ci = read('.github/workflows/ci.yml')
   const release = read('.github/workflows/release.yml')
   const android = read('.github/workflows/android-build.yml')
-  const both = ci + release + android
+  const desktop = read('.github/workflows/desktop-build.yml')
+  const both = ci + release + android + desktop
 
   it('use Bun only, with the pinned version and a frozen lockfile', () => {
     expect(both).not.toMatch(/\b(npm|npx|pnpm|yarn)\b|setup-node/)
     expect(ci.match(/bun-version-file: \.bun-version/g)?.length).toBe(2)
     expect(release.match(/bun-version-file: \.bun-version/g)?.length).toBe(2)
     expect(android.match(/bun-version-file: \.bun-version/g)?.length).toBe(1)
+    expect(desktop.match(/bun-version-file: \.bun-version/g)?.length).toBe(1)
     expect(both).not.toMatch(/bun install(?! --frozen-lockfile)/)
   })
 
@@ -502,15 +512,15 @@ describe('workflows', () => {
     const uses = [...both.matchAll(/uses:\s*(\S+)/g)].map((m) => m[1]!)
     expect(uses.length).toBeGreaterThan(10)
     // Third-party actions by SHA (owner/repo[/path]@sha); the shared workflow by local path.
-    for (const u of uses) expect(u).toMatch(/^([\w.-]+\/[\w.-]+(\/[\w.-]+)*@[0-9a-f]{40}|\.\/\.github\/workflows\/android-build\.yml)$/)
+    for (const u of uses) expect(u).toMatch(/^([\w.-]+\/[\w.-]+(\/[\w.-]+)*@[0-9a-f]{40}|\.\/\.github\/workflows\/(android|desktop)-build\.yml)$/)
   })
 
   it('run every quality gate in CI', () => {
     for (const cmd of ['bun run lint', 'bun run typecheck', 'bun run test', 'bun run build', 'cargo fmt', 'cargo clippy', '-D warnings', 'cargo test']) {
       expect(ci).toContain(cmd)
     }
-    // Android only (D10, Phase 7): one Linux runner, no desktop compile.
-    expect(ci).not.toMatch(/matrix:|windows-|macos-|tauri build/)
+    // The Windows and Linux packages are built as they are for a release (D31).
+    expect(ci).toContain('uses: ./.github/workflows/desktop-build.yml')
   })
 
   it('keep the Rust toolchain in step with the Docker image', () => {
@@ -518,6 +528,7 @@ describe('workflows', () => {
     expect(ci).toContain(`RUST_TOOLCHAIN: ${docker}`)
     expect(release).toContain(`RUST_TOOLCHAIN: ${docker}`)
     expect(android).toContain(`RUST_TOOLCHAIN: ${docker}`)
+    expect(desktop).toContain(`RUST_TOOLCHAIN: ${docker}`)
   })
 
   it('build Android with the same LTS JDK major as the Docker image', () => {
@@ -534,16 +545,22 @@ describe('workflows', () => {
     expect(release).not.toMatch(/gh release (edit|upload|delete)|--clobber/)
   })
 
-  it('build the Android packages only and gate the names before releasing', () => {
-    for (const target of ['x86_64-pc-windows-msvc', 'apple-darwin', 'unknown-linux-gnu', 'nsis', 'appimage', '  desktop:']) {
-      expect(release).not.toContain(target)
-    }
+  it('build every package and gate the names before releasing', () => {
     expect(android).toContain('android build --ci --apk --aab --target aarch64')
     expect(android).toContain('--release --require "apk:arm64-v8a,aab:arm64-v8a"')
-    expect(release).toContain('--release --require "apk:arm64-v8a,aab:arm64-v8a"')
+    expect(release).toContain('--release --require "apk:arm64-v8a,aab:arm64-v8a,nsis:x64,appimage:amd64,deb:amd64,rpm:x86_64"')
     expect(release).toContain('sha256sum --check --strict SHA256SUMS.txt')
     expect(android).toContain("versionCode='$expected_code'")
-    expect(release).toMatch(/needs: \[validate, android\]/)
+    expect(release).toMatch(/needs: \[validate, android, desktop\]/)
+  })
+
+  it('build Windows and Linux on their own runners and run the Rust tests on Windows', () => {
+    expect(desktop).not.toMatch(/macos-|apple-darwin/)
+    expect(desktop).toContain('require: nsis:x64')
+    expect(desktop).toContain('require: appimage:amd64,deb:amd64,rpm:x86_64')
+    expect(desktop).toContain('bun run build:desktop ${{ matrix.platform }}')
+    expect(desktop).toMatch(/if: runner\.os == 'Windows'[\s\S]*cargo test/)
+    expect(desktop).not.toContain('secrets.')
   })
 
   it('take signing material only from secrets and grant write access only to the publish job', () => {
@@ -553,8 +570,8 @@ describe('workflows', () => {
     }
     expect(release).not.toMatch(/WINDOWS_CERTIFICATE|APPLE_/)
     expect(release.match(/contents: write/g)?.length).toBe(1)
-    expect(ci + android).not.toContain('contents: write')
-    for (const wf of [ci, release, android]) expect(wf).toMatch(/^permissions:\n {2}contents: read/m)
+    expect(ci + android + desktop).not.toContain('contents: write')
+    for (const wf of [ci, release, android, desktop]) expect(wf).toMatch(/^permissions:\n {2}contents: read/m)
   })
 })
 
@@ -631,7 +648,7 @@ describe('shared Android build', () => {
     expect(rel).toContain('needs: validate')
     expect(rel).toContain('debug: false')
     // The publish job needs this job by its ID and downloads release-*-* artifacts.
-    expect(release).toMatch(/needs: \[validate, android\]/)
+    expect(release).toMatch(/needs: \[validate, android, desktop\]/)
     expect(rel).toContain('artifact-name: release-android-arm64')
     expect(release).toContain('pattern: release-*-*')
     const names = ['ANDROID_KEYSTORE_BASE64', 'ANDROID_KEYSTORE_PASSWORD', 'ANDROID_KEY_ALIAS', 'ANDROID_KEY_PASSWORD']
@@ -761,8 +778,19 @@ describe('release notes', () => {
       `| Android arm64-v8a | App bundle (for Google Play) | \`${BASE}_1.1.0_arm64-v8a_unsigned.aab\` | No |`,
     ])
     expect(table).toContain('SHA256SUMS.txt')
-    expect(table).toContain('Unsigned files were built without signing credentials')
-    expect(downloadsTable([artifacts[0]])).not.toContain('Unsigned files')
+    expect(table).toContain('Android cannot install an unsigned APK')
+    expect(table).not.toContain('Windows protected your PC')
+    expect(downloadsTable([artifacts[0]])).not.toContain('unsigned APK')
+  })
+
+  it('lists Windows and Linux after Android and explains the Windows warning', () => {
+    const desktop = [file(`${BASE}_1.1.0_amd64_unsigned.AppImage`), file(`${BASE}_1.1.0_x64_unsigned-setup.exe`), file(`${BASE}_1.1.0_arm64-v8a.apk`)]
+    const table = downloadsTable(desktop)
+    const at = (s: string) => table.indexOf(s)
+    expect(at('| Android')).toBeLessThan(at('| Windows x64 | Installer'))
+    expect(at('| Windows x64')).toBeLessThan(at('| Linux amd64 | AppImage'))
+    expect(table).toContain('Windows protected your PC')
+    expect(table).not.toContain('unsigned APK')
   })
 
   it('links to the diff since the previous release, or the changelog for the first one', () => {

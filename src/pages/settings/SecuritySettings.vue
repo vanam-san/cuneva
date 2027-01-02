@@ -11,12 +11,15 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
 import { useConfirm } from '@/composables/useConfirm'
+import { IS_MOBILE_BUILD, isTauri } from '@/composables/usePlatform'
 import { accessErrorText, newPasswordProblem, normalizePassword, NO_PASSWORD_WARNING, type AutoLock } from '@/services/access'
 import { reportError } from '@/services/errors'
 import { useAccessStore } from '@/stores/access'
 
 const access = useAccessStore()
 const preview = computed(() => access.status === 'inactive')
+/** On a computer a window stays visible while another one is used, so only hiding it locks. */
+const onComputer = isTauri() && !IS_MOBILE_BUILD
 const confirm = useConfirm()
 
 // ------------------------------------------------------------ auto-lock
@@ -131,12 +134,12 @@ async function removePassword() {
     <Alert v-if="preview">
       <InfoIcon aria-hidden="true" />
       <AlertTitle>Browser preview</AlertTitle>
-      <AlertDescription>The app lock works only in the Android app. These settings are shown here but cannot be changed.</AlertDescription>
+      <AlertDescription>The app lock works only in the Cuneva app. These settings are shown here but cannot be changed.</AlertDescription>
     </Alert>
     <Alert v-if="!access.hasPassword" variant="destructive">
       <ShieldAlertIcon aria-hidden="true" />
       <AlertTitle>No admin password</AlertTitle>
-      <AlertDescription>Cuneva never locks, so anyone holding your phone can open it. Set a password below to turn on the app lock.</AlertDescription>
+      <AlertDescription>Cuneva never locks, so anyone who can use this device can open it. Set a password below to turn on the app lock.</AlertDescription>
     </Alert>
 
     <Card v-if="access.hasPassword">
@@ -163,7 +166,10 @@ async function removePassword() {
         <div class="flex flex-wrap items-center justify-between gap-4">
           <div>
             <Label for="background-lock">Lock in the background</Label>
-            <p class="text-muted-foreground text-sm">Lock when you switch to another app. Choosing a file does not lock it.</p>
+            <p v-if="onComputer" class="text-muted-foreground text-sm">
+              Locks only when the whole window is hidden. Switching to another window does not lock Cuneva: use Lock when idle, or Lock now.
+            </p>
+            <p v-else class="text-muted-foreground text-sm">Lock when you switch to another app. Choosing a file does not lock it.</p>
           </div>
           <Switch
             id="background-lock"

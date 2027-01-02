@@ -2,7 +2,7 @@
   "name": "cuneva",
   "private": true,
   "version": "1.9.0",
-  "description": "Cuneva: a private, local-only expense tracker and budget for Android phones and tablets",
+  "description": "Cuneva: a private, local-only expense tracker and budget for Android, Windows and Linux",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -30,6 +30,7 @@
     "release:check": "bun scripts/release-check.ts",
     "build:android": "bun scripts/build-android.ts",
     "build:android:debug": "bun scripts/build-android.ts --debug",
+    "build:desktop": "bun scripts/build-desktop.ts",
     "emulator:check": "bun scripts/emulator-check.ts",
     "bundles:collect": "bun scripts/collect-bundles.ts",
     "release:manifest": "bun scripts/release-manifest.ts",

@@ -49,7 +49,7 @@ export function normalizePassword(password: string): string {
 
 /** Shown before setup is finished, or the password removed, without an admin password (D26). */
 export const NO_PASSWORD_WARNING =
-  'Without a password, anyone holding your phone can open Cuneva and see your money. You can set a password at any time in Settings → Security.'
+  'Without a password, anyone who can use this device can open Cuneva and see your money. You can set a password at any time in Settings → Security.'
 
 /** A message for a new password that Rust would refuse, or null when it is acceptable. */
 export function newPasswordProblem(password: string): string | null {

@@ -42,7 +42,7 @@ export function useBackupDuties() {
         if (router.currentRoute.value.path === '/backup') return
         toast('Export a backup', {
           id: BACKUP_REMINDER_TOAST,
-          description: 'Your records are only on this device and are deleted if the app is uninstalled. Save a backup somewhere else.',
+          description: 'Your records are only on this device and can be deleted when the app is uninstalled. Save a backup somewhere else.',
           action: { label: 'Back up', onClick: () => void router.push('/backup') },
           duration: 10_000,
         })

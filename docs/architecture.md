@@ -1,7 +1,7 @@
 # Architecture
 
-Cuneva is one Android app in two halves. A Vue 3 interface runs in the system WebView, and a Rust
-core, built with Tauri 2, owns the data. They talk only through typed commands, and nothing goes
+Cuneva is one app for Android, Windows and Linux, in two halves. A Vue 3 interface runs in the system
+WebView, and a Rust core, built with Tauri 2, owns the data. They talk only through typed commands, and nothing goes
 over a network. Refresh this page when a component or a relationship changes.
 
 ## The parts
@@ -37,7 +37,7 @@ flowchart TB
 
 | Part | Where | What it does |
 |---|---|---|
-| Pages and layouts | `src/pages`, `src/layouts` | One set of pages. `MobileLayout` is the app, `DesktopLayout` the wide browser preview, `BareLayout` setup and unlock |
+| Pages and layouts | `src/pages`, `src/layouts` | One set of pages. `MobileLayout` is for Android and narrow windows, `DesktopLayout` for computers, `BareLayout` setup and unlock |
 | Navigation | `src/config/navigation.ts` | The one list that routes, menus, bottom bar and breadcrumbs come from |
 | Stores | `src/stores` | Lock state, ledger cache, settings, appearance, dashboards |
 | Services | `src/services` | Typed command wrappers, native APIs, storage, error handling |
@@ -144,10 +144,21 @@ flowchart TB
 - **Errors** are logged on the device and shown as a message. A failed page shows **Try again**, and
   a failure before the app starts shows a plain screen with a Reload button.
 
+## Platforms
+
+- **Status bar (Android):** the app draws behind it. `services/systemBars.ts` tells `MainActivity.kt`
+  which theme is shown, so the clock and icons stay readable when it differs from the phone's theme.
+- **Reminders** are Android-only (`alertsAvailable()`), because Android delivers them while the app is
+  closed. A computer shows the overdue banner.
+- **Picked files** are `content://` URIs on Android and paths on a computer. `check_location` refuses a
+  path that resolves into the app's own data folder, whatever its spelling or links.
+- **One copy at a time:** on a computer a second start shows the open window
+  (`tauri-plugin-single-instance`, and on Linux also a lock on `running.lock` in the data folder), so nothing else uses the data file during a restore.
+
 ## Security
 
 - **No network.** The content security policy allows only the app itself and its command bridge, and
-  release builds have no `INTERNET` permission.
+  Android release builds have no `INTERNET` permission.
 - **Least privilege.** Each command needs its own grant in `capabilities/default.json`;
   `mobile.json` adds the back button and local alerts. There is no shell, HTTP or clipboard access,
   and tests enforce this.
@@ -157,10 +168,10 @@ flowchart TB
 
 ```mermaid
 flowchart TB
-  pr["Pull request"] --> ci["ci.yml<br/>checks, debug APK"]
+  pr["Pull request"] --> ci["ci.yml<br/>checks, debug APK,<br/>desktop packages"]
   pr --> master["master"]
   master -- "VERSION changed" --> tag["release-tag.yml<br/>tags the version"]
-  tag --> release["release.yml<br/>signed APK and AAB"]
+  tag --> release["release.yml<br/>signed APK and AAB,<br/>Windows and Linux packages"]
   release --> draft["Draft release"]
   master -- "docs or website changed" --> web["website.yml"]
   web --> pages["GitHub Pages"]
@@ -168,7 +179,8 @@ flowchart TB
 
 - `VERSION` is the single source of the version. The release checks refuse a bump smaller than the
   commits need, and files without the product, version and architecture in their names.
-- `android-build.yml` builds Android for both CI and releases.
+- `android-build.yml` and `desktop-build.yml` build the packages for both CI and releases. The Rust
+  tests also run on Windows there.
 - `scripts/emulator-check.ts` opens every page of the debug app on an emulator, at phone and tablet
   size in both themes, and fails on serious accessibility problems.
 - `website/` is a separate Bun project that shares no code with the app. It copies in the

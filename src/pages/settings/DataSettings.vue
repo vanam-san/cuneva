@@ -2,12 +2,17 @@
 import { ChevronRightIcon, DatabaseBackupIcon, FileUpIcon, HardDriveIcon, TriangleAlertIcon } from '@lucide/vue'
 import { RouterLink } from 'vue-router'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { runtimePlatform } from '@/services/native'
 
 /**
  * Settings › Data (PROJECT_SHEET §4: backup, restore, wipe). Backup, restore and export live on
  * their own pages; this page points to them and says where the data is kept. Erasing everything
- * is left to Android's "Clear storage", which also removes the admin password.
+ * is left to the system (Android's "Clear storage", or deleting the app's folder on a computer), which
+ * also removes the admin password.
  */
+const platform = runtimePlatform()
+const isComputer = platform === 'windows' || platform === 'linux'
+
 const links = [
   {
     to: '/backup',
@@ -34,8 +39,11 @@ const links = [
         <CardDescription>Everything stays in Cuneva's private storage on this device.</CardDescription>
       </CardHeader>
       <CardContent class="text-muted-foreground space-y-2 text-sm">
-        <p>Cuneva has no account and no server, and it sends nothing over the internet. Android's own cloud backup is switched off for it.</p>
-        <p>To move to a new phone, save a backup file and restore it there.</p>
+        <p>
+          Cuneva has no account and no server, and it sends nothing over the internet.
+          <template v-if="!isComputer">Android's own cloud backup is switched off for it.</template>
+        </p>
+        <p>To move to another phone, tablet or computer, save a backup file and restore it there. That replaces everything on the other device.</p>
       </CardContent>
     </Card>
 
@@ -63,7 +71,14 @@ const links = [
         <CardDescription>Removes all accounts, transactions, backups on this device and the admin password.</CardDescription>
       </CardHeader>
       <CardContent class="text-muted-foreground space-y-2 text-sm">
-        <p>Save a backup file first if you may want the data again. Then open Android Settings › Apps › Cuneva › Storage and tap Clear storage.</p>
+        <p v-if="platform === 'windows'">
+          Save a backup file first if you may want the data again. Then close Cuneva and delete the folders <code>%APPDATA%\dev.vanam.cuneva</code> and
+          <code>%LOCALAPPDATA%\dev.vanam.cuneva</code>.
+        </p>
+        <p v-else-if="platform === 'linux'">
+          Save a backup file first if you may want the data again. Then close Cuneva and delete the folder <code>~/.local/share/dev.vanam.cuneva</code>.
+        </p>
+        <p v-else>Save a backup file first if you may want the data again. Then open Android Settings › Apps › Cuneva › Storage and tap Clear storage.</p>
         <p>Cuneva then starts as new. You can restore a backup there and choose a new admin password.</p>
       </CardContent>
     </Card>

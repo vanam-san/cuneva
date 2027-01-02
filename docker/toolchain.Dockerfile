@@ -5,8 +5,8 @@ FROM oven/bun:1.4.5
 ENV DEBIAN_FRONTEND=noninteractive
 
 # Tauri 2 Linux prerequisites (WebKitGTK 4.1, GTK 3, SVG), needed to compile and test the Rust
-# crate on Linux. appindicator and rpm are left over from the desktop builds (removed in Phase 8);
-# they stay so this layer and the Android images built on it are not rebuilt.
+# crate on Linux, and rpm for the Fedora package. appindicator is unused (there is no tray); it stays
+# so this layer and the images built on it are not rebuilt.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         build-essential ca-certificates curl wget file git pkg-config xdg-utils \

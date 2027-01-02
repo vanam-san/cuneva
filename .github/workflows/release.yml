@@ -2,7 +2,7 @@
 #
 # Merging a release PR runs release-tag.yml, which tags VERSION and calls this workflow
 # with that tag; pushing a tag vX.Y.Z by hand also starts it. Either way it builds the Android
-# APK and AAB (Cuneva targets Android only, PROJECT_SHEET D10), collects them under versioned
+# APK and AAB and the Windows and Linux packages (PROJECT_SHEET D31), collects them under versioned
 # names, computes SHA256 checksums and the JSON manifest from the real files, and creates a
 # DRAFT GitHub release. A maintainer reviews and publishes
 # the draft. Any failed target fails the run; nothing partial is released.
@@ -112,9 +112,15 @@ jobs:
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
 
+  # Shared with ci.yml; see desktop-build.yml. No signing secrets: these packages are not signed.
+  desktop:
+    name: Build desktop
+    needs: validate
+    uses: ./.github/workflows/desktop-build.yml
+
   publish:
     name: Checksums, manifest and draft release
-    needs: [validate, android]
+    needs: [validate, android, desktop]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -138,7 +144,7 @@ jobs:
           merge-multiple: true
       - name: Name gate, checksums and manifest
         run: |
-          args=(--release --require "apk:arm64-v8a,aab:arm64-v8a")
+          args=(--release --require "apk:arm64-v8a,aab:arm64-v8a,nsis:x64,appimage:amd64,deb:amd64,rpm:x86_64")
           if [ -n "$RELEASE_TAG" ]; then args+=(--tag "$RELEASE_TAG"); fi
           bun run release:manifest "${args[@]}"
           (cd dist-artifacts && sha256sum --check --strict SHA256SUMS.txt)

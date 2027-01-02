@@ -272,7 +272,7 @@ async function exportAll(format: ExportFormat) {
     <Alert v-if="!available">
       <InfoIcon aria-hidden="true" />
       <AlertTitle>Browser preview</AlertTitle>
-      <AlertDescription>Import and export work only in the Android app.</AlertDescription>
+      <AlertDescription>Import and export work only in the Cuneva app.</AlertDescription>
     </Alert>
 
     <!-- Step 1: account and file -->
@@ -310,7 +310,7 @@ async function exportAll(format: ExportFormat) {
               <li>Dates as 2026-01-31. Amounts with a decimal point; money out is negative.</li>
               <li>Category as written in Cuneva, either “Group: Category” or just the category. Unknown ones import uncategorised.</li>
               <li>Tags separated by commas or semicolons. Leave Currency empty for the account’s currency.</li>
-              <li>A file exported from Cuneva imports too: each row goes only to its own account, and transfers and splits are skipped. To move everything to another phone, use a backup instead.</li>
+              <li>A file exported from Cuneva imports too: each row goes only to its own account, and transfers and splits are skipped. To move everything to another device, use a backup instead.</li>
             </ul>
             <Button variant="outline" size="sm" :disabled="!available || savingTemplate" @click="saveTemplate">
               <Spinner v-if="savingTemplate" class="size-4" />

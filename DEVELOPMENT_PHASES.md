@@ -11,6 +11,7 @@ architecture, dependencies or history.
 > written for Android. The Phase 0–2 records are kept as history; their Windows and Linux items
 > (spike (f), the `windows-cross` service, desktop smoke tests) no longer count toward any gate.
 > The desktop code and build setup inherited from the starter were removed in Phase 8.
+> **Superseded on 2027-01-02 (D31):** Windows and Linux apps were added after the phases ended.
 
 **Toolchain rule: Docker only. Nothing is installed on the host.** Checks run at every gate,
 through `scripts/docker.ps1`:

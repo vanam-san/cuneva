@@ -122,7 +122,7 @@ const changes = computed(() => (preview.value ? preview.value.newCount + preview
       <DialogHeader>
         <DialogTitle>Import exchange rates</DialogTitle>
         <DialogDescription>
-          Open a CSV file you downloaded, such as RBI or ECB reference rates. Cuneva reads it on this phone; nothing is fetched online. Nothing is saved until you choose Import.
+          Open a CSV file you downloaded, such as RBI or ECB reference rates. Cuneva reads it on this device; nothing is fetched online. Nothing is saved until you choose Import.
         </DialogDescription>
       </DialogHeader>
 

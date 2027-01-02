@@ -1,5 +1,6 @@
+import { clearMocks, mockIPC } from '@tauri-apps/api/mocks'
 import { readFileSync } from 'node:fs'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS, sanitizeSettings } from '@/config/settings'
 import { dueDate, Recurrence } from '@/lib/recurrence'
 import { todayIso } from '@/lib/register'
@@ -16,6 +17,34 @@ const cases = JSON.parse(readFileSync('src-tauri/tests/fixtures/rules-schedules-
   recurrence: { name: string; frequency: Frequency; start: string; end?: string; expect: string[] }[]
   weekend: { shift: WeekendShift; date: string; due: string }[]
 }
+
+describe('where alerts exist', () => {
+  afterEach(() => {
+    clearMocks()
+    vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
+    vi.resetModules()
+  })
+
+  it.each([
+    ['windows', false],
+    ['linux', false],
+    ['android', true],
+  ])('on %s: %s', async (platform, available) => {
+    vi.resetModules()
+    vi.stubEnv('TAURI_ENV_PLATFORM', platform)
+    const calls: string[] = []
+    mockIPC((cmd) => {
+      calls.push(cmd)
+      return true
+    })
+    vi.stubGlobal('Notification', { permission: 'granted' })
+    const alerts = await import('@/services/alerts')
+    expect(alerts.alertsAvailable()).toBe(available)
+    expect(await alerts.alertPermission()).toBe(available ? 'granted' : 'unavailable')
+    if (!available) expect(calls).toEqual([])
+  })
+})
 
 describe('shared rule and schedule cases (match src-tauri/src/services)', () => {
   it.each(cases.text)('text $op “$needle” in “$haystack” → $expect', (c) => {

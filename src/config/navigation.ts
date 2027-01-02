@@ -167,7 +167,7 @@ export const NAV_GROUPS: NavGroup[] = [
         path: '/backup',
         icon: DatabaseBackupIcon,
         phase: 4,
-        description: 'One portable backup file that restores on any Android device.',
+        description: 'One portable backup file that restores on any phone, tablet or computer with Cuneva.',
         features: ['Export a .cunevabak file', 'Restore from a backup', 'Automatic daily backups on this device', 'Safety backup before every restore'],
       },
       {

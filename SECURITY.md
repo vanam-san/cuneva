@@ -19,7 +19,7 @@ Report them privately through GitHub's private vulnerability reporting:
 
 1. Open the repository's **Security** tab.
 2. Select **Report a vulnerability**.
-3. Describe the issue, the affected version, the Android version and device, the steps to
+3. Describe the issue, the affected version, the system version and device, the steps to
    reproduce it and the impact you expect.
 
 Direct link: <https://github.com/vanam-san/cuneva/security/advisories/new>
@@ -52,7 +52,9 @@ control of an unlocked or rooted device can read it (see below).
 - **Tauri capabilities follow least privilege.** Commands and plugins are only callable from
   windows whose capability files in `src-tauri/capabilities/` grant them. Review those files when
   you add commands or plugins.
-- **Files are opened only through a dialog the user answers.** Do not widen the file-system scopes.
+- **Files are opened only through a dialog the user answers.** On a computer the commands refuse the
+  data folder but do not check again that a path came from a dialog, so the content security policy
+  must keep foreign scripts out. Do not widen the file-system scopes.
 - **Nothing is loaded from the network.** The content security policy allows no remote origin, and
   a test fails if one is added.
 - **SQLite uses parameterized queries.** Never build SQL from user input by string concatenation.
@@ -68,5 +70,9 @@ control of an unlocked or rooted device can read it (see below).
   exclude everything), and release builds have no `INTERNET` permission. The boot receiver reads
   only `alerts-plan.json`, which holds the times and the text the notifications show (no names or
   amounts unless the user chose details in Settings → Notifications).
+- **On Windows and Linux** the data folder belongs to the user account (on Linux only that account can
+  open it). Other programs running as the same user can read it. The commands refuse to read or write
+  a picked file inside that folder, and only one copy of the app runs at a time. The packages are not
+  code-signed; releases list SHA-256 checksums.
 - **No secrets belong in the repository.** Signing keys and credentials must come from CI secrets
   or local files that `.gitignore` excludes.

@@ -5,6 +5,7 @@ import {
   androidAbiLabel,
   androidVariant,
   hasJarSignature,
+  parseDesktopBundle,
   releaseBaseName,
   releaseFileName,
 } from '../../scripts/lib/bundle-names'
@@ -21,6 +22,20 @@ describe('release bundle names', () => {
   it('names every Android package <Base>_<version>_<abi>[_<variant>].<apk|aab>', () => {
     expect(releaseFileName(BASE, { kind: 'apk', version: '1.0.0', arch: 'arm64-v8a' })).toBe('Cuneva_1.0.0_arm64-v8a.apk')
     expect(releaseFileName(BASE, { kind: 'apk', version: '1.0.0', arch: 'x86_64', variant: 'debug' })).toBe('Cuneva_1.0.0_x86_64_debug.apk')
+  })
+
+  it('reads the names the Tauri bundler gives to Windows and Linux packages', () => {
+    const name = (file: string) => {
+      const b = parseDesktopBundle(file, PRODUCT)
+      return b && releaseFileName(BASE, { ...b, variant: 'unsigned' })
+    }
+    expect(name('Cuneva_1.0.0_x64-setup.exe')).toBe('Cuneva_1.0.0_x64_unsigned-setup.exe')
+    expect(name('Cuneva_1.0.0_amd64.AppImage')).toBe('Cuneva_1.0.0_amd64_unsigned.AppImage')
+    expect(name('Cuneva_1.0.0_amd64.deb')).toBe('Cuneva_1.0.0_amd64_unsigned.deb')
+    expect(name('Cuneva-1.0.0-1.x86_64.rpm')).toBe('Cuneva_1.0.0_x86_64_unsigned.rpm')
+    for (const other of ['Cuneva.exe', 'Other_1.0.0_amd64.deb', 'Cuneva_1.0.0_amd64.deb.sig', 'Cuneva_amd64.deb']) {
+      expect(parseDesktopBundle(other, PRODUCT)).toBeUndefined()
+    }
   })
 
   it('labels Android archives by the ABIs they really contain', () => {
@@ -78,18 +93,20 @@ describe('Phase 4 packaging configuration', () => {
   const read = (p: string) => readFileSync(p, 'utf8')
   const conf = JSON.parse(read('src-tauri/tauri.conf.json'))
 
-  it('bundles for Android only, with versioned metadata (D10)', () => {
+  it('bundles for Android, Windows and Linux, with versioned metadata (D31)', () => {
     expect(conf.bundle.active).toBe(true)
     expect(conf.version).toBe(read('VERSION').trim())
-    for (const desktop of ['linux', 'windows', 'macOS', 'targets']) expect(conf.bundle).not.toHaveProperty(desktop)
-    expect(conf.bundle.longDescription).not.toMatch(/Windows|Linux/)
+    expect(conf.bundle).not.toHaveProperty('macOS')
+    expect(conf.bundle.longDescription).toMatch(/Android, Windows and Linux/)
+    // Installs for the current user, without administrator rights.
+    expect(conf.bundle.windows.nsis.installMode).toBe('currentUser')
   })
 
-  it('lists icons that exist, with no desktop formats', () => {
+  it('lists icons that exist, with the one Windows needs', () => {
     for (const icon of conf.bundle.icon as string[]) {
       expect(() => read(`src-tauri/${icon}`)).not.toThrow()
-      expect(icon).not.toMatch(/\.(ico|icns)$/)
     }
+    expect(conf.bundle.icon).toContain('icons/icon.ico')
   })
 
   it('keeps the Android debug build installable next to release', () => {

@@ -96,13 +96,11 @@ describe('Android build helper (Phase 8)', () => {
     expect(helper).toContain('--require apk:arm64-v8a,aab:arm64-v8a')
   })
 
-  it('has no desktop scripts, Windows image or WebDriver harness left', () => {
+  it('has no WebDriver harness left', () => {
     for (const gone of ['smoke:native', 'a11y:check']) expect(pkg.scripts).not.toHaveProperty(gone)
-    for (const file of ['scripts/smoke-native.ts', 'scripts/a11y-check.ts', 'scripts/lib/tauri-webdriver.ts', 'docker/windows-cross.Dockerfile']) {
+    for (const file of ['scripts/smoke-native.ts', 'scripts/a11y-check.ts', 'scripts/lib/tauri-webdriver.ts']) {
       expect(existsSync(file)).toBe(false)
     }
-    expect(read('compose.yaml')).not.toMatch(/windows|xwin/i)
-    expect(read('scripts/docker.ps1')).not.toMatch(/\$Windows|windows-cross/)
     expect(read('docker/toolchain.Dockerfile')).not.toMatch(/tauri-driver|webkit2gtk-driver|xvfb/)
   })
 })

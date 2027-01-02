@@ -164,7 +164,7 @@ describe('capabilities (least privilege, local-only)', () => {
     expect(read('src/lib.rs')).not.toMatch(/sandbox/)
   })
 
-  it('has no desktop capability, tray or tray-icon feature (Android only, D10)', () => {
+  it('gives the desktop app no extra capability, tray or tray-icon feature (D31)', () => {
     expect(existsSync('src-tauri/capabilities/desktop.json')).toBe(false)
     expect(existsSync('src-tauri/src/tray.rs')).toBe(false)
     expect(shared.filter((p) => p.includes('tray'))).toEqual([])

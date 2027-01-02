@@ -65,7 +65,7 @@ async function submit() {
     <Alert v-if="preview">
       <InfoIcon aria-hidden="true" />
       <AlertTitle>Browser preview</AlertTitle>
-      <AlertDescription>The app lock works only in the Android app. This preview has no password.</AlertDescription>
+      <AlertDescription>The app lock works only in the Cuneva app. This preview has no password.</AlertDescription>
     </Alert>
 
     <Card>

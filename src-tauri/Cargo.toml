@@ -49,6 +49,10 @@ zeroize = "1.9.2"
 csv = "1.4.0"
 quick-xml = { version = "0.42.0", default-features = false }
 
+# Desktop only: one running copy, so two windows never use the data file during a restore.
+[target.'cfg(any(windows, target_os = "linux"))'.dependencies]
+tauri-plugin-single-instance = "2"
+
 [dev-dependencies]
 calamine = "0.40.0"
 tempfile = "3.27.0"
