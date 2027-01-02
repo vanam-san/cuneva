@@ -19,3 +19,8 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Called from the interface by name (MainActivity.SystemBars, src/services/systemBars.ts).
+-keepclassmembers class dev.vanam.cuneva.MainActivity$SystemBars {
+   @android.webkit.JavascriptInterface <methods>;
+}
