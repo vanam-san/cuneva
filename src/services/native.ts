@@ -1,5 +1,6 @@
+import { invoke } from '@tauri-apps/api/core'
 import { open, save, type DialogFilter } from '@tauri-apps/plugin-dialog'
-import { readFile, readTextFile, stat, writeFile, writeTextFile } from '@tauri-apps/plugin-fs'
+import { readFile, readTextFile, stat } from '@tauri-apps/plugin-fs'
 import { debug as logDebug, error as logError, info as logInfo, warn as logWarn } from '@tauri-apps/plugin-log'
 import { arch, family, locale, platform, type as osType, version as osVersion } from '@tauri-apps/plugin-os'
 import { IS_MOBILE_BUILD, isTauri } from '@/composables/usePlatform'
@@ -151,15 +152,15 @@ export async function readText(path: string): Promise<string> {
 }
 
 /**
- * Ask where to save, then write the data there. Returns the chosen path, or
- * null if the user cancelled. Falls back to a browser download outside Tauri.
+ * Ask where to save, then let Rust write the data there, so that a failed save keeps an older file
+ * on a computer. Returns the chosen path, or null if the user cancelled.
  */
 export async function saveAs(defaultName: string, data: Uint8Array | string, filters?: DialogFilter[]): Promise<string | null> {
   assertSupported('Save dialog', 'all')
   const path = await withSystemDialog(() => save({ defaultPath: defaultName, filters }))
   if (!path) return null
-  if (typeof data === 'string') await writeTextFile(path, data)
-  else await writeFile(path, data)
+  const bytes = typeof data === 'string' ? new TextEncoder().encode(data) : data
+  await invoke('file_save', bytes, { headers: { target: encodeURIComponent(path) } })
   void log('info', `Saved ${baseName(path)}`)
   return path
 }

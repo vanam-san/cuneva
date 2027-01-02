@@ -1,14 +1,21 @@
 //! Statement import and transaction export commands (Phase 5).
 //!
 //! Files arrive as the location a system dialog returned (a `content://` URI on Android) and
-//! are opened in Rust through the fs plugin, like backups: file contents never cross the IPC
-//! bridge, and only locations from a picker are accepted (`backup::check_location`).
+//! are opened in Rust through the fs plugin, like backups: statements and exported transactions
+//! never cross the IPC bridge, and only locations from a picker are accepted
+//! (`backup::check_location`). Charts are drawn by the interface, which hands over the finished
+//! file ([`file_save`]).
 
+use std::borrow::Cow;
 use std::io::{Read, Write};
+use std::path::Path;
 
-use tauri::{AppHandle, State};
+use serde::Deserialize;
+use tauri::ipc::{InvokeBody, Request};
+use tauri::{AppHandle, State, Url};
+use tauri_plugin_fs::FsExt;
 
-use super::backup::{open_location, write_out};
+use super::backup::{is_document, open_location, write_out};
 use crate::access::Vault;
 use crate::error::{AppError, AppResult};
 use crate::export::{self, ExportFormat};
@@ -166,9 +173,124 @@ pub fn import_csv_template(app: AppHandle, target: String) -> AppResult<()> {
     })
 }
 
+/// Save a file that the interface made: a chart, or the figures behind it. The body is the
+/// content. The `target` header is the location from the save dialog, percent-encoded because a
+/// header is plain ASCII.
+#[tauri::command(async)]
+pub fn file_save(app: AppHandle, vault: V<'_>, request: Request<'_>) -> AppResult<()> {
+    vault.access().require_unlocked()?;
+    let header = request
+        .headers()
+        .get("target")
+        .and_then(|v| v.to_str().ok());
+    let target = decode_target(header.unwrap_or_default())?;
+    let target = picked(target, cfg!(target_os = "android"), |path| {
+        app.fs_scope().is_allowed(path)
+    })?;
+    let bytes = body_bytes(request.body())?;
+    write_out(&app, &target, |out| out.write_all(&bytes))
+}
+
+fn decode_target(header: &str) -> AppResult<String> {
+    Url::parse(&format!("save:?target={header}"))
+        .ok()
+        .and_then(|url| {
+            url.query_pairs()
+                .next()
+                .map(|(_, value)| value.into_owned())
+        })
+        .filter(|target| !target.is_empty())
+        .ok_or_else(|| AppError::Invalid("no place to save the file was given".into()))
+}
+
+/// The other exports write what Rust made. Here the interface decides the content too, so on a
+/// computer the user must have picked the location. Android enforces this itself. Returns where to
+/// write: links are followed first, so that the file that was checked is the one that is written.
+fn picked(target: String, android: bool, allowed: impl Fn(&Path) -> bool) -> AppResult<String> {
+    if is_document(&target, android) {
+        return Ok(target);
+    }
+    let path = Path::new(&target);
+    let real = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+    real.to_str()
+        .filter(|_| allowed(&real))
+        .map(str::to_owned)
+        .ok_or_else(|| AppError::Invalid("choose the file with the system file picker".into()))
+}
+
+/// The bytes of a raw request. Where the web view cannot send those, Tauri sends a JSON list.
+fn body_bytes(body: &InvokeBody) -> AppResult<Cow<'_, [u8]>> {
+    match body {
+        InvokeBody::Raw(bytes) => Ok(Cow::Borrowed(bytes)),
+        InvokeBody::Json(json) => Vec::deserialize(json)
+            .map(Cow::Owned)
+            .map_err(|e| AppError::Invalid(format!("file content: {e}"))),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_saved_file_goes_where_the_dialog_said() {
+        // What encodeURIComponent gives for each.
+        for (header, target) in [
+            (
+                "%2Fhome%2Fme%2FMy%20charts%2F%E2%82%B9%20100%25%20%2B%20%231%3F%20%26%20'a'.png",
+                "/home/me/My charts/₹ 100% + #1? & 'a'.png",
+            ),
+            (
+                "C%3A%5CUsers%5Cme%5Creport.csv",
+                "C:\\Users\\me\\report.csv",
+            ),
+            (
+                "content%3A%2F%2Fx%2Fdocument%2Fmsf%253A21",
+                "content://x/document/msf%3A21",
+            ),
+        ] {
+            assert_eq!(decode_target(header).unwrap(), target);
+        }
+        assert!(decode_target("").is_err());
+    }
+
+    #[test]
+    fn a_saved_file_needs_a_location_from_the_dialog() {
+        let allowed = |path: &Path| path == Path::new("/no/such/folder/chart.png");
+        let save = |target: &str, android| picked(target.into(), android, allowed);
+        assert!(save("/no/such/folder/chart.png", false).is_ok());
+        assert!(save("/no/such/folder/.bashrc", false).is_err());
+        assert!(save("content://x/document/1", true).is_ok());
+        for path in ["content://x/document/1", "content://[/../../x"] {
+            assert!(save(path, false).is_err(), "{path}");
+        }
+        assert!(save("content://[/../../x", true).is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_saved_file_is_checked_where_a_link_leads() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        let (real, link) = (root.join("real.png"), root.join("link.png"));
+        std::fs::write(&real, b"old").unwrap();
+        std::os::unix::fs::symlink("real.png", &link).unwrap();
+        let target = link.to_str().unwrap();
+        let to = picked(target.into(), false, |path| path == real).unwrap();
+        assert_eq!(Path::new(&to), real);
+        assert!(picked(target.into(), false, |path| path == link).is_err());
+    }
+
+    #[test]
+    fn a_saved_file_arrives_unchanged() {
+        let png = vec![0x89, b'P', b'N', b'G', 0, 255];
+        let json = InvokeBody::Json(serde_json::json!(png));
+        assert_eq!(*body_bytes(&json).unwrap(), png);
+        assert_eq!(*body_bytes(&InvokeBody::Raw(png.clone())).unwrap(), png);
+        for bad in [serde_json::json!([256]), serde_json::json!({"a": 1})] {
+            assert!(body_bytes(&InvokeBody::Json(bad)).is_err());
+        }
+    }
 
     #[test]
     fn display_names() {

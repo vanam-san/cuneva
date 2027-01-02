@@ -11,7 +11,7 @@ use std::path::Path;
 use std::str::FromStr;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Manager, State, Url};
 use tauri_plugin_fs::{FilePath, FsExt, OpenOptions};
 
 use crate::access::{AccessStatus, Vault};
@@ -35,7 +35,7 @@ fn now_ms() -> u64 {
 /// the data file, the access file or the kept backups.
 pub(crate) fn check_location(location: &str, data_dir: &Path, android: bool) -> AppResult<()> {
     let refused = || AppError::Invalid("choose the file with the system file picker".into());
-    if location.starts_with("content://") {
+    if is_document(location, android) {
         return Ok(());
     }
     if android {
@@ -52,6 +52,12 @@ pub(crate) fn check_location(location: &str, data_dir: &Path, android: bool) -> 
         return Err(refused());
     }
     Ok(())
+}
+
+/// Whether `location` is a document that Android's file picker gave out. Only Android has those: on a
+/// computer, or when it is not a valid URI, such text would be used as a relative path.
+pub(crate) fn is_document(location: &str, android: bool) -> bool {
+    android && Url::parse(location).is_ok_and(|url| url.scheme() == "content")
 }
 
 /// Whether `path` ends up inside `dir` once the file system has resolved it. Comparing the text is
@@ -90,12 +96,9 @@ pub(crate) fn write_out(
     location: &str,
     write: impl FnOnce(&mut File) -> io::Result<()>,
 ) -> AppResult<()> {
-    if !location.starts_with("content://") {
-        check_location(
-            location,
-            &app.path().app_data_dir()?,
-            cfg!(target_os = "android"),
-        )?;
+    let android = cfg!(target_os = "android");
+    if !is_document(location, android) {
+        check_location(location, &app.path().app_data_dir()?, android)?;
         return Ok(replace_file(Path::new(location), write)?);
     }
     let mut options = OpenOptions::new();
@@ -439,7 +442,15 @@ mod tests {
         let data = data.as_path();
         let uri = "content://com.android.providers.downloads.documents/document/14";
         assert!(check_location(uri, data, true).is_ok());
-        assert!(check_location(uri, data, false).is_ok());
+        assert!(
+            check_location(uri, data, false).is_err(),
+            "only Android has documents"
+        );
+        // Not a valid URI, so it would be opened as a path. Windows follows the dots.
+        for path in ["content://[/../../x", "content://a b/../x", "content:"] {
+            assert!(check_location(path, data, false).is_err(), "{path}");
+        }
+        assert!(check_location("content://[/../../x", data, true).is_err());
         assert!(
             check_location("/sdcard/Download/b.cunevabak", data, true).is_err(),
             "Android: URIs only"

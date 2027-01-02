@@ -54,7 +54,9 @@ control of an unlocked or rooted device can read it (see below).
   you add commands or plugins.
 - **Files are opened only through a dialog the user answers.** On a computer the commands refuse the
   data folder but do not check again that a path came from a dialog, so the content security policy
-  must keep foreign scripts out. Do not widen the file-system scopes.
+  must keep foreign scripts out. `file_save`, where the interface also supplies the content,
+  accepts only a location the user has picked in a dialog or dropped on the window, now or earlier.
+  The interface has no permission to write files itself. Do not widen the file-system scopes.
 - **Nothing is loaded from the network.** The content security policy allows no remote origin, and
   a test fails if one is added.
 - **SQLite uses parameterized queries.** Never build SQL from user input by string concatenation.

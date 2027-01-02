@@ -63,6 +63,9 @@ somewhere else or scroll.
 
 Save any chart as a PNG image or its figures as CSV. Reports can also be saved as Excel.
 
+If you save over an older file on a computer, Cuneva replaces it only once the new one is complete. On
+Android the older file is overwritten directly.
+
 ## On a computer
 
 <div class="wide">

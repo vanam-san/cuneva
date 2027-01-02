@@ -1,6 +1,8 @@
 import { toast } from 'vue-sonner'
 import { isTauri } from '@/composables/usePlatform'
+import { isLockedError } from '@/services/access'
 import { errorMessage } from '@/services/db'
+import { reportError } from '@/services/errors'
 import { saveAs } from '@/services/native'
 
 /** Escape one CSV field per RFC 4180 and neutralise spreadsheet formula injection. */
@@ -52,7 +54,9 @@ async function saveNative(filename: string, data: Uint8Array | string): Promise<
     if (path) toast.success('File saved', { description: path })
     return path
   } catch (e) {
-    toast.error('Could not save the file', { description: errorMessage(e) })
+    // The app locked while the dialog was open.
+    if (isLockedError(e)) reportError(e, 'Save file')
+    else toast.error('Could not save the file', { description: errorMessage(e) })
     return null
   }
 }
