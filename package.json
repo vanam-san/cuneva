@@ -1,7 +1,7 @@
 {
   "name": "cuneva",
   "private": true,
-  "version": "1.10.1",
+  "version": "1.10.2",
   "description": "Cuneva: a private, local-only expense tracker and budget for Android, Windows and Linux",
   "license": "MIT",
   "repository": {

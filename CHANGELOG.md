@@ -9,6 +9,8 @@ that project's history is in its own changelog.
 
 ## [Unreleased]
 
+## [1.10.2] - 2027-01-02
+
 ### Fixed
 
 - On Windows and Linux, a chart or report CSV that fails to save no longer damages the older file it
