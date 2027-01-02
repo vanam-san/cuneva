@@ -969,6 +969,78 @@ pub(crate) mod tests {
         Vault::new(file_db(dir), crate::access::tests::open(dir, clock))
     }
 
+    /// Setup can run on a device that has records but no access file. They are replaced, so the
+    /// safety backup is the only way back.
+    #[test]
+    fn a_restore_during_setup_keeps_a_safety_backup_of_existing_records() {
+        let other = test_conn();
+        let bytes = backup_bytes(&other);
+        let dir = tempfile::tempdir().unwrap();
+        let clock = crate::access::tests::TestClock::new();
+        let device = vault(dir.path(), &clock);
+        let store = BackupStore::open(&dir.path().join("backups")).unwrap();
+        fill(&mut device.database().conn().unwrap());
+        let before = fingerprint(&device.database().conn().unwrap());
+
+        restore_fresh(
+            &device,
+            &store,
+            &mut Cursor::new(&bytes),
+            Some(NEW_PW),
+            None,
+            1,
+        )
+        .unwrap();
+        assert!(!meta::has_user_data(&device.conn().unwrap()).unwrap());
+
+        let kept = store.list().unwrap();
+        assert_eq!(kept.len(), 1);
+        assert_eq!(kept[0].kind, Kind::Safety);
+        let mut file = fs::File::open(store.path_of(&kept[0].id).unwrap()).unwrap();
+        let staged = stage(&mut file, store.root(), None).unwrap();
+        let saved = Connection::open(staged.data_path()).unwrap();
+        assert_eq!(fingerprint(&saved), before);
+    }
+
+    /// An antivirus or sync program can hold a file, so Windows refuses to rename it; on Linux the
+    /// staged file is removed instead. Either way the original records must still be there.
+    #[test]
+    fn a_failed_swap_keeps_the_original_data() {
+        let bytes = backup_bytes(&test_conn());
+        let dir = tempfile::tempdir().unwrap();
+        let db = file_db(dir.path());
+        let store = BackupStore::open(&dir.path().join("backups")).unwrap();
+        fill(&mut db.conn().unwrap());
+        let before = fingerprint(&db.conn().unwrap());
+
+        #[cfg(windows)]
+        for (now, lock_live) in [(1, true), (2, false)] {
+            use std::os::windows::fs::OpenOptionsExt;
+            let staged = stage(&mut Cursor::new(&bytes), store.root(), None).unwrap();
+            let live = dir.path().join(DB_FILE_NAME);
+            let target = if lock_live {
+                live.as_path()
+            } else {
+                staged.data_path()
+            };
+            // Others may read and write but not delete or rename.
+            let _held = fs::OpenOptions::new()
+                .read(true)
+                .share_mode(3)
+                .open(target)
+                .unwrap();
+            assert!(restore(&db, &store, &staged, now).is_err());
+            assert_eq!(fingerprint(&db.conn().unwrap()), before);
+        }
+        #[cfg(not(windows))]
+        {
+            let staged = stage(&mut Cursor::new(&bytes), store.root(), None).unwrap();
+            fs::remove_file(staged.data_path()).unwrap();
+            assert!(restore(&db, &store, &staged, 1).is_err());
+            assert_eq!(fingerprint(&db.conn().unwrap()), before);
+        }
+    }
+
     #[test]
     fn fresh_install_restore_sets_a_new_password() {
         // Device A: data and an admin password.

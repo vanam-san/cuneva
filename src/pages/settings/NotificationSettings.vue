@@ -9,7 +9,8 @@ import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Switch } from '@/components/ui/switch'
 import { BILL_DUE_DAYS } from '@/config/settings'
 import { useConfirm } from '@/composables/useConfirm'
-import { alertPermission, blockedChannels, CHANNEL_BILLS, CHANNEL_BUDGET, CHANNEL_OVERDUE, requestAlertPermission, type AlertPermission } from '@/services/alerts'
+import { isTauri } from '@/composables/usePlatform'
+import { alertPermission, alertsAvailable, blockedChannels, CHANNEL_BILLS, CHANNEL_BUDGET, CHANNEL_OVERDUE, requestAlertPermission, type AlertPermission } from '@/services/alerts'
 import { useSettingsStore } from '@/stores/settings'
 
 /**
@@ -18,6 +19,7 @@ import { useSettingsStore } from '@/stores/settings'
  */
 const store = useSettingsStore()
 const confirm = useConfirm()
+const onComputer = isTauri() && !alertsAvailable()
 const permission = ref<AlertPermission>('unavailable')
 const blocked = ref<string[]>([])
 
@@ -58,7 +60,11 @@ const dayLabel = (n: number) => (n === 0 ? 'On the day' : n === 1 ? '1 day befor
   <div class="space-y-6">
     <Alert v-if="permission === 'unavailable'">
       <InfoIcon aria-hidden="true" />
-      <AlertDescription>Alerts work in the Android app. In this browser preview the settings are saved but no alert is shown.</AlertDescription>
+      <AlertDescription v-if="onComputer">
+        Alerts work in the Android app only. On this computer, Cuneva shows overdue items in a banner when you open it. These settings are saved
+        and go with your backup.
+      </AlertDescription>
+      <AlertDescription v-else>Alerts work in the Android app. In this browser preview the settings are saved but no alert is shown.</AlertDescription>
     </Alert>
     <Alert v-else-if="permission === 'denied'" variant="destructive">
       <BellOffIcon aria-hidden="true" />
@@ -85,7 +91,7 @@ const dayLabel = (n: number) => (n === 0 ? 'On the day' : n === 1 ? '1 day befor
       <CardHeader>
         <CardTitle class="text-base">Schedule alerts</CardTitle>
         <CardDescription>
-          Shown from 09:00 on this phone, also when Cuneva is closed; Android may hold one back for up to an hour to save battery. After the phone restarts, open Cuneva once to set them again. Nothing is sent anywhere.
+          Shown from 09:00 on an Android phone or tablet, also when Cuneva is closed; Android may hold one back for up to an hour to save battery. After the phone restarts, open Cuneva once to set them again. Nothing is sent anywhere.
         </CardDescription>
       </CardHeader>
       <CardContent class="space-y-5">

@@ -1,17 +1,17 @@
 /**
- * Maps the file names Gradle gives to Android build outputs onto the project's release
- * naming: `<Product_Name>_<version>_<abi>[_<variant>].<ext>`, with underscores instead of
- * spaces, e.g. `Cuneva_1.0.0_arm64-v8a.apk`. Cuneva ships for Android only (D10).
+ * Maps the file names Gradle (Android) and the Tauri bundler (Windows, Linux) give to build outputs
+ * onto the project's release naming: `<Product_Name>_<version>_<arch>[_<variant>].<ext>`, with
+ * underscores instead of spaces, e.g. `Cuneva_1.0.0_arm64-v8a.apk` or `Cuneva_1.0.0_amd64.deb`.
  *
  * Pure functions only, so the rules are unit-tested (src/__tests__/phase4.test.ts).
  */
 
-export type BundleKind = 'apk' | 'aab'
+export type BundleKind = 'apk' | 'aab' | 'nsis' | 'appimage' | 'deb' | 'rpm'
 
 export interface BundleName {
   kind: BundleKind
   version: string
-  /** Android ABI as it appears in the release name (arm64-v8a, x86_64, universal, …). */
+  /** Architecture as it appears in the release name: an Android ABI, or x64, amd64, x86_64. */
   arch: string
   /** Extra qualifier: `debug` or `unsigned`. */
   variant?: string
@@ -20,6 +20,28 @@ export interface BundleName {
 /** "Cuneva" → "Cuneva"; spaces and other characters become underscores. */
 export function releaseBaseName(productName: string): string {
   return productName.trim().replace(/[^A-Za-z0-9.-]+/g, '_').replace(/^_+|_+$/g, '')
+}
+
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const SEMVER = String.raw`(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)`
+
+/**
+ * Parses a desktop package name produced by the Tauri bundler for `productName`. Returns undefined
+ * for anything else (work folders, other files).
+ */
+export function parseDesktopBundle(fileName: string, productName: string): BundleName | undefined {
+  const p = escape(productName)
+  const patterns: [BundleKind, RegExp][] = [
+    ['nsis', new RegExp(`^${p}_${SEMVER}_([a-z0-9]+)-setup\\.exe$`)],
+    ['appimage', new RegExp(`^${p}_${SEMVER}_([a-z0-9_]+)\\.AppImage$`)],
+    ['deb', new RegExp(`^${p}_${SEMVER}_([a-z0-9]+)\\.deb$`)],
+    ['rpm', new RegExp(`^${p}-${SEMVER}-\\d+\\.([a-z0-9_]+)\\.rpm$`)],
+  ]
+  for (const [kind, re] of patterns) {
+    const m = re.exec(fileName)
+    if (m) return { kind, version: m[1]!, arch: m[2]! }
+  }
+  return undefined
 }
 
 const ANDROID_ABIS = ['arm64-v8a', 'armeabi-v7a', 'x86_64', 'x86'] as const
@@ -55,7 +77,16 @@ export function hasJarSignature(entryNames: Iterable<string>): boolean {
   return false
 }
 
+const EXTENSION: Record<BundleKind, string> = {
+  apk: '.apk',
+  aab: '.aab',
+  nsis: '-setup.exe',
+  appimage: '.AppImage',
+  deb: '.deb',
+  rpm: '.rpm',
+}
+
 export function releaseFileName(base: string, b: BundleName): string {
   const variant = b.variant ? `_${b.variant}` : ''
-  return `${base}_${b.version}_${b.arch}${variant}.${b.kind}`
+  return `${base}_${b.version}_${b.arch}${variant}${EXTENSION[b.kind]}`
 }

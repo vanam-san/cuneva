@@ -1,6 +1,5 @@
-# Continuous integration: frontend checks with Bun, Rust checks on Linux, and an installable
-# Android debug APK (android-build.yml). Cuneva targets Android only (PROJECT_SHEET D10), so
-# there is no desktop build.
+# Continuous integration: frontend checks with Bun, Rust checks on Linux, an installable Android
+# debug APK (android-build.yml) and the Windows and Linux packages (desktop-build.yml).
 # Bun is the only JavaScript tool used.
 # Third-party actions are pinned to full commit SHAs (version in the trailing comment).
 name: CI
@@ -51,8 +50,6 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # The host build of the crate links the WebView libraries, so they are needed for clippy
-      # and the tests even though only Android is shipped.
       - name: Install Linux prerequisites
         run: |
           sudo apt-get update
@@ -88,3 +85,10 @@ jobs:
       retention-days: 7
     secrets:
       ANDROID_DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
+
+  # Uploads the unsigned installer and Linux packages as workflow artifacts.
+  desktop:
+    name: Desktop
+    uses: ./.github/workflows/desktop-build.yml
+    with:
+      retention-days: 7

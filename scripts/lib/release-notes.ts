@@ -11,11 +11,15 @@ import type { Format, Platform, ReleaseArtifact } from './release-manifest.ts'
 /** Keep a Changelog groups that belong in release notes, in this order. */
 const CHANGE_GROUPS = ['Added', 'Changed', 'Deprecated', 'Removed', 'Fixed', 'Security']
 
-const PLATFORMS: Record<Platform, string> = { android: 'Android' }
-const PLATFORM_ORDER: Platform[] = ['android']
+const PLATFORMS: Record<Platform, string> = { android: 'Android', windows: 'Windows', linux: 'Linux' }
+const PLATFORM_ORDER: Platform[] = ['android', 'windows', 'linux']
 const FORMATS: Record<Format, string> = {
   apk: 'APK (install on a phone)',
   aab: 'App bundle (for Google Play)',
+  nsis: 'Installer',
+  appimage: 'AppImage (runs without installing)',
+  deb: 'Package for Debian, Ubuntu and Mint',
+  rpm: 'Package for Fedora and openSUSE',
 }
 const FORMAT_ORDER = Object.keys(FORMATS) as Format[]
 
@@ -50,11 +54,10 @@ export function downloadsTable(artifacts: Download[]): string {
     )
     .map((a) => `| ${PLATFORMS[a.platform]} ${a.architecture} | ${FORMATS[a.format]} | \`${a.filename}\` | ${a.signed ? 'Yes' : 'No'} |`)
   const lines = ['| Platform | Type | File | Signed |', '|---|---|---|---|', ...rows, '', 'Check downloads against `SHA256SUMS.txt`.']
-  if (artifacts.some((a) => !a.signed)) {
-    lines.push(
-      '',
-      'Unsigned files were built without signing credentials: Android cannot install an unsigned APK.',
-    )
+  const unsigned = (p: Platform) => artifacts.some((a) => a.platform === p && !a.signed)
+  if (unsigned('android')) lines.push('', 'The Android files were built without signing credentials: Android cannot install an unsigned APK.')
+  if (unsigned('windows')) {
+    lines.push('', 'The Windows installer is not code-signed, so Windows may show "Windows protected your PC". Check the file against `SHA256SUMS.txt`, then choose More info › Run anyway.')
   }
   return lines.join('\n')
 }

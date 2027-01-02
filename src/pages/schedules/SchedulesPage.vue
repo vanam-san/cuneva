@@ -65,7 +65,7 @@ async function saved() {
   const wanted = settings.settings.alerts.billDue || settings.settings.alerts.overdue
   if (!wanted || (await alertPermission()) !== 'prompt') return
   toast('Get an alert before bills are due?', {
-    description: 'Cuneva can remind you on this phone. The alerts do not show names or amounts unless you choose that in Settings.',
+    description: 'Cuneva can remind you on this device. The alerts do not show names or amounts unless you choose that in Settings.',
     action: { label: 'Turn on', onClick: () => void requestAlertPermission() },
     duration: 15_000,
   })

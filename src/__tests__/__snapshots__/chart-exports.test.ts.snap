@@ -1674,6 +1674,7 @@ exports[`chart exports > keeps every visualization and its CSV as it was > chart
           "label": {
             "color": "#888888",
             "fontSize": 11,
+            "lineHeight": 14,
           },
           "layoutIterations": 0,
           "left": 4,

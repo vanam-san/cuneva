@@ -9,6 +9,21 @@ that project's history is in its own changelog.
 
 ## [Unreleased]
 
+### Added
+
+- Cuneva for Windows and Linux, with the same features as on Android except notifications.
+- Backups move between Android, Windows and Linux: save one on any device and restore it on another.
+
+### Changed
+
+- Restoring a backup now warns clearly that everything on the device is replaced, and asks you to
+  tick that you understand.
+
+### Fixed
+
+- The clock and notification icons at the top of the screen stay visible when the theme in Cuneva
+  differs from the phone's theme.
+
 ## [1.9.0] - 2026-12-26
 
 ### Added

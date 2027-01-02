@@ -29,7 +29,7 @@ import { formatMoney, useLedgerStore } from '@/stores/ledger'
 /**
  * Reports (Phase 7): spending by category, income against expense, cash flow, net worth and
  * category trends, all in the base currency at the rate in effect on each date. Charts export
- * as PNG and the figures behind them as CSV, or as Excel in the Android app (Phase 8).
+ * as PNG and the figures behind them as CSV, or as Excel in the app (Phase 8).
  */
 type View = 'spending' | 'flow' | 'cash' | 'worth' | 'trends'
 const VIEWS: { id: View; label: string }[] = [
@@ -211,7 +211,7 @@ async function exportCsv() {
                 variant="outline"
                 size="sm"
                 :disabled="loading || !report || preview || savingXlsx"
-                :title="preview ? 'Excel export needs the Android app' : undefined"
+                :title="preview ? 'Excel export needs the Cuneva app' : undefined"
                 @click="exportXlsx"
               >
                 <FileSpreadsheetIcon aria-hidden="true" /> Excel

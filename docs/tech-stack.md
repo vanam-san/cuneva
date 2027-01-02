@@ -8,13 +8,14 @@ the workflows in `.github/workflows/`.
 
 | Part | Used for |
 |---|---|
-| Tauri 2 | The Android app around the interface, and the bridge to Rust |
+| Tauri 2 | The app around the interface, and the bridge to Rust |
 | Vue 3, Vue Router, Pinia | Interface, pages and state |
 | TypeScript (strict), Vite | Language and build |
 | Tailwind CSS 4, shadcn-vue, reka-ui, Lucide | Styling, components and icons |
 | ECharts, vue-echarts | Charts and their PNG export |
 | @tanstack/vue-virtual | Drawing only the visible rows of a long transaction list |
 | Tauri plugins: dialog, fs, persisted-scope, log, os, notification | File pickers, picked files, local log, device details, reminders |
+| tauri-plugin-single-instance | One running copy on Windows and Linux |
 
 ## Rust core
 
@@ -38,6 +39,7 @@ the workflows in `.github/workflows/`.
 | ESLint, vue-tsc, rustfmt, clippy | Code checks |
 | axe-core | Accessibility check on the Android emulator |
 | Android SDK and NDK, Gradle, Temurin JDK | Android builds. Android 7 (API 24) is the oldest supported |
+| cargo-xwin, NSIS | The Windows installer, also built from Linux |
 | Astro Starlight, Mermaid | This website and its diagrams |
 
 ## Choices worth knowing

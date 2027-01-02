@@ -1,10 +1,9 @@
 # Development guide
 
-Commands, Android setup, the website, versioning, releases and troubleshooting. Start with the
+Commands, Android and desktop builds, the website, versioning, releases and troubleshooting. Start with the
 [README](../README.md) for an overview and the quick start.
 
-Cuneva ships for Android only. The Linux `dev` container is where checks and tests run, so the Rust
-code is also compiled there.
+Cuneva ships for Android, Windows and Linux. Checks and tests run in the Linux `dev` container.
 
 ## Commands
 
@@ -28,6 +27,9 @@ code is also compiled there.
 | Build Android toolchain image | — | `./scripts/docker.ps1 -Android -Build` |
 | Android release APK + AAB (arm64), collected with checksums | `bun run build:android` | `./scripts/docker.ps1 -Android bun run build:android` |
 | Android debug APK (emulator, x86_64), collected | `bun run build:android:debug` | `./scripts/docker.ps1 -Android bun run build:android:debug` |
+| Linux packages (x86_64), collected | `bun run build:desktop linux` | `./scripts/docker.ps1 bun run build:desktop linux` |
+| Build Windows cross-compile image | — | `./scripts/docker.ps1 -Windows -Build` |
+| Windows installer (x64), collected | `bun run build:desktop windows` | `./scripts/docker.ps1 -Windows bun run build:desktop windows` |
 | Smoke and accessibility check on the emulator | `bun run emulator:check` | in the `android-emulator` container, after booting the emulator and installing the debug APK (see [Android](#android)) |
 | Android dev on a device | `bun run tauri android dev` | not available (no device access from the container) |
 
@@ -35,7 +37,7 @@ How the Docker setup works:
 
 - `node_modules`, the Cargo caches and `src-tauri/target` live in Docker volumes, so Linux
   binaries never mix with host files.
-- `build:android` copies the finished packages to `dist-artifacts/` under release names. It never
+- `build:android` and `build:desktop` copy the finished packages to `dist-artifacts/` under release names. It never
   overwrites a file there: move earlier packages away first.
 
 The [architecture](architecture.md) page explains where things are in the code.
@@ -65,11 +67,26 @@ The Android project is in `src-tauri/gen/android` and is committed. Debug builds
   signing block and lint setting in `app/build.gradle.kts`, the manifest, `res/xml/data_extraction_rules.xml`,
   `src/release/AndroidManifest.xml` and the two receivers. Tests fail if one is missing.
 
-### File names
+## Windows and Linux
 
-A released file is named `Cuneva_<version>_<abi>[_unsigned][_debug].<apk|aab>`, for example
-`Cuneva_1.0.0_arm64-v8a.apk`. `bun run bundles:collect` names the real build outputs this way,
-reading the ABI from the file. The release refuses any other name.
+- **Linux packages** need a glibc at least as new as the one they were built with. Releases are built
+  on Ubuntu 22.04 in CI; a local Docker build is newer, so use it for testing only. GitHub removes its
+  `ubuntu-22.04` runner on 17 April 2027, with test outages from 23 March: move the Linux job in
+  `desktop-build.yml` before then, or CI and every release will fail.
+- **The Windows installer** is cross-compiled in the `windows-cross` image with cargo-xwin, which
+  downloads the Microsoft CRT and SDK on first use (Microsoft's licence applies). CI builds it on
+  Windows.
+- **Not signed:** there is no certificate, so the names say `_unsigned` and Windows shows a warning.
+- **Data folder:** `%APPDATA%\dev.vanam.cuneva` on Windows, `~/.local/share/dev.vanam.cuneva` on Linux.
+- **Icons:** after changing `app-icon.svg`, run `bun run tauri icon src-tauri/app-icon.json` and keep
+  `icon.ico` with the others.
+
+## File names
+
+A released file is named `Cuneva_<version>_<arch>[_unsigned][_debug]<ext>`, for example
+`Cuneva_1.0.0_arm64-v8a.apk` or `Cuneva_1.0.0_x64_unsigned-setup.exe`. `bun run bundles:collect` names
+the Android outputs this way, reading the ABI from the file, and with `--desktop` the Windows and Linux
+ones. The release refuses any other name.
 
 ## Website
 
@@ -128,18 +145,23 @@ largest one wins:
 1. On a branch, run `bun run version:auto`, commit, and open a pull request titled
    `chore(release): vX.Y.Z`.
 2. Merge it. `release-tag.yml` tags the merge commit and calls `release.yml`, which builds and
-   checks the signed APK and AAB and creates a **draft** release with checksums, a manifest and
+   checks the signed APK and AAB and the desktop packages, and creates a **draft** release with checksums, a manifest and
    notes from the changelog.
 3. Check the draft on GitHub and publish it.
 
 Never push a release tag by hand. If tagging failed, fix the cause and run **Release tag** again on
 `master` from the Actions page.
 
+- **A build failed after the tag was made:** for a passing problem, use **Re-run failed jobs** on the
+  same run. For a fault in the code, fix it and release the next patch version; the tag stays. Merge a
+  release pull request only when CI is green.
 - **Dry run:** start the **Release** workflow by hand, on any branch. It builds and checks
   everything but creates no release. Do this before merging a change to the build.
 - **Debug APK:** every CI run has an `android-arm64-debug-apk` artifact, kept for 7 days.
+- **Desktop packages:** every CI run has `release-windows-x64` and `release-linux-amd64` artifacts, kept
+  for 7 days.
 - **What fails a release:** a tag that does not match `VERSION`, a missing changelog section, a
-  failed build, or a file that is unsigned or signed with a debug key.
+  failed build, or an Android file that is unsigned or signed with a debug key.
 - **The run summary lists the signing certificate.** It must stay the same: Android does not update
   an app signed with another key.
 

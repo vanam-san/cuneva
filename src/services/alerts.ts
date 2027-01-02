@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 import type { AlertSettings } from '@/config/settings'
-import { isTauri } from '@/composables/usePlatform'
+import { IS_MOBILE_BUILD, isTauri } from '@/composables/usePlatform'
 import { addDaysIso, daysBetween } from '@/lib/recurrence'
 import type { Occurrence } from '@/services/ledger'
 
@@ -130,15 +130,23 @@ export function planAlerts(
 
 // ----------------------------------------------------------------------------- native
 
+/**
+ * Whether this build can show alerts: only the Android app, whose scheduler delivers them when
+ * Cuneva is closed. On a computer the overdue banner in the app is the reminder (D31).
+ */
+export function alertsAvailable(): boolean {
+  return IS_MOBILE_BUILD && isTauri()
+}
+
 export type AlertPermission = 'granted' | 'denied' | 'prompt' | 'unavailable'
 
 type Plugin = typeof import('@tauri-apps/plugin-notification')
 let plugin: Promise<Plugin> | null = null
 const load = () => (plugin ??= import('@tauri-apps/plugin-notification'))
 
-/** Whether alerts may be shown. `unavailable` in a plain browser. */
+/** Whether alerts may be shown. `unavailable` on a computer and in a plain browser. */
 export async function alertPermission(): Promise<AlertPermission> {
-  if (!isTauri()) return 'unavailable'
+  if (!alertsAvailable()) return 'unavailable'
   const n = await load()
   return (await n.isPermissionGranted()) ? 'granted' : 'prompt'
 }
@@ -148,7 +156,7 @@ export const alertPermissionGranted = ref(0)
 
 /** Ask Android for the notification permission (Android 13+). Call it from a user action. */
 export async function requestAlertPermission(): Promise<AlertPermission> {
-  if (!isTauri()) return 'unavailable'
+  if (!alertsAvailable()) return 'unavailable'
   const n = await load()
   const answer = await n.requestPermission()
   if (answer === 'granted') alertPermissionGranted.value++
@@ -157,7 +165,7 @@ export async function requestAlertPermission(): Promise<AlertPermission> {
 
 /** Channels the user switched off in Android's settings. */
 export async function blockedChannels(): Promise<string[]> {
-  if (!isTauri()) return []
+  if (!alertsAvailable()) return []
   try {
     const n = await load()
     return (await n.channels()).filter((c) => c.importance === n.Importance.None).map((c) => c.id)
@@ -204,7 +212,7 @@ async function savePlan(alerts: PlannedAlert[]): Promise<void> {
  * saved ones and removes them from that store.
  */
 export async function setAlerts(alerts: PlannedAlert[]): Promise<number> {
-  if (!isTauri()) return 0
+  if (!alertsAvailable()) return 0
   const n = await load()
   if (!(await n.isPermissionGranted())) {
     await savePlan([])
@@ -318,7 +326,7 @@ export function rememberBudgetAlerts(month: string, keys: Iterable<string>): voi
  * Returns how many were shown; 0 without the permission or in a plain browser.
  */
 export async function showBudgetAlerts(alerts: BudgetAlert[]): Promise<number> {
-  if (!isTauri() || !alerts.length) return 0
+  if (!alertsAvailable() || !alerts.length) return 0
   const n = await load()
   if (!(await n.isPermissionGranted())) return 0
   await ensureChannels(n)

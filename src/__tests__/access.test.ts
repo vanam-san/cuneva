@@ -531,7 +531,7 @@ describe('lock screens', () => {
     // Cancelling the warning changes nothing.
     await skip().trigger('click')
     expect(confirmState.open).toBe(true)
-    expect(confirmState.description).toContain('anyone holding your phone can open Cuneva')
+    expect(confirmState.description).toContain('anyone who can use this device can open Cuneva')
     settleConfirm(false)
     await flushPromises()
     expect(backend.calls.some((c) => c.cmd === 'access_setup')).toBe(false)

@@ -17,9 +17,41 @@ use access::{Access, Vault};
 use backup::store::BackupStore;
 use database::{DB_FILE_NAME, Database};
 
+/// Linux home folders are often readable by other accounts on the computer. Keep the data folder
+/// (ledger, backups, access file) to this user, as Android and Windows already do.
+#[cfg(target_os = "linux")]
+fn keep_private(dir: &std::path::Path) -> std::io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::create_dir_all(dir)?;
+    std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))
+}
+
+/// The single-instance plugin needs a D-Bus session and starts a second copy without one. Two copies
+/// on one data folder could lose records during a restore, so this lock decides. It is held until
+/// the process ends. `None`: another copy has it.
+#[cfg(target_os = "linux")]
+fn lock_data_folder(dir: &std::path::Path) -> std::io::Result<Option<std::fs::File>> {
+    let file = std::fs::File::create(dir.join("running.lock"))?;
+    match file.try_lock() {
+        Ok(()) => Ok(Some(file)),
+        Err(std::fs::TryLockError::WouldBlock) => Ok(None),
+        Err(std::fs::TryLockError::Error(e)) => Err(e),
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let builder = tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // Must be the first plugin. A second start shows the window that is already open and exits
+    // before it can open the data file.
+    #[cfg(any(windows, target_os = "linux"))]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        if let Some(window) = app.get_webview_window("main") {
+            let _ = window.unminimize();
+            let _ = window.set_focus();
+        }
+    }));
+    let builder = builder
         .plugin(
             tauri_plugin_log::Builder::default()
                 .level(if cfg!(debug_assertions) {
@@ -148,6 +180,19 @@ pub fn run() {
             );
 
             let data_dir = app.path().app_data_dir()?;
+            #[cfg(target_os = "linux")]
+            {
+                keep_private(&data_dir)?;
+                match lock_data_folder(&data_dir)? {
+                    Some(lock) => {
+                        app.manage(lock);
+                    }
+                    None => {
+                        eprintln!("Cuneva is already running.");
+                        std::process::exit(1);
+                    }
+                }
+            }
             let db = Database::open(&data_dir.join(DB_FILE_NAME))?;
             // The admin verifier lives next to the data file but never inside it.
             let access = Access::open(&data_dir.join(ACCESS_FILE_NAME))?;
@@ -159,4 +204,30 @@ pub fn run() {
         })
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn the_data_folder_is_private_to_the_user() {
+        let parent = tempfile::tempdir().unwrap();
+        let dir = parent.path().join("data");
+        std::fs::create_dir(&dir).unwrap();
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).unwrap();
+        super::keep_private(&dir).unwrap();
+        let mode = std::fs::metadata(&dir).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o700);
+    }
+
+    #[test]
+    fn a_second_copy_cannot_use_the_same_data_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        let first = super::lock_data_folder(dir.path()).unwrap();
+        assert!(first.is_some());
+        assert!(super::lock_data_folder(dir.path()).unwrap().is_none());
+        drop(first);
+        assert!(super::lock_data_folder(dir.path()).unwrap().is_some());
+    }
 }

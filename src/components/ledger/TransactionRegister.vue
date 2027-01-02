@@ -398,7 +398,7 @@ defineExpose({ openEditor })
       </Button>
       <DropdownMenu>
         <DropdownMenuTrigger as-child>
-          <Button variant="outline" :disabled="exporting || !canExport" :title="canExport ? undefined : 'Export works in the Android app'">
+          <Button variant="outline" :disabled="exporting || !canExport" :title="canExport ? undefined : 'Export works in the Cuneva app'">
             <Spinner v-if="exporting" class="size-4" />
             <DownloadIcon v-else aria-hidden="true" />
             Export

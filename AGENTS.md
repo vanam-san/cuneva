@@ -59,10 +59,11 @@ When documents conflict, the mandatory Bun rules below win; report any unresolve
 
 ## Architecture
 
-- **Cuneva targets Android only** (phones and tablets; PROJECT_SHEET D10). One Vue 3 +
-  TypeScript (strict) frontend; `MobileLayout` for phones and the wider layout for tablets. Do not
-  create separate frontend projects. The desktop parts inherited from the starter (tray, desktop
-  capability, Windows and Linux build setup) were removed in Phase 8; do not add them back.
+- **Cuneva targets Android, Windows and Linux** (PROJECT_SHEET D31; macOS and iOS are out of scope).
+  One Vue 3 + TypeScript (strict) frontend: `MobileLayout` for Android and narrow windows,
+  `DesktopLayout` for computers. Do not create separate frontend projects. Reminders are
+  Android-only; there is no tray and no desktop-only capability.
+- A `.cunevabak` file made on any platform must restore on every other one.
 - Reusable UI lives in `src/components` (shadcn-vue primitives in `src/components/ui`, added with
   the shadcn-vue CLI). Pages in `src/pages`, state in Pinia stores, routes in `src/router`.
 - Native work belongs in Rust (`src-tauri/src/commands`, `database`, `services`, `models`).

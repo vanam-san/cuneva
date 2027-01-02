@@ -6,7 +6,7 @@ import { useConfirm } from '@/composables/useConfirm'
 import { isTauri } from '@/composables/usePlatform'
 import { todayIso } from '@/lib/register'
 import { spentShare } from '@/lib/budget'
-import { alertPermissionGranted, budgetAlertsSent, HORIZON_DAYS, isBudgetAlertId, planAlerts, planBudgetAlerts, rememberBudgetAlerts, setAlerts, showBudgetAlerts } from '@/services/alerts'
+import { alertPermissionGranted, alertsAvailable, budgetAlertsSent, HORIZON_DAYS, isBudgetAlertId, planAlerts, planBudgetAlerts, rememberBudgetAlerts, setAlerts, showBudgetAlerts } from '@/services/alerts'
 import { reportError } from '@/services/errors'
 import { ledgerBackend, type Posted } from '@/services/ledger'
 import { log } from '@/services/native'
@@ -19,12 +19,13 @@ export const autoPosted = ref<Posted[]>([])
 
 /**
  * Schedule chores that follow the lock, installed once in App.vue (Phase 6):
- * - after each unlock, post what the auto-post schedules have due (Rust checks the phone's
+ * - after each unlock, post what the auto-post schedules have due (Rust checks the device's
  *   date against the last run: a clock set back posts nothing; after more than 45 days it asks
  *   first);
  * - then, and after every schedule change or alert setting change, set the alerts again;
  * - and show a budget alert for a category that reached 80% or 100% of its money this month.
- * In a plain browser (preview data) the same runs once on start, without alerts.
+ * On a computer everything but the alerts runs. In a plain browser (preview data) the same runs
+ * once on start, without alerts.
  */
 export function useScheduleDuties() {
   const access = useAccessStore()
@@ -41,7 +42,7 @@ export function useScheduleDuties() {
   }
 
   async function refreshAlerts() {
-    if (!active || !isTauri()) return
+    if (!active || !alertsAvailable()) return
     try {
       const today = todayIso()
       const prefs = settings.settings.alerts
@@ -55,7 +56,7 @@ export function useScheduleDuties() {
 
   /** Budget alerts (Phase 7): a category of this month at 80% or 100%, shown once each. */
   async function checkBudget() {
-    if (!active || !isTauri() || !settings.settings.alerts.budget) return
+    if (!active || !alertsAvailable() || !settings.settings.alerts.budget) return
     try {
       const month = todayIso().slice(0, 7)
       const view = await api.budgetView(month)
@@ -80,7 +81,7 @@ export function useScheduleDuties() {
     let result = await api.scheduleAutoPost(today)
     if (result.clockBack) {
       toast.warning('Nothing was posted automatically', {
-        description: "The phone's date is earlier than the last time Cuneva ran. Check the date and time in Android's settings.",
+        description: "This device's date is earlier than the last time Cuneva ran. Check the date and time in its settings.",
         duration: 15_000,
       })
       return
@@ -90,7 +91,7 @@ export function useScheduleDuties() {
       const n = result.needsConfirmation
       const ok = await confirm({
         title: `Post ${n} scheduled transaction${n === 1 ? '' : 's'}?`,
-        description: `Cuneva was last opened ${days} days ago. Auto-post schedules have ${n} date${n === 1 ? '' : 's'} due since then; each is posted on its own date. If the phone's date looks wrong, choose Not now and check it first.`,
+        description: `Cuneva was last opened ${days} days ago. Auto-post schedules have ${n} date${n === 1 ? '' : 's'} due since then; each is posted on its own date. If this device's date looks wrong, choose Not now and check it first.`,
         confirmLabel: 'Post them',
         cancelLabel: 'Not now',
       })
@@ -128,6 +129,7 @@ export function useScheduleDuties() {
       void afterUnlock()
       return
     }
+    if (!alertsAvailable()) return
     try {
       const n = await import('@tauri-apps/plugin-notification')
       // A tap opens the page the alert is about (after the unlock screen).

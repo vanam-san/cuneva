@@ -2,17 +2,17 @@
  * Release name gate, checksums and the JSON release manifest.
  *
  * Every file published with a release must be named
- * `<Base>_<VERSION>_<abi>[_unsigned][_debug].<apk|aab>`, e.g.
- * `Cuneva_1.0.0_arm64-v8a.apk`. Cuneva ships for Android only (D10).
+ * `<Base>_<VERSION>_<arch>[_unsigned][_debug]<ext>`, e.g. `Cuneva_1.0.0_arm64-v8a.apk` or
+ * `Cuneva_1.0.0_x64_unsigned-setup.exe`. Cuneva ships for Android, Windows and Linux (D31).
  * `parseReleaseFileName` rejects anything else (generic names such as `app-release.apk`,
- * a desktop package, another version, an architecture that does not fit the format),
+ * another version, an architecture that does not fit the format),
  * so a release cannot ship a file without its version in the name.
  *
  * Pure functions only; tested in src/__tests__/phase5.test.ts.
  */
 
-export type Platform = 'android'
-export type Format = 'apk' | 'aab'
+export type Platform = 'android' | 'windows' | 'linux'
+export type Format = 'apk' | 'aab' | 'nsis' | 'appimage' | 'deb' | 'rpm'
 
 interface FormatRule {
   format: Format
@@ -25,6 +25,10 @@ interface FormatRule {
 const RULES: FormatRule[] = [
   { format: 'apk', suffix: '.apk', platform: 'android', arches: ['arm64-v8a', 'armeabi-v7a', 'x86_64', 'x86', 'universal'] },
   { format: 'aab', suffix: '.aab', platform: 'android', arches: ['arm64-v8a', 'armeabi-v7a', 'x86_64', 'x86', 'universal'] },
+  { format: 'nsis', suffix: '-setup.exe', platform: 'windows', arches: ['x64', 'arm64'] },
+  { format: 'appimage', suffix: '.AppImage', platform: 'linux', arches: ['amd64', 'aarch64'] },
+  { format: 'deb', suffix: '.deb', platform: 'linux', arches: ['amd64', 'arm64'] },
+  { format: 'rpm', suffix: '.rpm', platform: 'linux', arches: ['x86_64', 'aarch64'] },
 ]
 
 export interface ParsedReleaseFile {
