@@ -9,6 +9,8 @@ that project's history is in its own changelog.
 
 ## [Unreleased]
 
+## [1.10.1] - 2027-01-02
+
 ### Fixed
 
 - On Windows and Linux, a backup, transaction export or Excel report that fails to save no longer
