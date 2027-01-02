@@ -144,6 +144,7 @@ pub fn run() {
             commands::import::import_batch_list,
             commands::import::transaction_export,
             commands::import::import_csv_template,
+            commands::import::file_save,
             commands::ledger::balance_accounts,
             commands::ledger::balance_totals,
             commands::planning::budget_month,

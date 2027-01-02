@@ -76,6 +76,7 @@ const COMMANDS: &[&str] = &[
     "import_batch_list",
     "transaction_export",
     "import_csv_template",
+    "file_save",
     "balance_accounts",
     "balance_totals",
     "budget_month",

@@ -159,6 +159,10 @@ describe('capabilities (least privilege, local-only)', () => {
     expect(all.filter((p) => /^(shell|http|clipboard-manager|notification|global-shortcut|core:window:allow):?/.test(p))).toEqual([])
   })
 
+  it('writes files only from Rust, which keeps an older file when a save fails', () => {
+    expect(all.filter((p) => p.startsWith('fs:allow-write'))).toEqual([])
+  })
+
   it('reaches files only through dialogs: no fs scope and no directory listing', () => {
     expect(all.filter((p) => p === 'fs:scope' || p === 'fs:allow-read-dir')).toEqual([])
     expect(read('src/lib.rs')).not.toMatch(/sandbox/)
