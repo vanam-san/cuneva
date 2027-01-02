@@ -9,6 +9,8 @@ that project's history is in its own changelog.
 
 ## [Unreleased]
 
+## [1.10.0] - 2027-01-02
+
 ### Added
 
 - Cuneva for Windows and Linux, with the same features as on Android except notifications.
