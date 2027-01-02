@@ -28,9 +28,13 @@ remove the chart with **Edit**.
 Swipe quickly, and start a little way in from the edge. A
 slow drag on a chart shows its values instead. The **More** button always works.
 
-## Is there an iPhone or desktop version?
+## Is there an iPhone or Mac version?
 
-No, Cuneva is for Android only.
+No. Cuneva is for Android, Windows and Linux: see [Install Cuneva](/cuneva/guide/install/).
+
+## Why does Cuneva not remind me on my computer?
+
+Reminders work on Android only. On a computer, overdue items show in a banner when you open Cuneva.
 
 ## How do I get my records out?
 

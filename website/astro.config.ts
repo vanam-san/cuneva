@@ -12,7 +12,7 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'Cuneva',
-      description: 'A private expense tracker and budget for Android phones and tablets.',
+      description: 'A private expense tracker and budget for Android, Windows and Linux.',
       logo: { src: './public/favicon.svg' },
       favicon: '/favicon.svg',
       social: [{ icon: 'github', label: 'GitHub', href: repo }],
@@ -22,7 +22,7 @@ export default defineConfig({
       // A broken internal link fails the build. The development guide links to localhost on purpose.
       plugins: [starlightLinksValidator({ errorOnLocalLinks: false })],
       sidebar: [
-        { label: 'Start here', items: ['guide/install', 'guide/first-start'] },
+        { label: 'Start here', items: ['guide/features', 'guide/install', 'guide/first-start'] },
         {
           label: 'Using Cuneva',
           items: [

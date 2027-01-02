@@ -13,7 +13,8 @@ Cuneva has two separate passwords, and both are optional:
 ## Locking
 
 With an admin password, Cuneva locks itself after 5 minutes without use, and 30 seconds after you
-leave the app. You can change both, lock it now, or set, change or remove the password in
+leave the app on Android. On a computer, switching to another window does not lock it, so keep the
+lock after time without use switched on. You can change both, lock it now, or set, change or remove the password in
 **Settings › Security**. Changing or removing it needs the current one.
 
 <div class="shots">
@@ -32,13 +33,16 @@ Without an admin password the app never locks.
 There is no way to unlock Cuneva without the admin password, and no reset by email, because there
 is no account. What you can do:
 
-1. If you have a backup file saved outside the app, open Android **Settings › Apps › Cuneva ›
-   Storage** and tap **Clear storage** (or uninstall and reinstall Cuneva).
-2. Open Cuneva and follow [Restore on a new phone or a fresh install](/cuneva/guide/backups/#restore-on-a-new-phone-or-a-fresh-install).
+1. If you have a backup file saved outside the app, erase Cuneva's data:
+   - On Android, open **Settings › Apps › Cuneva › Storage** and tap **Clear storage** (or uninstall and
+     reinstall Cuneva).
+   - On Windows, close Cuneva and delete the folders `%APPDATA%\dev.vanam.cuneva` and `%LOCALAPPDATA%\dev.vanam.cuneva`.
+   - On Linux, close Cuneva and delete the folder `~/.local/share/dev.vanam.cuneva`.
+2. Open Cuneva and follow [Restore on another device or a fresh install](/cuneva/guide/backups/#restore-on-another-device-or-a-fresh-install).
    You can choose a new admin password at the end.
 
 Records made after that backup, and the automatic backups inside the app, are lost. If you have no
-backup file, clearing the storage starts Cuneva empty.
+backup file, erasing the data starts Cuneva empty.
 
 The same steps are described in **Settings › Data › Erase everything**.
 

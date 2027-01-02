@@ -17,7 +17,7 @@ left out of totals, and Cuneva tells you when that happens.
 
 <div class="shots">
 
-![Currency settings, with exchange rates for the euro and US dollar](../../../../../docs/screenshots/phone-currency.png)
+![Currency settings, with the exchange rate for the euro](../../../../../docs/screenshots/phone-currency.png)
 
 </div>
 

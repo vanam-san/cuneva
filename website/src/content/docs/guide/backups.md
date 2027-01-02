@@ -1,14 +1,15 @@
 ---
 title: Backup and restore
-description: Save a backup file, switch on automatic backups, and restore on this phone or a new one.
+description: Save a backup file, switch on automatic backups, and restore on any phone, tablet or computer.
 ---
 
-Your records exist only on this device. If the phone is lost, broken or reset, or if Cuneva is
-uninstalled, they are gone unless you have a backup file saved somewhere else.
+Your records exist only on this device. If it is lost, broken or reset, or if Cuneva is
+uninstalled, they can be gone unless you have a backup file saved somewhere else.
 
 <div class="shots">
 
 ![The Backup page: encryption, automatic backups and Export backup](../../../../../docs/screenshots/phone-backup.png)
+![The warning before a restore: everything on this device is replaced, with a box to tick](../../../../../docs/screenshots/phone-restore.png)
 
 </div>
 
@@ -20,8 +21,8 @@ uninstalled, they are gone unless you have a backup file saved somewhere else.
      password down somewhere safe. **It cannot be recovered**, and without it the backup cannot
      be opened.
    - **Continue without encryption**: anyone who has the file can read your records.
-3. Android asks where to save the file. Choose a place outside the phone, such as Google Drive, or
-   copy the file to a computer afterwards. The file is called
+3. Choose where to save the file. Pick a place outside the device, such as a cloud drive, or copy
+   the file to another device afterwards. The file is called
    `Cuneva_backup_<date>_<time>.cunevabak`.
 
 You can switch encryption on or off, or change the backup password, under **Backup › Backup
@@ -33,26 +34,30 @@ Switch on **Automatic daily backups** under **Backup › Backup settings**. Cune
 backup each day you unlock it and keeps the newest 7. Before every restore it also keeps a safety
 backup of what it is about to replace (the newest 3).
 
-These backups live inside the app. **They are deleted if Cuneva is uninstalled or its storage is
-cleared**, so they do not replace a backup file saved elsewhere. Under **Backups on this device**
+These backups live inside the app. **They can be deleted when Cuneva is uninstalled or its
+storage is cleared**, so they do not replace a backup file saved elsewhere. Under **Backups on this device**
 you can restore one or tap **Save a copy** to save it as a file.
 
 ## Restore
 
-A restore **replaces** everything in Cuneva with the contents of the backup. It does not merge
-the two. Records you made after the backup was taken are lost, so Cuneva makes a safety backup
-first.
+:::caution
+A restore **replaces everything** in Cuneva on that device with the contents of the backup. It does not
+merge the two. Records you made after the backup was taken are no longer in the app.
+:::
+
+Cuneva warns you first and asks you to tick that you understand. It also keeps a safety backup of what
+it replaces, under **Backups on this device**.
 
 ### Restore inside the app
 
 1. Open **Backup** and tap **Choose a backup file** under **Restore from a file**.
 2. Pick the `.cunevabak` file. If it is encrypted, enter its backup password.
 3. Check what the backup holds (accounts and transactions), enter your admin password if you have
-   one, and confirm.
+   one, tick that everything is replaced, and choose **Replace everything**.
 
 Cuneva restarts and tells you what it restored.
 
-### Restore on a new phone or a fresh install
+### Restore on another device or a fresh install
 
 1. Install Cuneva and open it.
 2. Choose **Restore from a backup**, then **Choose a backup file**, and pick the file.
@@ -60,5 +65,10 @@ Cuneva restarts and tells you what it restored.
 4. Tap **Next** and choose a **new admin password**, or skip it. Backups never hold the admin
    password.
 
-A backup made on any Android device restores on any other, phone or tablet.
+A backup made on Android, Windows or Linux restores on all three. If the app says the backup was made by
+a newer version, update Cuneva on that device first.
+
+If the other device already has records in Cuneva, follow
+[Restore inside the app](#restore-inside-the-app) there. To use a phone and a computer in turn, always
+export from the one you used last: whatever you added on the other since then is replaced.
 

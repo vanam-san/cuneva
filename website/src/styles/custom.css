@@ -53,3 +53,10 @@ pre.mermaid svg {
   flex-basis: 14rem;
   max-width: 24rem;
 }
+
+/* A computer screenshot takes the full width of the text. */
+.wide img {
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--sl-color-gray-5);
+}
