@@ -397,6 +397,14 @@ describe('Backup page', () => {
     expect(dialog()!.textContent).toContain('2 accounts, 1 transaction')
     expect(document.getElementById('restore-backup-password')).toBeNull()
 
+    expect(dialog()!.textContent).toContain('This replaces everything')
+    await type('#restore-password', backend.password)
+    expect(dialogButton('Replace everything').disabled).toBe(true)
+    await submit('restore-form')
+    expect(backend.calls.some((c) => c.cmd === 'backup_restore')).toBe(false)
+
+    await click(document.getElementById('replace-understood')!)
+    expect(dialogButton('Replace everything').disabled).toBe(false)
     await type('#restore-password', 'wrong')
     await submit('restore-form')
     expect(document.getElementById('restore-error')?.textContent).toContain('That is not the admin password.')
@@ -423,6 +431,9 @@ describe('Backup page', () => {
     expect(dialog()!.textContent).toContain('2 accounts, 1 transaction')
     expect(document.getElementById('restore-password')).toBeNull()
     await submit('restore-form')
+    expect(backend.calls.some((c) => c.cmd === 'backup_restore')).toBe(false)
+    await click(document.getElementById('replace-understood')!)
+    await submit('restore-form')
     expect(backend.calls.find((c) => c.cmd === 'backup_restore')!.args.password).toBe('')
     expect(reload).toHaveBeenCalledOnce()
     reload.mockRestore()
@@ -448,6 +459,7 @@ describe('Backup page', () => {
     expect(dialog()!.textContent).toContain('2 accounts, 1 transaction')
     expect(dialog()!.textContent).toMatch(/Encrypted\s*Yes/)
 
+    await click(document.getElementById('replace-understood')!)
     await type('#restore-password', backend.password)
     await submit('restore-form')
     const call = backend.calls.find((c) => c.cmd === 'backup_restore')!
@@ -463,7 +475,9 @@ describe('Backup page', () => {
     const page = await mountPage()
     await page.find(`[aria-label="Restore the backup from ${new Date(SEALED.createdMs).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}"]`).trigger('click')
     await flushPromises()
-    expect(dialogButton('Replace my records').disabled).toBe(true)
+    expect(dialogButton('Replace everything').disabled).toBe(true)
+
+    await click(document.getElementById('replace-understood')!)
 
     await type('#restore-backup-password', 'not it at all')
     await type('#restore-password', backend.password)

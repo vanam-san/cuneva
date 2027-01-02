@@ -11,6 +11,7 @@ import {
   LockIcon,
   ShieldAlertIcon,
   ShieldCheckIcon,
+  TriangleAlertIcon,
 } from '@lucide/vue'
 import { computed, onMounted, ref } from 'vue'
 import { toast } from 'vue-sonner'
@@ -272,6 +273,8 @@ type Pending =
   | { from: 'device'; backup: LocalBackup }
 
 const pending = ref<Pending | null>(null)
+/** Ticked by the user: a restore replaces everything. Asked again for each restore. */
+const replaceUnderstood = ref(false)
 const choosing = ref(false)
 const password = ref('')
 const backupPassword = ref('')
@@ -302,6 +305,7 @@ async function chooseFile() {
 
 function openConfirm(p: Pending) {
   toast.dismiss()
+  replaceUnderstood.value = false
   password.value = ''
   backupPassword.value = ''
   restoreError.value = null
@@ -347,6 +351,7 @@ async function openEncrypted() {
 
 async function restore() {
   const p = pending.value
+  if (!replaceUnderstood.value) return
   if (!p || (access.hasPassword && !password.value)) return
   if (needsBackupPasswordToRestore.value && !backupPassword.value) return
   restoring.value = true
@@ -382,12 +387,12 @@ async function restore() {
 
 <template>
   <div class="mx-auto w-full max-w-4xl space-y-6 p-4 sm:p-6 lg:p-8">
-    <PageHeader title="Backup" description="One portable file that restores on any Android device." :icon="DatabaseBackupIcon" />
+    <PageHeader title="Backup" description="One portable file that restores on any phone, tablet or computer with Cuneva." :icon="DatabaseBackupIcon" />
 
     <Alert v-if="preview">
       <InfoIcon aria-hidden="true" />
       <AlertTitle>Browser preview</AlertTitle>
-      <AlertDescription>Backup and restore work only in the Android app.</AlertDescription>
+      <AlertDescription>Backup and restore work only in the Cuneva app.</AlertDescription>
     </Alert>
 
     <div v-else-if="loading" class="text-muted-foreground flex items-center gap-2 text-sm" role="status">
@@ -407,7 +412,7 @@ async function restore() {
       <CircleAlertIcon aria-hidden="true" />
       <AlertTitle>{{ status.lastExportMs ? 'Time for a new backup' : 'You have not exported a backup yet' }}</AlertTitle>
       <AlertDescription>
-        Your records are only on this device, and anything kept inside the app is deleted if it is uninstalled. Export a
+        Your records are only on this device, and anything kept inside the app can be deleted when it is uninstalled. Export a
         backup to another place, such as a computer or a cloud folder you trust.
       </AlertDescription>
     </Alert>
@@ -513,8 +518,8 @@ async function restore() {
           Backups on this device
         </CardTitle>
         <CardDescription>
-          Automatic backups (when switched on) and the newest {{ status?.safetyKeep }} made before a restore. They are
-          deleted if the app is uninstalled.
+          Automatic backups (when switched on) and the newest {{ status?.safetyKeep }} made before a restore. They can be
+          deleted when the app is uninstalled.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -666,7 +671,7 @@ async function restore() {
           <DialogDescription>
             <template v-if="needsOpening">This backup is encrypted. Enter its backup password to see what it holds.</template>
             <template v-else>
-              All records on this device are replaced. A safety backup of the current records is kept on this device first.
+              Check that this is the backup you want.
             </template>
           </DialogDescription>
         </DialogHeader>
@@ -686,6 +691,15 @@ async function restore() {
         </form>
 
         <template v-else-if="pending">
+          <Alert variant="destructive">
+            <TriangleAlertIcon aria-hidden="true" />
+            <AlertTitle>This replaces everything</AlertTitle>
+            <AlertDescription>
+              All accounts, transactions, budgets, schedules, rules and settings saved in Cuneva on this device are replaced by this backup.
+              Nothing is merged: anything added after the backup was made is no longer in the app. A safety backup of the current records is
+              kept on this device first.
+            </AlertDescription>
+          </Alert>
           <dl class="bg-muted/50 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 rounded-md p-3 text-sm">
             <dt class="text-muted-foreground">Made</dt>
             <dd>{{ pendingWhen }}</dd>
@@ -733,6 +747,12 @@ async function restore() {
               />
               <p v-if="restoreError" id="restore-error" class="text-destructive text-sm" role="alert">{{ restoreError }}</p>
             </div>
+            <div class="flex items-start gap-3">
+              <Checkbox id="replace-understood" v-model="replaceUnderstood" class="mt-0.5" :disabled="restoring" />
+              <Label for="replace-understood" class="leading-snug font-normal">
+                I understand that everything in Cuneva on this device is replaced.
+              </Label>
+            </div>
             <p v-if="restoreError && !access.hasPassword" class="text-destructive text-sm" role="alert">{{ restoreError }}</p>
           </form>
         </template>
@@ -748,10 +768,10 @@ async function restore() {
             type="submit"
             form="restore-form"
             variant="destructive"
-            :disabled="(access.hasPassword && !password) || (needsBackupPasswordToRestore && !backupPassword) || restoring"
+            :disabled="!replaceUnderstood || (access.hasPassword && !password) || (needsBackupPasswordToRestore && !backupPassword) || restoring"
           >
             <Spinner v-if="restoring" class="size-4" />
-            Replace my records
+            Replace everything
           </Button>
         </DialogFooter>
       </DialogContent>
