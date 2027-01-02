@@ -128,6 +128,10 @@ flowchart TB
   first, and rules fill only what is empty.
 - `export/` writes CSV, Excel or JSON to the place the user picked. CSV values that look like
   formulas are made safe.
+- On a computer, `write_out` (`commands/backup.rs`) writes backups, transactions, the CSV
+  template and the Excel report to a temporary file in the chosen folder and renames it over the old
+  one when it is complete. Android gives access to one document only, so there it is overwritten in
+  place, as are charts and report CSV files (`saveAs` in `services/native.ts`) everywhere.
 
 ## Screens
 

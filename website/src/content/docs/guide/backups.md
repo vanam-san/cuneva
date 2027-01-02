@@ -25,6 +25,10 @@ uninstalled, they can be gone unless you have a backup file saved somewhere else
    the file to another device afterwards. The file is called
    `Cuneva_backup_<date>_<time>.cunevabak`.
 
+If you save over an older backup on a computer, Cuneva replaces it only once the new file is complete.
+If the export fails, the older file is unchanged. This needs room for both files for a moment. On
+Android the older file is overwritten directly, so save each backup under a new name there.
+
 You can switch encryption on or off, or change the backup password, under **Backup › Backup
 settings**. Backups you already made keep the password they were made with.
 

@@ -9,7 +9,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use tauri::State;
 
-use super::backup::open_location;
+use super::backup::write_out;
 use crate::access::Vault;
 use crate::backup::store::{BackupStore, Kind};
 use crate::database::repo::budget::{BudgetView, MonthlyBudgetHistory};
@@ -100,13 +100,7 @@ pub fn report_export(
         let names = export_report::category_names(&conn)?;
         export_report::workbook(&report, view, &names)?
     };
-    let mut out = open_location(&app, &target, true)?;
-    out.write_all(&bytes)?;
-    out.flush()?;
-    // Some document providers hand out descriptors that cannot be synced; the data is written.
-    if let Err(e) = out.sync_all() {
-        log::debug!("sync after report export: {e}");
-    }
+    write_out(&app, &target, |out| out.write_all(&bytes))?;
     if let Err(e) = db.conn().and_then(|c| {
         crate::database::repo::meta::audit(
             &c,
