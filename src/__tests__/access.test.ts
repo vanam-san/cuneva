@@ -32,6 +32,8 @@ type Call = { cmd: string; args: Record<string, unknown> }
 
 /** The picked backup file is encrypted with this backup password (null: not encrypted). */
 let pickedBackupPassword: string | null = null
+/** Setup runs on a device that already holds records (access.json was deleted). */
+let existingData = false
 
 /** A fake Rust access module behind mocked IPC, with the same rules as `access/mod.rs`. */
 function mockAccess(initial: Partial<AccessDetails> & { password?: string } = {}) {
@@ -59,7 +61,7 @@ function mockAccess(initial: Partial<AccessDetails> & { password?: string } = {}
             { code: 'INR', name: 'Indian Rupee', symbol: '₹', decimals: 2, enabled: true, isBase: true },
             { code: 'USD', name: 'US Dollar', symbol: '$', decimals: 2, enabled: false, isBase: false },
           ],
-          existingData: false,
+          existingData,
         }
       case 'access_setup':
         password = (args.password as string | null) ?? null
@@ -444,6 +446,32 @@ describe('lock screens', () => {
     expect(takeRestoredMessage()).toBe('Backup restored: 3 accounts, 6 transactions.')
     reload.mockRestore()
     page.unmount()
+  })
+
+  it('setup: asks for a tick before a backup replaces records already on the device', async () => {
+    existingData = true
+    try {
+      mockAccess()
+      await useAccessStore().init()
+      const page = await mountPage(SetupPage, '/setup')
+      await flushPromises()
+      const button = (text: string) => page.findAll('button').find((b) => b.text().includes(text))!
+      await button('Restore from a backup').trigger('click')
+      await button('Choose a backup file').trigger('click')
+      await flushPromises()
+      expect(page.text()).toContain('This replaces everything')
+      expect(button('Next').attributes('disabled')).toBeDefined()
+      await page.find('#replace-understood').trigger('click')
+      expect(button('Next').attributes('disabled')).toBeUndefined()
+      // The tick was for that file: another one needs its own.
+      await button('Choose another file').trigger('click')
+      await flushPromises()
+      expect(page.text()).toContain('This replaces everything')
+      expect(button('Next').attributes('disabled')).toBeDefined()
+      page.unmount()
+    } finally {
+      existingData = false
+    }
   })
 
   it('setup: an encrypted backup is opened with its backup password first', async () => {

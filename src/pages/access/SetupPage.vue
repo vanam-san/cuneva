@@ -18,6 +18,7 @@ import PasswordInput from '@/components/shared/PasswordInput.vue'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Spinner } from '@/components/ui/spinner'
@@ -56,6 +57,8 @@ function start(next: 'create' | 'restore') {
 // after its backup password opens it; that password goes with the restore.
 const source = ref<string | null>(null)
 const summary = ref<BackupSummary | null>(null)
+/** Ticked by the user when this device already holds records: the restore replaces them. */
+const replaceUnderstood = ref(false)
 const encrypted = ref(false)
 const backupPassword = ref('')
 const openedWith = ref<string | null>(null)
@@ -71,6 +74,7 @@ async function chooseBackup() {
   try {
     const picked = await chooseBackupSource()
     if (!picked) return
+    replaceUnderstood.value = false
     source.value = null
     summary.value = null
     encrypted.value = false
@@ -224,7 +228,7 @@ async function skipPassword() {
     <Alert v-if="preview">
       <InfoIcon aria-hidden="true" />
       <AlertTitle>Browser preview</AlertTitle>
-      <AlertDescription>The app lock works only in the Android app. You can look at these screens here, but nothing is saved.</AlertDescription>
+      <AlertDescription>The app lock works only in the Cuneva app. You can look at these screens here, but nothing is saved.</AlertDescription>
     </Alert>
     <Alert v-if="access.details?.damagedFileMoved">
       <CircleAlertIcon aria-hidden="true" />
@@ -313,14 +317,25 @@ async function skipPassword() {
           <dt class="text-muted-foreground">Encrypted</dt>
           <dd>{{ summary.encrypted ? 'Yes' : 'No' }}</dd>
         </dl>
-        <Alert v-if="summary && existingData">
-          <ShieldAlertIcon aria-hidden="true" />
-          <AlertTitle>The records on this device are replaced</AlertTitle>
-          <AlertDescription>A safety backup of them is kept on this device first.</AlertDescription>
-        </Alert>
+        <template v-if="summary && existingData">
+          <Alert variant="destructive">
+            <ShieldAlertIcon aria-hidden="true" />
+            <AlertTitle>This replaces everything</AlertTitle>
+            <AlertDescription>
+              All records saved in Cuneva on this device are replaced by this backup. Nothing is merged. A safety backup of them is kept on this
+              device first.
+            </AlertDescription>
+          </Alert>
+          <div class="flex items-start gap-3">
+            <Checkbox id="replace-understood" v-model="replaceUnderstood" class="mt-0.5" />
+            <Label for="replace-understood" class="leading-snug font-normal">
+              I understand that everything in Cuneva on this device is replaced.
+            </Label>
+          </div>
+        </template>
         <div class="flex justify-between gap-2">
           <Button variant="ghost" @click="step = 0"><ArrowLeftIcon aria-hidden="true" /> Back</Button>
-          <Button :disabled="!summary || choosing" @click="step = 2">Next <ArrowRightIcon aria-hidden="true" /></Button>
+          <Button :disabled="!summary || choosing || (existingData && !replaceUnderstood)" @click="step = 2">Next <ArrowRightIcon aria-hidden="true" /></Button>
         </div>
       </CardContent>
     </Card>
