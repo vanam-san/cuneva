@@ -9,6 +9,11 @@ that project's history is in its own changelog.
 
 ## [Unreleased]
 
+### Fixed
+
+- On Windows and Linux, a backup, transaction export or Excel report that fails to save no longer
+  damages the older file it was replacing.
+
 ## [1.10.0] - 2027-01-02
 
 ### Added

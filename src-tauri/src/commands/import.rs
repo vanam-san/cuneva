@@ -8,7 +8,7 @@ use std::io::{Read, Write};
 
 use tauri::{AppHandle, State};
 
-use super::backup::open_location;
+use super::backup::{open_location, write_out};
 use crate::access::Vault;
 use crate::error::{AppError, AppResult};
 use crate::export::{self, ExportFormat};
@@ -20,7 +20,7 @@ use crate::models::TransactionFilter;
 type V<'a> = State<'a, Vault>;
 
 fn read_file(app: &AppHandle, location: &str) -> AppResult<Vec<u8>> {
-    let file = open_location(app, location, false)?;
+    let file = open_location(app, location)?;
     let mut bytes = Vec::new();
     file.take(MAX_FILE_BYTES + 1).read_to_end(&mut bytes)?;
     if bytes.len() as u64 > MAX_FILE_BYTES {
@@ -144,13 +144,7 @@ pub fn transaction_export(
     filter: TransactionFilter,
 ) -> AppResult<usize> {
     let (bytes, count) = export::export(&*vault.conn()?, format, &filter)?;
-    let mut out = open_location(&app, &target, true)?;
-    out.write_all(&bytes)?;
-    out.flush()?;
-    // Some document providers hand out descriptors that cannot be synced; the data is written.
-    if let Err(e) = out.sync_all() {
-        log::debug!("sync after export: {e}");
-    }
+    write_out(&app, &target, |out| out.write_all(&bytes))?;
     if let Err(e) = vault.conn().and_then(|c| {
         crate::database::repo::meta::audit(
             &c,
@@ -167,13 +161,9 @@ pub fn transaction_export(
 /// only column names and two example rows, never ledger data.
 #[tauri::command(async)]
 pub fn import_csv_template(app: AppHandle, target: String) -> AppResult<()> {
-    let mut out = open_location(&app, &target, true)?;
-    out.write_all(&crate::import::csv::template())?;
-    out.flush()?;
-    if let Err(e) = out.sync_all() {
-        log::debug!("sync after template: {e}");
-    }
-    Ok(())
+    write_out(&app, &target, |out| {
+        out.write_all(&crate::import::csv::template())
+    })
 }
 
 #[cfg(test)]
