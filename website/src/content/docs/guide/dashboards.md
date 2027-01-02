@@ -63,13 +63,22 @@ somewhere else or scroll.
 
 Save any chart as a PNG image or its figures as CSV. Reports can also be saved as Excel.
 
+## On a computer
+
+<div class="wide">
+
+![The dashboard on a computer, with the menu on the left](../../../../../docs/screenshots/desktop-dashboard.png)
+![Where the money went on a computer, in the dark theme](../../../../../docs/screenshots/desktop-visualizations-dark.png)
+
+</div>
+
 ## On a tablet
 
 <div class="shots tablet">
 
 ![The dashboard on a tablet](../../../../../docs/screenshots/tablet-dashboard.png)
-![Charts in two columns on a tablet](../../../../../docs/screenshots/tablet-visualizations.png)
-![Transactions in two columns on a tablet](../../../../../docs/screenshots/tablet-transactions.png)
+![Where the money went on a tablet](../../../../../docs/screenshots/tablet-visualizations.png)
+![Transactions grouped by day on a tablet](../../../../../docs/screenshots/tablet-transactions.png)
 ![The budget on a tablet in dark mode](../../../../../docs/screenshots/tablet-budget-dark.png)
 
 </div>

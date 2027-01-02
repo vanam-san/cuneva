@@ -37,5 +37,5 @@ Choose them in **Settings › Notifications**: before a bill is due, and the day
 was missed. They are private on the lock screen, with no names or amounts, unless you switch on
 **Show details**.
 
-Reminders appear from 09:00, also when Cuneva is closed, though Android may delay one to save
-battery.
+Reminders work on Android. They appear from 09:00, also when Cuneva is closed, though Android may delay
+one to save battery. On a computer, overdue items show in a banner when you open Cuneva.

@@ -1,12 +1,12 @@
 ---
 title: Cuneva
-description: A private expense tracker and budget for Android phones and tablets. Your records stay on your device, in one file you own.
+description: A private expense tracker and budget for Android, Windows and Linux. Your records stay on your device, in one file you own.
 template: splash
 head:
   - tag: title
-    content: Cuneva, a private expense tracker and budget for Android
+    content: Cuneva, a private expense tracker and budget for Android, Windows and Linux
 hero:
-  tagline: A private expense tracker and budget for Android. Your records stay on your device, in one file you own.
+  tagline: A private expense tracker and budget for Android, Windows and Linux. Your records stay on your device, in one file you own.
   image:
     file: ../../../public/favicon.svg
   actions:
@@ -21,6 +21,12 @@ hero:
 
 import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components'
 
+<div class="wide">
+
+![Cuneva on a computer: the menu, key figures and charts side by side](../../../../docs/screenshots/desktop-dashboard.png)
+
+</div>
+
 <div class="shots">
 
 ![Dashboard with money to budget, net worth, income and spending this month](../../../../docs/screenshots/phone-dashboard.png)
@@ -34,16 +40,16 @@ import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components'
 
 <CardGrid>
   <Card title="Private by design" icon="seti:lock">
-    No account, no server, no ads and no tracking in the app. It does not even have permission to use the internet.
+    No account, no server, no ads and no tracking in the app. Cuneva itself makes no network connections, and on Android it does not even have permission to. On Windows, a Microsoft component can send its own diagnostic data: see [Privacy](/cuneva/privacy/).
   </Card>
   <Card title="Yours to keep" icon="document">
-    Everything is in one file. A backup made on one Android device restores on any other, and you can export to CSV, Excel or JSON.
+    Everything is in one file. A backup made on your phone restores on your computer and the other way round, and you can export to CSV, Excel or JSON.
   </Card>
   <Card title="Free and open source" icon="open-book">
     MIT licensed, with the full source on GitHub.
   </Card>
-  <Card title="Phones and tablets" icon="laptop">
-    One app for both, with charts in two columns on a tablet.
+  <Card title="Phone, tablet and computer" icon="laptop">
+    One app for Android, Windows and Linux, with a layout that fits each screen.
   </Card>
 </CardGrid>
 
@@ -54,6 +60,10 @@ import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components'
   <LinkCard title="Plan with a budget" href="/cuneva/guide/budget/" description="Give each category an amount, and carry over what is left." />
   <LinkCard title="Remember your bills" href="/cuneva/guide/schedules/" description="Repeating bills and income, with private reminders." />
   <LinkCard title="Import statements" href="/cuneva/guide/import-export/" description="CSV, OFX/QFX, QIF, CAMT.053 and MT940, with a preview and undo." />
+  <LinkCard title="Let rules do the sorting" href="/cuneva/guide/rules/" description="Fill in the category, payee and tags for you." />
+  <LinkCard title="Use other currencies" href="/cuneva/guide/currencies/" description="Pay or keep money in any of them, with your own exchange rates." />
   <LinkCard title="See where it goes" href="/cuneva/guide/dashboards/" description="Your own dashboards, reports and 15 charts." />
   <LinkCard title="Keep it safe" href="/cuneva/guide/backups/" description="Backup files you can encrypt, and an optional app lock." />
 </CardGrid>
+
+[See every feature](/cuneva/guide/features/)
